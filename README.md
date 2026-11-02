@@ -1,5 +1,7 @@
 # ChunkbaseNH
 
+网页地址：https://chunkbasenh.beyomoes.com/
+
 面向 GregTech: New Horizons 的浏览器种子地图。提供生物群系、结构、矿脉与流体筛选；地图计算在浏览器内完成，无需应用后端。
 
 - [文档索引](docs/index.md)
