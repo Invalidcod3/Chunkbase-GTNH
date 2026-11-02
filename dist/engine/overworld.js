@@ -1,0 +1,37 @@
+export const overworldGenerators = ['rwg2-smooth', 'rwg-alpha'];
+export const defaultOverworldGenerator = 'rwg2-smooth';
+
+export function overworldGenerator(config) {
+  const value = config && Object.hasOwn(config, 'overworldGenerator') ? config.overworldGenerator : defaultOverworldGenerator;
+  if (!overworldGenerators.includes(value)) throw new Error('无效的主世界生成模式');
+  return value;
+}
+
+// Older packages predate generator selection and contain RWG-Alpha only.
+// Resource placement has its own provider and is shared across generators.
+export function supportsOverworldGenerator(descriptor, action, generator) {
+  if (action === 'predictResources') return true;
+  return (descriptor.overworldGenerators ?? ['rwg-alpha']).includes(generator);
+}
+
+export function overworldMetadata(base, packs, generator) {
+  const result = {...base};
+  for (const pack of packs) for (const entry of pack.dimensions) {
+    if (entry.key !== 'overworld') continue;
+    if (entry.capabilities.includes('resources')) {
+      result.resources = true;
+      if (entry.resourceModes) result.resourceModes = entry.resourceModes;
+      if (entry.resourceOptions) result.resourceOptions = entry.resourceOptions;
+    }
+    if (!supportsOverworldGenerator(pack, 'sampleBiomes', generator)) continue;
+    if (entry.capabilities.includes('biomes')) {
+      result.map = true;
+      result.biomePreview = entry.biomePreview || 'progressive';
+      result.biomeKeys = (pack.biomes || []).map(b => b.key);
+    }
+    if (entry.capabilities.includes('structures')) result.structures = true;
+    if (entry.capabilities.includes('spawn')) result.spawn = true;
+    for (const key of ['note', 'noteEn', 'structureKinds']) if (entry[key]) result[key] = entry[key];
+  }
+  return result;
+}

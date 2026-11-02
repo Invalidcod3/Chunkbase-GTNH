@@ -1,11 +1,16 @@
 """Import the user's local design assets without modifying the Illustrator source."""
 from pathlib import Path
+import argparse
 import shutil
 import zipfile
-from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = Path(r'C:\Users\28317\Documents\ChunkbaseNHWeb')
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--source', required=True, type=Path, help='Directory containing the design PDF, SVGs and font ZIPs')
+parser.add_argument('--desktop-source', type=Path, default=ROOT.parent, help='Amidst-GTNH checkout containing profile icons')
+args = parser.parse_args()
+from pypdf import PdfReader
+SOURCE = args.source.resolve()
 out = ROOT / 'dist/assets/ui'
 out.mkdir(parents=True, exist_ok=True)
 for source in SOURCE.glob('*.svg'):
@@ -46,7 +51,7 @@ for args, op in ops:
         commands, points = [], []
 assert len(paths) >= 2, 'NH emblem paths not found'
 (out / 'nh-logo.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 0 108 84"><g transform="translate(0 1080) scale(1 -1)">'+''.join(paths)+'</g></svg>', encoding='utf-8')
-icons = ROOT.parent / 'src/main/resources/amidst/icon/profileicons'
+icons = args.desktop_source.resolve() / 'src/main/resources/amidst/icon/profileicons'
 for name in ['Grass','Netherrack','End_Stone','Mycelium','Stone','Diamond_Ore','Water']:
     shutil.copyfile(icons / (name+'.png'), out / (name.lower()+'.png'))
 print('Imported SVG controls, fonts, NH emblem and original Amidst block icons.')

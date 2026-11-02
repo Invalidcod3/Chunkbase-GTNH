@@ -7,7 +7,8 @@
   "files": {
     "GtnhBiomeColorPalette.java": {
       "path": "src/main/java/amidst/gtnh/worker/GtnhBiomeColorPalette.java",
-      "sha256": "a2afe553df734fa44313e0b02f02bd1584e63d2981534c3b778324a68287c93e"
+      "sha256": "d5620c1052f60454fd620e483066da4df3a603070518ba991b290d5e62784ae7",
+      "sourceState": "Original desktop working copy, synchronized 2026-11-01"
     },
     "zh_CN.json": {
       "path": "src/main/resources/amidst/i18n/zh_CN.json",

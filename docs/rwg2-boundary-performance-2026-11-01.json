@@ -1,0 +1,196 @@
+{
+  "scope": "Node CPU map engine; equal 512x512 block patches, 1024 final samples at step16; median of 3 cold-seed trials with alternating order. River junction verified by native JVM fixture. Ocean/coast classification uses the preview manager. Not browser loading time.",
+  "rows": [
+    {
+      "kind": "land",
+      "seed": "0",
+      "x": -8192,
+      "z": -8192,
+      "previewOceanFraction": 0,
+      "width": 32,
+      "height": 32,
+      "step": 16,
+      "beforeMs": 137.98180000000002,
+      "afterMs": 69.64970000000005,
+      "speedup": 1.9810824741527948,
+      "trials": [
+        {
+          "beforeMs": 237.75219999999996,
+          "afterMs": 126.96289999999999
+        },
+        {
+          "beforeMs": 137.98180000000002,
+          "afterMs": 69.64970000000005
+        },
+        {
+          "beforeMs": 109.1518000000001,
+          "afterMs": 66.61699999999996
+        }
+      ],
+      "landmarks": {
+        "chunks": 1024,
+        "beforeMs": 68.39549999999986,
+        "afterMs": 70.55369999999994,
+        "trials": [
+          {
+            "beforeMs": 78.09860000000003,
+            "afterMs": 76.48540000000003
+          },
+          {
+            "beforeMs": 67.22140000000013,
+            "afterMs": 68.26150000000007
+          },
+          {
+            "beforeMs": 68.39549999999986,
+            "afterMs": 70.55369999999994
+          }
+        ]
+      }
+    },
+    {
+      "kind": "coast",
+      "seed": "0",
+      "x": -8192,
+      "z": -5632,
+      "previewOceanFraction": 0.5802469135802469,
+      "width": 32,
+      "height": 32,
+      "step": 16,
+      "beforeMs": 120.35639999999967,
+      "afterMs": 71.5885000000003,
+      "speedup": 1.6812253364716285,
+      "trials": [
+        {
+          "beforeMs": 123.79280000000017,
+          "afterMs": 83.8860000000002
+        },
+        {
+          "beforeMs": 120.35639999999967,
+          "afterMs": 65.20870000000014
+        },
+        {
+          "beforeMs": 98.67169999999987,
+          "afterMs": 71.5885000000003
+        }
+      ],
+      "landmarks": {
+        "chunks": 1024,
+        "beforeMs": 75.36120000000028,
+        "afterMs": 78.85660000000007,
+        "trials": [
+          {
+            "beforeMs": 73.79070000000002,
+            "afterMs": 75.38040000000001
+          },
+          {
+            "beforeMs": 75.36120000000028,
+            "afterMs": 78.85660000000007
+          },
+          {
+            "beforeMs": 98.91710000000012,
+            "afterMs": 90.88900000000012
+          }
+        ]
+      }
+    },
+    {
+      "kind": "ocean",
+      "seed": "0",
+      "x": -7680,
+      "z": 5120,
+      "previewOceanFraction": 1,
+      "width": 32,
+      "height": 32,
+      "step": 16,
+      "beforeMs": 101.80090000000018,
+      "afterMs": 66.0936999999999,
+      "speedup": 1.540251188842512,
+      "trials": [
+        {
+          "beforeMs": 101.80090000000018,
+          "afterMs": 69.15729999999985
+        },
+        {
+          "beforeMs": 100.57360000000017,
+          "afterMs": 63.86310000000003
+        },
+        {
+          "beforeMs": 106.83040000000028,
+          "afterMs": 66.0936999999999
+        }
+      ],
+      "landmarks": {
+        "chunks": 1024,
+        "beforeMs": 95.29009999999971,
+        "afterMs": 104.5972999999999,
+        "trials": [
+          {
+            "beforeMs": 95.29009999999971,
+            "afterMs": 104.5972999999999
+          },
+          {
+            "beforeMs": 95.86740000000009,
+            "afterMs": 105.13479999999981
+          },
+          {
+            "beforeMs": 94.08399999999983,
+            "afterMs": 89.45799999999963
+          }
+        ]
+      }
+    },
+    {
+      "kind": "river-junction",
+      "seed": "0",
+      "x": -11934,
+      "z": -6132,
+      "junction": [
+        -11678,
+        -5876
+      ],
+      "width": 32,
+      "height": 32,
+      "step": 16,
+      "beforeMs": 399.65059999999994,
+      "afterMs": 301.22739999999976,
+      "speedup": 1.326740528916029,
+      "trials": [
+        {
+          "beforeMs": 530.6170999999995,
+          "afterMs": 391.26839999999993
+        },
+        {
+          "beforeMs": 399.65059999999994,
+          "afterMs": 282.5587000000005
+        },
+        {
+          "beforeMs": 358.1959999999999,
+          "afterMs": 301.22739999999976
+        }
+      ],
+      "landmarks": {
+        "chunks": 1024,
+        "beforeMs": 95.95610000000033,
+        "afterMs": 101.0681999999997,
+        "trials": [
+          {
+            "beforeMs": 90.23019999999997,
+            "afterMs": 102.26609999999982
+          },
+          {
+            "beforeMs": 101.28189999999995,
+            "afterMs": 94.6322999999993
+          },
+          {
+            "beforeMs": 95.95610000000033,
+            "afterMs": 101.0681999999997
+          }
+        ]
+      }
+    }
+  ],
+  "hashes": {
+    "before": "064e4120b2cfea479194c58913f3f0e2119f5fe2227fde27ed2f0020859cd277",
+    "after": "db072ba024c15aab853b001a61303df030006dfcbd38de48a63873b472aebe48"
+  }
+}

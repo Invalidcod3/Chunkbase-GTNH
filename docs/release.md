@@ -2,7 +2,11 @@
 
 当前版本：0.1.0。源码仓库：<https://github.com/Invalidcod3/Chunkbase-GTNH>。
 
+本版内容见 [v0.1.0 发布说明](release-v0.1.0.md)。发布附件由维护者在完成验证后手动上传。
+
 ## 生成与检查
+
+本地开发机、构建机及运行 Wrangler 的环境均需满足 [Node.js 版本要求](../README.md#本地开发)：22.x 不低于 22.23.4、24.x 不低于 24.22.1，或 26.x 不低于 26.12.1。推荐使用 24.x LTS 的最新补丁版，操作前先运行 `node --version` 确认。
 
 1. `npm run check` 与 `npm test`。
 2. 在维护者工作区执行 `node tools/build-release.mjs --runtime-dir private-packs/rwg-local-preview`；解压完整源码发布包后执行 `npm run build:release`。
@@ -10,6 +14,8 @@
 4. 将源码 ZIP 解压到独立目录，运行检查、测试和 `npm run build:release`。重建后的网页 ZIP 应与原网页 ZIP 的 SHA-256 一致。
 
 构建不会改写或删除采集工作区。它使用当前 `dist/`，附加指定浏览器包的 `packs/`、环境配置、构建标识与校准来源；不会复制旧 UI、诊断页面、游戏 JAR 或原始采集目录。新 staging 目录及两个 ZIP 的路径记录在 `artifacts/release-report.json`。
+
+发布包同时包含 RWG2 Smooth 与 RWG-Alpha。构建合并 `dist/packs/` 与指定运行时的目录，同 ID 采用当前仓库版本；旧运行时不能覆盖新增的 Smooth 入口。设置中的默认模式是 Smooth，旧存档可手动选择 Alpha。RWG2 的固定环境与支持范围见 [模式说明](rwg2-smooth.md)。
 
 ## GitHub
 
@@ -22,6 +28,8 @@
 - `RELEASE-SHA256SUMS.txt`：校验和。
 
 GitHub 自动生成的 Source code ZIP 只包含 Git 已跟踪文件；它不等同于另附的完整源码 ZIP。完整包的 `runtime/` 已保留生成后代码与校准来源；Java 原始游戏文件不随包提供。重新采集而非重复打包需要本机游戏环境及相关工具，见 [本地重建](local-delivery.md)。
+
+普通源码统一使用 LF 换行；`.gitattributes` 对逐字节校验的桌面快照和 RWG2 参考数据禁用换行转换，确保 Git 克隆、源码 ZIP 与来源记录中的校验值一致。不要对这些快照进行自动格式化。
 
 ## Cloudflare Pages
 

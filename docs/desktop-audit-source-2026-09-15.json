@@ -1,6 +1,6 @@
 {
   "capturedAt": "2026-09-15T09:17:22.490Z",
-  "source": "C:\\Users\\28317\\Documents\\ChatGPT\\Amidst-GTNH",
+  "source": "maintainer local Amidst-GTNH working copy",
   "state": "uncommitted local working copy; point-in-time audit",
   "files": {
     "gtnh-worker/src/main/java/amidst/gtnh/worker/BiomeWorkerServer.java": "498fa349a2bf37427bb0e3a8e42fc2ce1b334f191e1c401d26a5ddbc18ebbc4b",

@@ -1,0 +1,181 @@
+{
+  "scope": "Node 64x64 exact final rasters, median of three seeds, alternating version order, fresh provider/seed caches; no browser or whole-game timing claim",
+  "audit": {
+    "chunks": 1024,
+    "biomes": [
+      14,
+      24,
+      43,
+      44,
+      45,
+      47,
+      48,
+      49,
+      51,
+      52,
+      53,
+      54,
+      57,
+      58,
+      59,
+      61,
+      62,
+      64,
+      65,
+      66,
+      69,
+      70,
+      71,
+      72,
+      73,
+      75,
+      76,
+      77,
+      79,
+      80,
+      81,
+      84,
+      86,
+      89,
+      92,
+      95,
+      96,
+      97,
+      98,
+      99,
+      102,
+      103,
+      104,
+      106,
+      107,
+      111,
+      113,
+      114,
+      115,
+      120,
+      121,
+      129,
+      140,
+      192,
+      193,
+      300,
+      301,
+      302,
+      303,
+      304,
+      305,
+      307,
+      308,
+      309,
+      310,
+      312,
+      313,
+      314,
+      315,
+      316,
+      317,
+      318,
+      323,
+      324,
+      325,
+      326,
+      327,
+      328,
+      329
+    ],
+    "mismatches": 0
+  },
+  "rows": [
+    {
+      "step": 4,
+      "beforeMs": 825.73,
+      "afterMs": 79.13,
+      "speedup": 10.43,
+      "trials": [
+        {
+          "seed": "0",
+          "beforeMs": 825.7346000000107,
+          "afterMs": 89.64609999999811,
+          "repeatMs": 0.05019999999785796,
+          "pixelSha256": "4d5d388b3bb782d6b9684dcb168ba03fc633b408b11731a750c7c4a9c245a6f0"
+        },
+        {
+          "seed": "-47",
+          "beforeMs": 987.9567999999999,
+          "afterMs": 71.27509999999893,
+          "repeatMs": 0.031199999997625127,
+          "pixelSha256": "ce897ef6b5d3ab47747e6e81e3ff7fa23cba03dbc533ab737c3ce955cae4fb41"
+        },
+        {
+          "seed": "9007199254740993",
+          "beforeMs": 726.2289000000019,
+          "afterMs": 79.13240000000224,
+          "repeatMs": 0.04129999999713618,
+          "pixelSha256": "cde5a3159d2cba63d72a428b6298d7acdec402b58ff765dbe8c7eb2aaaf2c5c8"
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "beforeMs": 3651.82,
+      "afterMs": 141.81,
+      "speedup": 25.75,
+      "trials": [
+        {
+          "seed": "0",
+          "beforeMs": 3651.8178999999946,
+          "afterMs": 141.08619999999064,
+          "repeatMs": 0.05280000000493601,
+          "pixelSha256": "bcadfcfe1b58187767e1a77dfc5aaaf2c226d6ea6c76f69c978dd637e228106f"
+        },
+        {
+          "seed": "-47",
+          "beforeMs": 3799.409999999989,
+          "afterMs": 141.8076000000001,
+          "repeatMs": 0.02749999999650754,
+          "pixelSha256": "ebf4dd05f42b58e8b3d804051ea42f676c0e3db8dd10ccd1176be44631a5b0f1"
+        },
+        {
+          "seed": "9007199254740993",
+          "beforeMs": 2975.1785999999993,
+          "afterMs": 169.62859999999637,
+          "repeatMs": 0.05109999999694992,
+          "pixelSha256": "7ef80f4e3bca41d9be5eff5b75c22190a6806e6d5782f7d7f7f217a7bfa79500"
+        }
+      ]
+    },
+    {
+      "step": 16,
+      "beforeMs": 13499.5,
+      "afterMs": 448.38,
+      "speedup": 30.11,
+      "trials": [
+        {
+          "seed": "0",
+          "beforeMs": 12753.9093,
+          "afterMs": 448.38210000000254,
+          "repeatMs": 0.06160000000090804,
+          "pixelSha256": "dcf336f5e59c90f37d37d801897005215db50ec44c67a707c83dba0a0f1c7d5f"
+        },
+        {
+          "seed": "-47",
+          "beforeMs": 16356.579199999993,
+          "afterMs": 447.01380000000063,
+          "repeatMs": 0.027400000020861626,
+          "pixelSha256": "c1d0b18acfca444f2d12db15c7a3dd089d8c272e4459e381692c885f4bbd842b"
+        },
+        {
+          "seed": "9007199254740993",
+          "beforeMs": 13499.500700000004,
+          "afterMs": 625.8346999999776,
+          "repeatMs": 0.03580000001238659,
+          "pixelSha256": "15741dcc243ada03888004f07dfc389d98c4650b89ba2e4e756566dae27d54c4"
+        }
+      ]
+    }
+  ],
+  "hashes": {
+    "before": "618cbe8a3b136a0de54789e3b2c6c9ca1efa9e62cc7adca2131801a1eaa0a1fa",
+    "after": "064e4120b2cfea479194c58913f3f0e2119f5fe2227fde27ed2f0020859cd277"
+  }
+}

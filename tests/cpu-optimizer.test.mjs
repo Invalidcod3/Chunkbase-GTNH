@@ -19,6 +19,12 @@ test('changed runtime or CellNoise implementations fail closed instead of applyi
   assert.throws(()=>optimizeGenerated(LONG_CREATE+';'+CELL_ORIGINAL.replace('60493','60494'),{cellNoise:true}),/CellNoise source changed/);
   assert.throws(()=>optimizeGenerated(LONG_CREATE,{cellNoise:true}),/CellNoise source changed/);
 });
+test('CellNoise optimization preserves a following TeaVM declaration and still rejects changed arithmetic',()=>{
+  const source='let '+LONG_CREATE+';let '+CELL_ORIGINAL.slice(0,-1)+',following=()=>17;';
+  const context={};vm.runInNewContext(optimizeGenerated(source,{cellNoise:true}).source+'globalThis.result=[ru_CellNoise_valueNoise2D(1,2,3n),following()];',context);
+  assert.equal(context.result[1],17);assert.ok(Number.isFinite(context.result[0]));
+  assert.throws(()=>optimizeGenerated(source.replace('60493','60494'),{cellNoise:true}),/CellNoise source changed/);
+});
 test('CellNoise integer adapter matches a full signed-64-bit polynomial oracle',()=>{
   const result=optimizeGenerated('let '+LONG_CREATE+';let '+CELL_ORIGINAL,{cellNoise:true});
   const context={};vm.runInNewContext(result.source+'globalThis.noise=ru_CellNoise_valueNoise2D;',context);

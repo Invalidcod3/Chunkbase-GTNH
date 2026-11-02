@@ -17,9 +17,27 @@ try{
   for(const {descriptor} of installed)for(const entry of descriptor.dimensions){
     const d=registerDimension(entry);d.map||=entry.capabilities.includes('biomes');d.structures||=entry.capabilities.includes('structures');d.resources||=entry.capabilities.includes('resources');
   }
-  const config=validateConfig(JSON.parse(await readFile(new URL('environment.json',root),'utf8')));
-  const spawn=await findProvider(installed,'overworld','predictSpawn').predictSpawn({seed:'9223372036854775807',dimension:'overworld',config});assert.equal(spawn.status,'ESTIMATED');assert.deepEqual([spawn.x,spawn.z],[41,-41]);assert.equal(spawn.y,undefined);
-  const around=await findProvider(installed,'overworld','predictStructures').predictStructures({seed:'9223372036854775807',dimension:'overworld',config,excludedKinds:['VANILLA_SPAWNER_DUNGEON','THAUMCRAFT_AURA_NODE','THAUMCRAFT_ELDRITCH_ALTAR'],bounds:{minX:-64,minZ:-64,maxX:64,maxZ:64}});assert.deepEqual(around.filter(m=>m.kind==='WORLD_SPAWN').map(m=>[m.x,m.z]),[[41,-41]]);
+  const config=validateConfig({...JSON.parse(await readFile(new URL('environment.json',root),'utf8')),overworldGenerator:'rwg-alpha'});
+  const spawn=await findProvider(installed,'overworld','predictSpawn',config).predictSpawn({seed:'9223372036854775807',dimension:'overworld',config});assert.equal(spawn.status,'ESTIMATED');assert.deepEqual([spawn.x,spawn.z],[41,-41]);assert.equal(spawn.y,undefined);
+  const around=await findProvider(installed,'overworld','predictStructures',config).predictStructures({seed:'9223372036854775807',dimension:'overworld',config,excludedKinds:['VANILLA_SPAWNER_DUNGEON','THAUMCRAFT_AURA_NODE','THAUMCRAFT_ELDRITCH_ALTAR'],bounds:{minX:-64,minZ:-64,maxX:64,maxZ:64}});assert.deepEqual(around.filter(m=>m.kind==='WORLD_SPAWN').map(m=>[m.x,m.z]),[[41,-41]]);
+  if(installed.some(p=>p.descriptor.overworldGenerators?.includes('rwg2-smooth'))){
+    const smoothConfig={...config,overworldGenerator:'rwg2-smooth'};
+    const alpha=findProvider(installed,'overworld','sampleBiomes',config),smooth=findProvider(installed,'overworld','sampleBiomes',smoothConfig);
+    assert.notEqual(alpha,smooth);
+    const q={seed:'0',dimension:'overworld',x:0,z:0,width:16,height:16,step:1};
+    for(const [provider,cfg] of [[alpha,config],[smooth,smoothConfig]]){
+      const result=await provider.sampleBiomes({...q,config:cfg});
+      const keys=new Set(installed.find(p=>p.provider===provider).descriptor.biomes.map(b=>b.key));
+      assert.equal(result.length,256);assert.ok([...result].every(id=>keys.has(biomeRegistry.at(id).key)));
+    }
+    const spawn=await smooth.predictSpawn({seed:'-47',dimension:'overworld',config:smoothConfig});
+    assert.deepEqual([spawn.status,spawn.source,spawn.x,spawn.z],['ESTIMATED','RWG2',145,63]);
+    assert.equal(spawn.y,undefined);
+    const markers=await smooth.predictStructures({seed:'0',dimension:'overworld',config:smoothConfig,
+      bounds:{minX:0,minZ:0,maxX:32,maxZ:32},excludedKinds:['VANILLA_SPAWNER_DUNGEON']});
+    assert.ok(markers.some(m=>m.kind==='WORLD_SPAWN'&&m.x===0&&m.z===0));
+    assert.ok(markers.some(m=>m.kind==='THAUMCRAFT_AURA_NODE'&&m.x===26&&m.z===22));
+  }
   assert.equal(dimensions.length,42);assert.equal(dimensions.filter(d=>d.resources).length,41);assert.equal(dimensions.filter(d=>d.map).length,42);
   for(const d of dimensions)assert.ok(Number.isInteger(config.dimensionIds[d.key]));
   assert.notEqual(config.dimensionIds.mehen,config.dimensionIds.makemake);

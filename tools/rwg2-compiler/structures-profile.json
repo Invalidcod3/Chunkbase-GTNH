@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "decorations": true,
+  "loot": true,
+  "twilight": true,
+  "monuments": true,
+  "undergroundLakes": true,
+  "undergroundLavaLakes": true,
+  "generateCaves": true,
+  "spawnProvider": "biomesoplenty.common.world.WorldProviderSurfaceBOP",
+  "spawnBiomes": [],
+  "scope": "RWG2 2.0.6 defaults, Et Futurum, Twilight Forest, LootGames 2.2.14 and VillageNames 4.5.21-GTNH; detached candidates only."
+}

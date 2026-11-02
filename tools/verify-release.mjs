@@ -45,6 +45,19 @@ for(const [name,summary] of Object.entries(report.archives)){
     assert.match(files.get('packs/rwg/provider.js').toString(),/villageProfile/);
     assert.match(files.get('engine/rwg-provider.js').toString(),/options.villageProfile/);
     const registry=JSON.parse(files.get('packs/registry.json'));
+    assert.deepEqual(JSON.parse(files.get('build-info.json')).overworldGenerators,['rwg2-smooth','rwg-alpha']);
+    assert.ok(registry.packs.some(p=>p.overworldGenerators?.includes('rwg2-smooth')));
+    const smooth=registry.packs.find(p=>p.overworldGenerators?.includes('rwg2-smooth')).dimensions[0];
+    assert.ok(smooth.capabilities.includes('spawn'));
+    for(const kind of ['OCEAN_MONUMENT','RWG2_TWILIGHT_PORTAL','RWG2_LAVA_CAVE_GAME','RWG2_RIVER_CHAMBER_GAME','VANILLA_SPAWNER_DUNGEON'])assert.ok(smooth.structureKinds.includes(kind));
+    for(const name of ['lootgames_lava_cave','lootgames_river_chamber'])assert.ok(files.has(`assets/${name}.png`));
+    for(const pack of registry.packs)for(const biome of pack.biomes||[]){
+      if(biome.en==='Phantasmagoric Inferno')assert.equal(biome.color.toLowerCase(),'#9d2038');
+      if(biome.en==='Tainted Land')assert.equal(biome.color.toLowerCase(),'#30203f');
+    }
+    assert.ok(registry.packs.some(p=>p.id==='local-rwg-calibrated'));
+    for(const file of ['engine/overworld.js','packs/rwg2/provider.js','packs/rwg2/selection.js','packs/rwg2/provenance.json'])assert.ok(files.has(file),file);
+    assert.match(files.get('index.html').toString(),/RWG2 Smooth（2\.9\.0\+ 默认）/);
     assert.equal(new Set([...dimensions.filter(d=>d.map).map(d=>d.key),...registry.packs.flatMap(p=>p.dimensions.filter(d=>d.capabilities.includes('biomes')).map(d=>d.key))]).size,42);
     assert.ok(files.get('index.html').toString().includes('https://github.com/Invalidcod3/Chunkbase-GTNH'));
     for(const file of files.keys())assert.ok(!/^tools\/|^tests\/|^docs\/|^Start\.cmd$|^start-local\.mjs$/.test(file),file);
@@ -54,6 +67,15 @@ for(const [name,summary] of Object.entries(report.archives)){
   }else{
     for(const file of ['package.json','README.md','LICENSE','tools/build-release.mjs','tools/release-assets.mjs','runtime/packs/registry.json'])assert.ok(files.has(file),file);
     assert.ok(!files.has('.openai/hosting.json'));
+    const provenance=JSON.parse(files.get('dist/packs/rwg2/provenance.json'));
+    for(const [file,hash] of [
+      ['dist/packs/rwg2/selection.js',provenance.engineSha256],
+      ['tests/fixtures/rwg2-reference.json',provenance.referenceSha256],
+      ['tests/fixtures/rwg2-structures-reference.json',provenance.structuresReferenceSha256],
+    ])assert.equal(createHash('sha256').update(files.get(file)).digest('hex'),hash,'Archived calibration changed: '+file);
+    const display=JSON.parse(files.get('tools/desktop-display/manifest.json'));
+    for(const [file,record] of Object.entries(display.files))
+      assert.equal(createHash('sha256').update(files.get('tools/desktop-display/'+file)).digest('hex'),record.sha256,'Archived display snapshot changed: '+file);
   }
   console.log(`${name}: ${files.size} files, hashes/CRC/path and content checks passed.`);
 }

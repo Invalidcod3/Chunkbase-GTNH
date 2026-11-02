@@ -1,0 +1,19 @@
+{
+  "version": "2.0.6",
+  "generator": "RWG2_CONTINENTS",
+  "noise": "PERLIN",
+  "sourceSha256": "3730da001384316dbd7a1bdb84ede8d051e74cc68f2b3d94a77cebccb18ca119",
+  "sourceUrl": "https://github.com/GTNewHorizons/Realistic-World-Gen-2/tree/2.0.6",
+  "jarSha256": "19cc1e21238cf28253225963a24980519c747a0663a61ae8ae489a19c86e178b",
+  "environment": "GTNH 2.9.0; RWG2 2.0.6; default continental parameters; Perlin; BOP and Thaumcraft support",
+  "engineSha256": "e2c68edbcc5bd9592308e560714c93528335fef6198d47b0cda6d01326cb1a5a",
+  "referenceSha256": "25f66d86f8ef2d4495b01e1ebac65e4924cc08e7f8f9eeca7f1a49aed91e7237",
+  "structuresReferenceSha256": "82c74b525655f7c5c12d5a9ee3b76f316926491c069bf86726078d7365259e3f",
+  "caveClasses": {
+    "com/mitchej123/hodgepodge/util/StdLCG": "028e82608b00ef818b4b77d5f4c475ffe076c6054a2e00efa05be68bc67ef6f3",
+    "net/minecraft/util/MathHelper": "e170bc27da538afcd7ce251866565a8d04a17670fc11cdc6277b99f3519c11f2",
+    "net/minecraft/world/gen/MapGenBase": "c1aa203f14203ff79e47f4e3f7595da2ad275243e22f5846538c674ae07ce4f4",
+    "net/minecraft/world/gen/MapGenCaves": "c5c03a4f3b98003c3d6c4aac9d03d9c689e6d76c2b79176a83676f915799f9d1"
+  },
+  "scope": "Final biome, surface, cave and landmark replay before Forge events and world population; fixed GTNH 2.9.0 configuration. Spawn is a seed estimate, structures are candidates."
+}

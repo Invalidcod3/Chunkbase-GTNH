@@ -1,0 +1,182 @@
+{
+  "scope": "Node 64x64 exact final rasters, median of three seeds, alternating version order, fresh provider/seed caches; no browser or whole-game timing claim",
+  "audit": {
+    "chunks": 1280,
+    "biomes": [
+      14,
+      24,
+      43,
+      44,
+      45,
+      47,
+      48,
+      49,
+      51,
+      52,
+      53,
+      54,
+      57,
+      58,
+      59,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      69,
+      70,
+      71,
+      72,
+      73,
+      75,
+      76,
+      77,
+      79,
+      80,
+      81,
+      84,
+      86,
+      89,
+      92,
+      95,
+      96,
+      97,
+      98,
+      99,
+      102,
+      103,
+      104,
+      106,
+      107,
+      111,
+      113,
+      114,
+      115,
+      120,
+      121,
+      129,
+      140,
+      192,
+      193,
+      300,
+      301,
+      302,
+      303,
+      304,
+      305,
+      307,
+      308,
+      309,
+      310,
+      312,
+      313,
+      314,
+      315,
+      316,
+      317,
+      318,
+      323,
+      324,
+      325,
+      326,
+      327,
+      328,
+      329
+    ],
+    "mismatches": 0
+  },
+  "rows": [
+    {
+      "step": 4,
+      "beforeMs": 63.66,
+      "afterMs": 58.57,
+      "speedup": 1.09,
+      "trials": [
+        {
+          "seed": "0",
+          "beforeMs": 71.56379999999626,
+          "afterMs": 69.7705999999962,
+          "repeatMs": 0.07860000000073342,
+          "pixelSha256": "4d5d388b3bb782d6b9684dcb168ba03fc633b408b11731a750c7c4a9c245a6f0"
+        },
+        {
+          "seed": "-47",
+          "beforeMs": 56.09649999999965,
+          "afterMs": 52.86579999999958,
+          "repeatMs": 0.03209999999671709,
+          "pixelSha256": "ce897ef6b5d3ab47747e6e81e3ff7fa23cba03dbc533ab737c3ce955cae4fb41"
+        },
+        {
+          "seed": "9007199254740993",
+          "beforeMs": 63.65899999999965,
+          "afterMs": 58.56960000000254,
+          "repeatMs": 0.0268999999971129,
+          "pixelSha256": "cde5a3159d2cba63d72a428b6298d7acdec402b58ff765dbe8c7eb2aaaf2c5c8"
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "beforeMs": 91.56,
+      "afterMs": 92.14,
+      "speedup": 0.99,
+      "trials": [
+        {
+          "seed": "0",
+          "beforeMs": 100.52459999999701,
+          "afterMs": 102.69870000000083,
+          "repeatMs": 0.022299999996903352,
+          "pixelSha256": "bcadfcfe1b58187767e1a77dfc5aaaf2c226d6ea6c76f69c978dd637e228106f"
+        },
+        {
+          "seed": "-47",
+          "beforeMs": 85.35919999999896,
+          "afterMs": 87.03100000000268,
+          "repeatMs": 0.026399999995192047,
+          "pixelSha256": "ebf4dd05f42b58e8b3d804051ea42f676c0e3db8dd10ccd1176be44631a5b0f1"
+        },
+        {
+          "seed": "9007199254740993",
+          "beforeMs": 91.56360000000132,
+          "afterMs": 92.14320000000589,
+          "repeatMs": 0.03139999999984866,
+          "pixelSha256": "7ef80f4e3bca41d9be5eff5b75c22190a6806e6d5782f7d7f7f217a7bfa79500"
+        }
+      ]
+    },
+    {
+      "step": 16,
+      "beforeMs": 201.83,
+      "afterMs": 211.79,
+      "speedup": 0.95,
+      "trials": [
+        {
+          "seed": "0",
+          "beforeMs": 207.75739999999496,
+          "afterMs": 211.78770000000077,
+          "repeatMs": 0.029699999999138527,
+          "pixelSha256": "dcf336f5e59c90f37d37d801897005215db50ec44c67a707c83dba0a0f1c7d5f"
+        },
+        {
+          "seed": "-47",
+          "beforeMs": 196.94230000000243,
+          "afterMs": 221.4308000000019,
+          "repeatMs": 0.026399999995192047,
+          "pixelSha256": "c1d0b18acfca444f2d12db15c7a3dd089d8c272e4459e381692c885f4bbd842b"
+        },
+        {
+          "seed": "9007199254740993",
+          "beforeMs": 201.82540000000154,
+          "afterMs": 210.26139999999577,
+          "repeatMs": 0.031000000002677552,
+          "pixelSha256": "15741dcc243ada03888004f07dfc389d98c4650b89ba2e4e756566dae27d54c4"
+        }
+      ]
+    }
+  ],
+  "hashes": {
+    "before": "db072ba024c15aab853b001a61303df030006dfcbd38de48a63873b472aebe48",
+    "after": "41396e5ab5676c1fd63e58f8f5ba2b9edeccfb9317582a63dcbc2b8fb574495a"
+  }
+}

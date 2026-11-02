@@ -25,7 +25,7 @@ export function endPlan(q) {
     reference:()=>Uint32Array.from(endBiomes(seed,q.x,q.z,q.width,q.height,q.step))};
 }
 export function mineshaftPlan(q) {
-  if(q.dimension!=='overworld'||q.config?.mineshaftsEnabled===false)return null;
+  if(q.dimension!=='overworld'||q.config?.mineshaftsEnabled===false||q.excludedKinds?.includes('MINESHAFT'))return null;
   validateBounds(q.bounds);const seed=parseSeed(q.seed),b=q.bounds;
   const x=Math.ceil((b.minX-8)/16),z=Math.ceil((b.minZ-8)/16);
   const width=Math.floor((b.maxX-9)/16)-x+1,height=Math.floor((b.maxZ-9)/16)-z+1;
@@ -52,7 +52,8 @@ export function mineshaftPlan(q) {
 export function forgePlan(q) {
   if(!['overworld','nether'].includes(q.dimension))return null;
   validateBounds(q.bounds);const seed=parseSeed(q.seed),c=validateModConfig(q.config?.modStructures);
-  const slime=q.dimension==='nether'?c.slimeNetherEnabled:c.slimeOverworldEnabled,spires=q.dimension==='nether'&&c.netherSpiresEnabled;
+  const wanted=kind=>!q.excludedKinds?.includes(kind);
+  const slime=q.dimension==='nether'?c.slimeNetherEnabled&&wanted('TINKERS_NETHER_SLIME_ISLAND'):c.slimeOverworldEnabled&&wanted('TINKERS_SLIME_ISLAND'),spires=q.dimension==='nether'&&c.netherSpiresEnabled&&wanted('AUTOMAGY_NETHER_SPIRE');
   if(!slime&&!spires)return null;
   const b=q.bounds,x=Math.floor((b.minX-16)/16),z=Math.floor((b.minZ-16)/16);
   const width=Math.floor((b.maxX-5)/16)-x+1,height=Math.floor((b.maxZ-5)/16)-z+1;

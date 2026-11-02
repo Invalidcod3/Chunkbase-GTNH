@@ -1,0 +1,148 @@
+{
+  "scope": "Isolated Node CPU providers, 128x128 final samples at step32; median of three alternating trials, fresh provider/seed caches; equal seeds/positions but intentionally different generated terrain. Excludes worker dispatch, drawing, structures and browser wall time.",
+  "rows": [
+    {
+      "query": {
+        "seed": "-47",
+        "dimension": "overworld",
+        "x": -12288,
+        "z": 0,
+        "width": 128,
+        "height": 128,
+        "step": 32
+      },
+      "alphaMs": 1719.9009999999998,
+      "smoothMs": 4836.5583,
+      "ratio": 2.812114360070725,
+      "trials": [
+        {
+          "alpha": {
+            "ms": 1527.6759,
+            "hash": "2ca23d09eae2e4633201f8979e433f701a614cf4a115eae7d6970e6deb0388cd"
+          },
+          "smooth": {
+            "ms": 4836.5583,
+            "hash": "5ca52d952752be81f0e7a804a5e53df9daa6a07841efb052d0eacf9fc1eac7e2"
+          }
+        },
+        {
+          "smooth": {
+            "ms": 4616.6981,
+            "hash": "5ca52d952752be81f0e7a804a5e53df9daa6a07841efb052d0eacf9fc1eac7e2"
+          },
+          "alpha": {
+            "ms": 2253.7788999999993,
+            "hash": "2ca23d09eae2e4633201f8979e433f701a614cf4a115eae7d6970e6deb0388cd"
+          }
+        },
+        {
+          "alpha": {
+            "ms": 1719.9009999999998,
+            "hash": "2ca23d09eae2e4633201f8979e433f701a614cf4a115eae7d6970e6deb0388cd"
+          },
+          "smooth": {
+            "ms": 5006.138500000001,
+            "hash": "5ca52d952752be81f0e7a804a5e53df9daa6a07841efb052d0eacf9fc1eac7e2"
+          }
+        }
+      ]
+    },
+    {
+      "query": {
+        "seed": "0",
+        "dimension": "overworld",
+        "x": 0,
+        "z": 0,
+        "width": 128,
+        "height": 128,
+        "step": 32
+      },
+      "alphaMs": 1422.1498000000029,
+      "smoothMs": 3351.801599999999,
+      "ratio": 2.3568555155019477,
+      "trials": [
+        {
+          "alpha": {
+            "ms": 1718.4825999999994,
+            "hash": "9c3a3b5df997577dc1870df49d70cddc904271926e3ca319e7b0f7b66f9cf169"
+          },
+          "smooth": {
+            "ms": 3756.3904,
+            "hash": "41d9b66ba50e9721d197b3b1ca6660940a91bab2b43b0a5286d0fcbfdfae7426"
+          }
+        },
+        {
+          "smooth": {
+            "ms": 3351.801599999999,
+            "hash": "41d9b66ba50e9721d197b3b1ca6660940a91bab2b43b0a5286d0fcbfdfae7426"
+          },
+          "alpha": {
+            "ms": 1259.0777999999991,
+            "hash": "9c3a3b5df997577dc1870df49d70cddc904271926e3ca319e7b0f7b66f9cf169"
+          }
+        },
+        {
+          "alpha": {
+            "ms": 1422.1498000000029,
+            "hash": "9c3a3b5df997577dc1870df49d70cddc904271926e3ca319e7b0f7b66f9cf169"
+          },
+          "smooth": {
+            "ms": 2701.846999999998,
+            "hash": "41d9b66ba50e9721d197b3b1ca6660940a91bab2b43b0a5286d0fcbfdfae7426"
+          }
+        }
+      ]
+    },
+    {
+      "query": {
+        "seed": "9007199254740993",
+        "dimension": "overworld",
+        "x": 4096,
+        "z": -4096,
+        "width": 128,
+        "height": 128,
+        "step": 32
+      },
+      "alphaMs": 1355.159799999994,
+      "smoothMs": 1669.9644000000044,
+      "ratio": 1.2323007220255588,
+      "trials": [
+        {
+          "alpha": {
+            "ms": 1331.2877999999982,
+            "hash": "5960cbf0cdfaff5871d4d24caacc2532a9ede025a918bcbc0dc54a27c29dd4a3"
+          },
+          "smooth": {
+            "ms": 1721.4781999999977,
+            "hash": "39a93e1b880ec9aebbdbe6d7d6eba75a8598efa1c9bd018978e9cf6d26a0c147"
+          }
+        },
+        {
+          "smooth": {
+            "ms": 1669.9644000000044,
+            "hash": "39a93e1b880ec9aebbdbe6d7d6eba75a8598efa1c9bd018978e9cf6d26a0c147"
+          },
+          "alpha": {
+            "ms": 1395.4243999999962,
+            "hash": "5960cbf0cdfaff5871d4d24caacc2532a9ede025a918bcbc0dc54a27c29dd4a3"
+          }
+        },
+        {
+          "alpha": {
+            "ms": 1355.159799999994,
+            "hash": "5960cbf0cdfaff5871d4d24caacc2532a9ede025a918bcbc0dc54a27c29dd4a3"
+          },
+          "smooth": {
+            "ms": 1579.3822999999975,
+            "hash": "39a93e1b880ec9aebbdbe6d7d6eba75a8598efa1c9bd018978e9cf6d26a0c147"
+          }
+        }
+      ]
+    }
+  ],
+  "hashes": {
+    "alpha": "8bc3593bbd25c377fbac9cfb9a3f1bd1235cd14c81dfe26521cc569c0f2637d8",
+    "smooth": "db072ba024c15aab853b001a61303df030006dfcbd38de48a63873b472aebe48",
+    "provider": "963cefecdd8ca748761ccb5163dc0c33e318b7e66823e43c30aad66c1b5ba970"
+  }
+}

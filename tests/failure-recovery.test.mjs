@@ -8,7 +8,7 @@ test('optional provider failures isolate capabilities; retry preserves successfu
   const registry=new BiomeRegistry(),calls=[],healthy={apiVersion:1,sampleBiomes:()=>[3],cache:new Map([['kept',42]])};let failed=true;
   const installed=await loadProviders({registry,descriptors:[descriptor('healthy','overworld',[biome('test:a')]),descriptor('broken','twilight',[biome('test:b')])],importer:async url=>{calls.push(url);if(url.includes('broken')&&failed)throw new Error('missing file');return {provider:healthy};}});
   assert.equal(findProvider(installed,'end','sampleBiomes'),undefined);
-  assert.equal(findProvider(installed,'overworld','sampleBiomes'),healthy);
+  assert.equal(findProvider(installed,'overworld','sampleBiomes',{overworldGenerator:'rwg-alpha'}),healthy);
   assert.throws(()=>findProvider(installed,'twilight','sampleBiomes'),/broken/);
   assert.equal(findProvider(installed,'twilight','predictStructures'),undefined);
   failed=false;assert.deepEqual(await retryProviders(installed),[]);

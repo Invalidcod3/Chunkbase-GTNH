@@ -30,6 +30,7 @@ export function createRwgProvider(engine, profile, keys, options = {}) {
   const villageRules = validateVillageRules(options.villageProfile);
   const villageBiomes = new Set(villageRules.biomeNames);
   function villageViable(x, z) {
+    if (options.villageTerrainCheck && !engine.villageViable(x, z)) return false;
     if (villageRules.algorithm === 'rwg') {
       if (typeof engine.villageViable !== 'function') throw new Error('RWG 函数包尚未提供村庄地形检查');
       return engine.villageViable(x, z);
@@ -41,7 +42,12 @@ export function createRwgProvider(engine, profile, keys, options = {}) {
     if (typeof name !== 'string') throw new Error('Village Names 缺少实际群系名称：' + id);
     return villageBiomes.has(name);
   }
-  const dungeons=options.caveEngine?createDungeonPredictor(options.caveEngine,options.dungeonProfile,(x,z)=>engine.rawHeight(x,z),{yieldTask,now}):null;
+  let dungeons=options.caveEngine?createDungeonPredictor(options.caveEngine,options.dungeonProfile,(x,z)=>engine.rawHeight(x,z),{yieldTask,now}):null;
+  let caveLoading;
+  function biomeAt(x,z) {
+    const cx=Math.floor(x/16),cz=Math.floor(z/16);
+    return rawChunk(cx,cz)[(z-cz*16)*16+x-cx*16];
+  }
   function rawChunk(cx,cz) {
     const key=`${cx}:${cz}`;
     if(!rawChunks.has(key)) {
@@ -78,13 +84,19 @@ export function createRwgProvider(engine, profile, keys, options = {}) {
       configure(parseSeed(q.seed).toString());
       const dungeonOnly=q.structureGroup==='dungeons';
       const result=dungeonOnly?[]:await rwgStructures(q, villageViable, {signal,yieldTask,villageRules});
-      if(surfaceProfile&&!dungeonOnly) result.push(...await surfaceStructures(q,(x,z)=>{
-        const cx=Math.floor(x/16),cz=Math.floor(z/16);
-        return rawChunk(cx,cz)[(z-cz*16)*16+x-cx*16];
-      },surfaceProfile,{signal,yieldTask,now}));
+      if(surfaceProfile&&!dungeonOnly) result.push(...await surfaceStructures(q,biomeAt,surfaceProfile,{signal,yieldTask,now}));
+      if(options.predictAdditionalStructures&&!dungeonOnly)
+        result.push(...await options.predictAdditionalStructures(q,biomeAt,{signal,yieldTask,now}));
+      if(!dungeons&&options.loadCaveEngine&&!q.excludedKinds?.includes('VANILLA_SPAWNER_DUNGEON')) {
+        caveLoading??=Promise.resolve().then(options.loadCaveEngine).catch(error=>{caveLoading=undefined;throw error;});
+        const cave=await caveLoading;checkSignal(signal);
+        dungeons=createDungeonPredictor(cave,options.dungeonProfile,(x,z)=>cave.rawHeight(x,z),{yieldTask,now});
+      }
       if(dungeons&&!q.excludedKinds?.includes('VANILLA_SPAWNER_DUNGEON')) {
         const b=q.bounds,margin=144;
-        const nearby=await rwgStructures({...q,bounds:{minX:Math.max(-30000000,b.minX-margin),minZ:Math.max(-30000000,b.minZ-margin),maxX:Math.min(30000000,b.maxX+margin),maxZ:Math.min(30000000,b.maxZ+margin)}},villageViable,{signal,yieldTask,villageRules});
+        // Hidden structures still exclude dungeon candidates in their neighbourhood.
+        const excludedKinds=q.excludedKinds?.filter(kind=>!['STRONGHOLD','VILLAGE','MINESHAFT'].includes(kind));
+        const nearby=await rwgStructures({...q,excludedKinds,bounds:{minX:Math.max(-30000000,b.minX-margin),minZ:Math.max(-30000000,b.minZ-margin),maxX:Math.min(30000000,b.maxX+margin),maxZ:Math.min(30000000,b.maxZ+margin)}},villageViable,{signal,yieldTask,villageRules});
         result.push(...await dungeons(q,nearby,{signal}));
       }
       if(options.spawnProfile&&!dungeonOnly&&!q.excludedKinds?.includes('WORLD_SPAWN')){
@@ -105,26 +117,33 @@ export function createRwgProvider(engine, profile, keys, options = {}) {
         throw new Error("RWG 底图请求超出有效范围");
       checkSignal(signal);
       configure(seed);
-      const rasterKey = `${q.x}:${q.z}:${q.width}:${q.height}:${q.step}`;
+      const preview = q.preview === true && typeof engine.previewSamples === 'function';
+      const rasterKey = `${q.x}:${q.z}:${q.width}:${q.height}:${q.step}:${preview}`;
       const cached = rasters.get(rasterKey);
       if (cached) {
         rasters.delete(rasterKey); rasters.set(rasterKey,cached);
         // Worker transfers detach the returned buffer; cache owns a separate copy.
         return cached.slice();
       }
+      if(!preview&&options.prepareSamples){
+        await options.prepareSamples({...q,x:q.x+offset,z:q.z+offset},{signal});
+        checkSignal(signal);
+      }
       const result = new Uint16Array(q.width * q.height);
       let deadline = now() + 16;
-      if (q.step > 1 && typeof engine.finalSamples === 'function') {
+      const sample = preview ? engine.previewSamples : engine.finalSamples;
+      if ((preview || q.step > 1) && typeof sample === 'function') {
         // Bounded strips retain cancellation points without interleaving engine state.
-        for (let row=0; row<q.height; row++) {
-          for (let col=0; col<q.width; col+=32) {
-            const width=Math.min(32,q.width-col);
-            const raw=engine.finalSamples(q.x+col*q.step+offset,q.z+row*q.step+offset,width,1,q.step);
-            if (raw?.length !== width) throw new Error('RWG 返回了不完整的采样');
-            for(let i=0;i<width;i++) {
+        const block=options.compactSampling&&!preview&&q.step>=8?8:0;
+        for (let row=0; row<q.height; row+=block||1) {
+          for (let col=0; col<q.width; col+=block||32) {
+            const width=Math.min(block||32,q.width-col),height=Math.min(block||1,q.height-row);
+            const raw=sample(q.x+col*q.step+offset,q.z+row*q.step+offset,width,height,q.step);
+            if (raw?.length !== width*height) throw new Error('RWG 返回了不完整的采样');
+            for(let i=0;i<raw.length;i++) {
               const biome=registry.get(keys[raw[i]]);
               if(!biome)throw new Error('RWG 返回了未登记的群系：'+raw[i]);
-              result[row*q.width+col+i]=biome.index;
+              result[(row+Math.floor(i/width))*q.width+col+i%width]=biome.index;
             }
             if(now()>=deadline){await yieldTask();checkSignal(signal);deadline=now()+16;}
           }

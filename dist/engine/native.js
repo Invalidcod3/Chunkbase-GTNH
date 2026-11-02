@@ -77,19 +77,21 @@ export function predictStructures(q, {modCandidates} = {}) {
       result.push({ kind, x, z, subtype: "", source, certainty });
   };
   if (dimension === "overworld") {
-    const r = new JavaRandom(seed);
-    let angle = r.nextDouble() * Math.PI * 2;
-    for (let i = 0; i < 3; i++) {
-      const distance = (1.25 + r.nextDouble()) * 32;
-      add(
-        "STRONGHOLD",
-        Math.floor(Math.cos(angle) * distance + 0.5) * 16,
-        Math.floor(Math.sin(angle) * distance + 0.5) * 16,
-        "RWG",
-      );
-      angle += (Math.PI * 2) / 3;
+    if(!q.excludedKinds?.includes('STRONGHOLD')) {
+      const r = new JavaRandom(seed);
+      let angle = r.nextDouble() * Math.PI * 2;
+      for (let i = 0; i < 3; i++) {
+        const distance = (1.25 + r.nextDouble()) * 32;
+        add(
+          "STRONGHOLD",
+          Math.floor(Math.cos(angle) * distance + 0.5) * 16,
+          Math.floor(Math.sin(angle) * distance + 0.5) * 16,
+          "RWG",
+        );
+        angle += (Math.PI * 2) / 3;
+      }
     }
-    if (config.mineshaftsEnabled !== false) {
+    if (config.mineshaftsEnabled !== false && !q.excludedKinds?.includes('MINESHAFT')) {
       const base = new JavaRandom(seed),
         a = base.nextLong(),
         c = base.nextLong();

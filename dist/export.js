@@ -105,7 +105,7 @@ export function journeyMap(markers, context, y = 64) {
             name: `${m.name || (m.kind==='TWILIGHT_FEATURE'?m.subtype:m.kind)}${m.kind==='VANILLA_SPAWNER_DUNGEON'?` [Y: ${m.subtype}]`:''}${m.amount===undefined?'':` ${m.amount} L/Op`} (${m.certainty})`,
             icon: "waypoint-normal.png",
             x: m.x,
-            y: (m.kind==='WORLD_SPAWN'&&m.status==='RECORDED'||['ASTEROID_SMALL','ASTEROID_VEIN'].includes(m.kind)||m.kind?.startsWith('END_')&&m.kind.endsWith('_ASTEROID'))&&Number.isInteger(m.y)?m.y:y,
+            y: (m.kind==='WORLD_SPAWN'&&m.status==='RECORDED'||['ASTEROID_SMALL','ASTEROID_VEIN','VANILLA_SPAWNER_DUNGEON','RWG2_NETHER_PORTAL','RWG2_TWILIGHT_PORTAL'].includes(m.kind)||m.kind==='LOOTGAMES_DUNGEON'&&['RWG2_LAVA_CAVE','RWG2_RIVER_CHAMBER'].includes(m.subtype)||m.kind?.startsWith('END_')&&m.kind.endsWith('_ASTEROID'))&&Number.isInteger(m.y)?m.y:y,
             z: m.z,
             r: 220,
             g: 192,

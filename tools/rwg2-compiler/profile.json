@@ -1,0 +1,3810 @@
+{
+  "schemaVersion": 1,
+  "version": "2.0.6",
+  "generator": "RWG2_CONTINENTS",
+  "noise": "PERLIN",
+  "sourceSha256": "3730da001384316dbd7a1bdb84ede8d051e74cc68f2b3d94a77cebccb18ca119",
+  "biomes": [
+    {
+      "id": 0,
+      "name": "Ocean",
+      "mapColor": 112,
+      "temperature": 0.5,
+      "rainfall": 0.5,
+      "rootHeight": -1.0,
+      "heightVariation": 0.1,
+      "tags": [
+        "OCEAN"
+      ],
+      "color": "#365d8d"
+    },
+    {
+      "id": 1,
+      "name": "Plains",
+      "mapColor": 9286496,
+      "temperature": 0.8,
+      "rainfall": 0.4,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "PLAINS"
+      ],
+      "color": "#8fa664"
+    },
+    {
+      "id": 2,
+      "name": "Desert",
+      "mapColor": 16421912,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "HOT",
+        "DRY",
+        "SANDY"
+      ],
+      "color": "#dbb871"
+    },
+    {
+      "id": 3,
+      "name": "Extreme Hills",
+      "mapColor": 6316128,
+      "temperature": 0.2,
+      "rainfall": 0.3,
+      "rootHeight": 1.0,
+      "heightVariation": 0.5,
+      "tags": [
+        "MOUNTAIN",
+        "HILLS"
+      ],
+      "color": "#8d9b90"
+    },
+    {
+      "id": 4,
+      "name": "Forest",
+      "mapColor": 353825,
+      "temperature": 0.7,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "FOREST"
+      ],
+      "color": "#4c7f51"
+    },
+    {
+      "id": 5,
+      "name": "Taiga",
+      "mapColor": 747097,
+      "temperature": 0.25,
+      "rainfall": 0.8,
+      "rootHeight": 0.2,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST"
+      ],
+      "color": "#0b6659"
+    },
+    {
+      "id": 6,
+      "name": "Swampland",
+      "mapColor": 522674,
+      "temperature": 0.8,
+      "rainfall": 0.9,
+      "rootHeight": -0.2,
+      "heightVariation": 0.1,
+      "tags": [
+        "WET",
+        "SWAMP"
+      ],
+      "color": "#5d8069"
+    },
+    {
+      "id": 7,
+      "name": "River",
+      "mapColor": 255,
+      "temperature": 0.5,
+      "rainfall": 0.5,
+      "rootHeight": -0.5,
+      "heightVariation": 0.0,
+      "tags": [
+        "RIVER"
+      ],
+      "color": "#7bb3cf"
+    },
+    {
+      "id": 8,
+      "name": "Hell",
+      "mapColor": 16711680,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DRY",
+        "NETHER"
+      ],
+      "color": "#6b2d2d"
+    },
+    {
+      "id": 9,
+      "name": "Sky",
+      "mapColor": 8421631,
+      "temperature": 0.5,
+      "rainfall": 0.5,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "DRY",
+        "END"
+      ],
+      "color": "#90ba61"
+    },
+    {
+      "id": 10,
+      "name": "FrozenOcean",
+      "mapColor": 9474208,
+      "temperature": 0.0,
+      "rainfall": 0.5,
+      "rootHeight": -1.0,
+      "heightVariation": 0.1,
+      "tags": [
+        "COLD",
+        "OCEAN",
+        "SNOWY"
+      ],
+      "color": "#9ec9db"
+    },
+    {
+      "id": 11,
+      "name": "FrozenRiver",
+      "mapColor": 10526975,
+      "temperature": 0.0,
+      "rainfall": 0.5,
+      "rootHeight": -0.5,
+      "heightVariation": 0.0,
+      "tags": [
+        "COLD",
+        "RIVER",
+        "SNOWY"
+      ],
+      "color": "#b7dbe9"
+    },
+    {
+      "id": 12,
+      "name": "Ice Plains",
+      "mapColor": 16777215,
+      "temperature": 0.0,
+      "rainfall": 0.5,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "COLD",
+        "SNOWY",
+        "WASTELAND"
+      ],
+      "color": "#dad8cf"
+    },
+    {
+      "id": 13,
+      "name": "Ice Mountains",
+      "mapColor": 10526880,
+      "temperature": 0.0,
+      "rainfall": 0.5,
+      "rootHeight": 0.45,
+      "heightVariation": 0.3,
+      "tags": [
+        "COLD",
+        "MOUNTAIN",
+        "SNOWY"
+      ],
+      "color": "#d1cfc6"
+    },
+    {
+      "id": 14,
+      "name": "MushroomIsland",
+      "mapColor": 16711935,
+      "temperature": 0.9,
+      "rainfall": 1.0,
+      "rootHeight": 0.2,
+      "heightVariation": 0.3,
+      "tags": [
+        "MUSHROOM"
+      ],
+      "color": "#88648d"
+    },
+    {
+      "id": 15,
+      "name": "MushroomIslandShore",
+      "mapColor": 10486015,
+      "temperature": 0.9,
+      "rainfall": 1.0,
+      "rootHeight": 0.0,
+      "heightVariation": 0.025,
+      "tags": [
+        "MUSHROOM",
+        "BEACH"
+      ],
+      "color": "#dac78d"
+    },
+    {
+      "id": 16,
+      "name": "Beach",
+      "mapColor": 16440917,
+      "temperature": 0.8,
+      "rainfall": 0.4,
+      "rootHeight": 0.0,
+      "heightVariation": 0.025,
+      "tags": [
+        "BEACH"
+      ],
+      "color": "#decb91"
+    },
+    {
+      "id": 17,
+      "name": "DesertHills",
+      "mapColor": 13786898,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.45,
+      "heightVariation": 0.3,
+      "tags": [
+        "HOT",
+        "DRY",
+        "HILLS",
+        "SANDY"
+      ],
+      "color": "#d6b36c"
+    },
+    {
+      "id": 18,
+      "name": "ForestHills",
+      "mapColor": 2250012,
+      "temperature": 0.7,
+      "rainfall": 0.8,
+      "rootHeight": 0.45,
+      "heightVariation": 0.3,
+      "tags": [
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#508355"
+    },
+    {
+      "id": 19,
+      "name": "TaigaHills",
+      "mapColor": 1456435,
+      "temperature": 0.25,
+      "rainfall": 0.8,
+      "rootHeight": 0.45,
+      "heightVariation": 0.3,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#165c50"
+    },
+    {
+      "id": 20,
+      "name": "Extreme Hills Edge",
+      "mapColor": 7501978,
+      "temperature": 0.2,
+      "rainfall": 0.3,
+      "rootHeight": 0.8,
+      "heightVariation": 0.3,
+      "tags": [
+        "MOUNTAIN"
+      ],
+      "color": "#839186"
+    },
+    {
+      "id": 21,
+      "name": "Jungle",
+      "mapColor": 5470985,
+      "temperature": 0.95,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DENSE",
+        "WET",
+        "JUNGLE"
+      ],
+      "color": "#6d783f"
+    },
+    {
+      "id": 22,
+      "name": "JungleHills",
+      "mapColor": 2900485,
+      "temperature": 0.95,
+      "rainfall": 0.9,
+      "rootHeight": 0.45,
+      "heightVariation": 0.3,
+      "tags": [
+        "HOT",
+        "DENSE",
+        "WET",
+        "JUNGLE",
+        "HILLS"
+      ],
+      "color": "#397e4f"
+    },
+    {
+      "id": 23,
+      "name": "JungleEdge",
+      "mapColor": 6458135,
+      "temperature": 0.95,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "FOREST"
+      ],
+      "color": "#307546"
+    },
+    {
+      "id": 24,
+      "name": "Deep Ocean",
+      "mapColor": 48,
+      "temperature": 0.5,
+      "rainfall": 0.5,
+      "rootHeight": -1.8,
+      "heightVariation": 0.1,
+      "tags": [
+        "OCEAN"
+      ],
+      "color": "#213b67"
+    },
+    {
+      "id": 25,
+      "name": "Stone Beach",
+      "mapColor": 10658436,
+      "temperature": 0.2,
+      "rainfall": 0.3,
+      "rootHeight": 0.1,
+      "heightVariation": 0.8,
+      "tags": [
+        "BEACH"
+      ],
+      "color": "#dbc88e"
+    },
+    {
+      "id": 26,
+      "name": "Cold Beach",
+      "mapColor": 16445632,
+      "temperature": 0.05,
+      "rainfall": 0.3,
+      "rootHeight": 0.0,
+      "heightVariation": 0.025,
+      "tags": [
+        "COLD",
+        "SNOWY",
+        "BEACH"
+      ],
+      "color": "#d1cfc6"
+    },
+    {
+      "id": 27,
+      "name": "Birch Forest",
+      "mapColor": 3175492,
+      "temperature": 0.6,
+      "rainfall": 0.6,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "FOREST"
+      ],
+      "color": "#4d8052"
+    },
+    {
+      "id": 28,
+      "name": "Birch Forest Hills",
+      "mapColor": 2055986,
+      "temperature": 0.6,
+      "rainfall": 0.6,
+      "rootHeight": 0.45,
+      "heightVariation": 0.3,
+      "tags": [
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#518456"
+    },
+    {
+      "id": 29,
+      "name": "Roofed Forest",
+      "mapColor": 4215066,
+      "temperature": 0.7,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "DENSE",
+        "SPOOKY",
+        "FOREST"
+      ],
+      "color": "#55885a"
+    },
+    {
+      "id": 30,
+      "name": "Cold Taiga",
+      "mapColor": 3233098,
+      "temperature": -0.5,
+      "rainfall": 0.4,
+      "rootHeight": 0.2,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "SNOWY"
+      ],
+      "color": "#31554a"
+    },
+    {
+      "id": 31,
+      "name": "Cold Taiga Hills",
+      "mapColor": 2375478,
+      "temperature": -0.5,
+      "rainfall": 0.4,
+      "rootHeight": 0.45,
+      "heightVariation": 0.3,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS",
+        "SNOWY"
+      ],
+      "color": "#243f36"
+    },
+    {
+      "id": 32,
+      "name": "Mega Taiga",
+      "mapColor": 5858897,
+      "temperature": 0.3,
+      "rainfall": 0.8,
+      "rootHeight": 0.2,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST"
+      ],
+      "color": "#548759"
+    },
+    {
+      "id": 33,
+      "name": "Mega Taiga Hills",
+      "mapColor": 4542270,
+      "temperature": 0.3,
+      "rainfall": 0.8,
+      "rootHeight": 0.45,
+      "heightVariation": 0.3,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#4b7e50"
+    },
+    {
+      "id": 34,
+      "name": "Extreme Hills+",
+      "mapColor": 5271632,
+      "temperature": 0.2,
+      "rainfall": 0.3,
+      "rootHeight": 1.0,
+      "heightVariation": 0.5,
+      "tags": [
+        "SPARSE",
+        "FOREST",
+        "MOUNTAIN"
+      ],
+      "color": "#87958a"
+    },
+    {
+      "id": 35,
+      "name": "Savanna",
+      "mapColor": 12431967,
+      "temperature": 1.2,
+      "rainfall": 0.0,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "color": "#95ac6a"
+    },
+    {
+      "id": 36,
+      "name": "Savanna Plateau",
+      "mapColor": 10984804,
+      "temperature": 1.0,
+      "rainfall": 0.0,
+      "rootHeight": 1.5,
+      "heightVariation": 0.025,
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "color": "#8ca361"
+    },
+    {
+      "id": 37,
+      "name": "Mesa",
+      "mapColor": 14238997,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "MESA",
+        "SANDY"
+      ],
+      "color": "#b86a42"
+    },
+    {
+      "id": 38,
+      "name": "Mesa Plateau F",
+      "mapColor": 11573093,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 1.5,
+      "heightVariation": 0.025,
+      "tags": [
+        "SPARSE",
+        "MESA",
+        "SANDY"
+      ],
+      "color": "#bc6e46"
+    },
+    {
+      "id": 39,
+      "name": "Mesa Plateau",
+      "mapColor": 13274213,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 1.5,
+      "heightVariation": 0.025,
+      "tags": [
+        "MESA",
+        "SANDY"
+      ],
+      "color": "#b3653d"
+    },
+    {
+      "id": 40,
+      "name": "Alps Forest",
+      "mapColor": 8034682,
+      "temperature": 0.0,
+      "rainfall": 0.5,
+      "rootHeight": 0.6,
+      "heightVariation": 0.8,
+      "tags": [
+        "COLD",
+        "FOREST",
+        "MOUNTAIN",
+        "SNOWY"
+      ],
+      "color": "#d5d3ca"
+    },
+    {
+      "id": 41,
+      "name": "Alps",
+      "mapColor": 13421772,
+      "temperature": 0.0,
+      "rainfall": 0.5,
+      "rootHeight": 8.0,
+      "heightVariation": 0.025,
+      "tags": [
+        "COLD",
+        "MOUNTAIN",
+        "SNOWY"
+      ],
+      "color": "#d9d7ce"
+    },
+    {
+      "id": 42,
+      "name": "Arctic",
+      "mapColor": 14540253,
+      "temperature": 0.05,
+      "rainfall": 0.5,
+      "rootHeight": 0.0,
+      "heightVariation": 0.0,
+      "tags": [
+        "COLD",
+        "DEAD",
+        "SNOWY",
+        "WASTELAND"
+      ],
+      "color": "#dddbd2"
+    },
+    {
+      "id": 43,
+      "name": "Bamboo Forest",
+      "mapColor": 10739795,
+      "temperature": 1.2,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.3,
+      "tags": [
+        "DENSE",
+        "JUNGLE",
+        "LUSH",
+        "FOREST"
+      ],
+      "color": "#7f9f45"
+    },
+    {
+      "id": 44,
+      "name": "Bayou",
+      "mapColor": 9154411,
+      "temperature": 0.8,
+      "rainfall": 0.9,
+      "rootHeight": -0.1,
+      "heightVariation": 0.1,
+      "tags": [
+        "WET",
+        "LUSH",
+        "OCEAN",
+        "RIVER",
+        "SWAMP"
+      ],
+      "color": "#68b02d"
+    },
+    {
+      "id": 45,
+      "name": "Bog",
+      "mapColor": 14193503,
+      "temperature": 0.5,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "WET",
+        "DEAD",
+        "FOREST",
+        "SWAMP"
+      ],
+      "color": "#5d8069"
+    },
+    {
+      "id": 47,
+      "name": "Boreal Forest",
+      "mapColor": 10467185,
+      "temperature": 0.5,
+      "rainfall": 0.6,
+      "rootHeight": 0.2,
+      "heightVariation": 0.4,
+      "tags": [
+        "DENSE",
+        "CONIFEROUS",
+        "LUSH",
+        "FOREST"
+      ],
+      "color": "#4f8254"
+    },
+    {
+      "id": 48,
+      "name": "Brushland",
+      "mapColor": 13222271,
+      "temperature": 1.2,
+      "rainfall": 0.1,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DRY",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "color": "#95ac6a"
+    },
+    {
+      "id": 49,
+      "name": "Canyon",
+      "mapColor": 11836528,
+      "temperature": 1.0,
+      "rainfall": 0.3,
+      "rootHeight": 5.0,
+      "heightVariation": 0.025,
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "DRY",
+        "MOUNTAIN",
+        "HILLS",
+        "SANDY"
+      ],
+      "color": "#b4663e"
+    },
+    {
+      "id": 50,
+      "name": "Canyon Ravine",
+      "mapColor": 9337689,
+      "temperature": 1.0,
+      "rainfall": 0.3,
+      "rootHeight": -0.1,
+      "heightVariation": 0.4,
+      "tags": [
+        "HOT",
+        "DRY",
+        "HILLS",
+        "SANDY"
+      ],
+      "color": "#b86a42"
+    },
+    {
+      "id": 51,
+      "name": "Chaparral",
+      "mapColor": 12638301,
+      "temperature": 0.8,
+      "rainfall": 0.6,
+      "rootHeight": 0.2,
+      "heightVariation": 0.3,
+      "tags": [
+        "SPARSE",
+        "PLAINS"
+      ],
+      "color": "#94ab69"
+    },
+    {
+      "id": 52,
+      "name": "Cherry Blossom Grove",
+      "mapColor": 16289679,
+      "temperature": 0.6,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "LUSH",
+        "MAGICAL",
+        "FOREST"
+      ],
+      "color": "#d89aaf"
+    },
+    {
+      "id": 53,
+      "name": "Coniferous Forest",
+      "mapColor": 5410656,
+      "temperature": 0.5,
+      "rainfall": 0.5,
+      "rootHeight": 0.1,
+      "heightVariation": 0.3,
+      "tags": [
+        "DENSE",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#4d8052"
+    },
+    {
+      "id": 54,
+      "name": "Coral Reef",
+      "mapColor": 18285,
+      "temperature": 0.5,
+      "rainfall": 0.9,
+      "rootHeight": -0.6,
+      "heightVariation": 0.1,
+      "tags": [
+        "OCEAN",
+        "RIVER"
+      ],
+      "color": "#3c9c9e"
+    },
+    {
+      "id": 56,
+      "name": "Crag",
+      "mapColor": 5209457,
+      "temperature": 1.0,
+      "rainfall": 0.0,
+      "rootHeight": 2.0,
+      "heightVariation": 3.0,
+      "tags": [
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "MOUNTAIN",
+        "WASTELAND"
+      ],
+      "color": "#7e735d"
+    },
+    {
+      "id": 57,
+      "name": "Dead Forest",
+      "mapColor": 12362085,
+      "temperature": 0.4,
+      "rainfall": 0.3,
+      "rootHeight": 0.1,
+      "heightVariation": 0.3,
+      "tags": [
+        "SPARSE",
+        "SPOOKY",
+        "DEAD",
+        "FOREST"
+      ],
+      "color": "#827761"
+    },
+    {
+      "id": 58,
+      "name": "Dead Swamp",
+      "mapColor": 9154376,
+      "temperature": 0.7,
+      "rainfall": 0.9,
+      "rootHeight": 0.0,
+      "heightVariation": 0.1,
+      "tags": [
+        "SPARSE",
+        "SPOOKY",
+        "DEAD",
+        "SWAMP"
+      ],
+      "color": "#5d8069"
+    },
+    {
+      "id": 59,
+      "name": "Deciduous Forest",
+      "mapColor": 12695369,
+      "temperature": 0.6,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "DENSE",
+        "DRY",
+        "FOREST"
+      ],
+      "color": "#4b7e50"
+    },
+    {
+      "id": 60,
+      "name": "Dry River",
+      "mapColor": 0,
+      "temperature": 1.0,
+      "rainfall": 0.0,
+      "rootHeight": -0.2,
+      "heightVariation": 0.0,
+      "tags": [
+        "HOT",
+        "DRY",
+        "PLAINS",
+        "SANDY"
+      ],
+      "color": "#d9b66f"
+    },
+    {
+      "id": 61,
+      "name": "Eucalyptus Forest",
+      "mapColor": 8704360,
+      "temperature": 0.9,
+      "rainfall": 1.0,
+      "rootHeight": 0.0,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "PLAINS"
+      ],
+      "color": "#538658"
+    },
+    {
+      "id": 62,
+      "name": "Fen",
+      "mapColor": 12240001,
+      "temperature": 0.4,
+      "rainfall": 0.4,
+      "rootHeight": 0.1,
+      "heightVariation": 0.1,
+      "tags": [
+        "WET",
+        "DEAD",
+        "FOREST",
+        "SWAMP"
+      ],
+      "color": "#53765f"
+    },
+    {
+      "id": 63,
+      "name": "Flower Field",
+      "mapColor": 4044093,
+      "temperature": 0.6,
+      "rainfall": 0.7,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "LUSH",
+        "PLAINS"
+      ],
+      "color": "#90a765"
+    },
+    {
+      "id": 64,
+      "name": "Frost Forest",
+      "mapColor": 11261628,
+      "temperature": 0.0,
+      "rainfall": 0.5,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "SPARSE",
+        "FOREST",
+        "SNOWY"
+      ],
+      "color": "#dad8cf"
+    },
+    {
+      "id": 65,
+      "name": "Fungi Forest",
+      "mapColor": 15792496,
+      "temperature": 0.9,
+      "rainfall": 1.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "WET",
+        "LUSH",
+        "MUSHROOM",
+        "MAGICAL",
+        "FOREST",
+        "SWAMP"
+      ],
+      "color": "#52755e"
+    },
+    {
+      "id": 66,
+      "name": "Garden",
+      "mapColor": 7656308,
+      "temperature": 0.7,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.1,
+      "tags": [
+        "LUSH",
+        "MAGICAL",
+        "PLAINS"
+      ],
+      "color": "#8fa664"
+    },
+    {
+      "id": 67,
+      "name": "Glacier",
+      "mapColor": 11582425,
+      "temperature": 0.0,
+      "rainfall": 0.2,
+      "rootHeight": 1.5,
+      "heightVariation": 0.025,
+      "tags": [
+        "COLD",
+        "DEAD",
+        "HILLS",
+        "SNOWY"
+      ],
+      "color": "#d9d7ce"
+    },
+    {
+      "id": 68,
+      "name": "Grassland",
+      "mapColor": 8379261,
+      "temperature": 0.6,
+      "rainfall": 0.7,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "SPARSE",
+        "LUSH",
+        "PLAINS",
+        "HILLS",
+        "SWAMP"
+      ],
+      "color": "#5e816a"
+    },
+    {
+      "id": 69,
+      "name": "Grove",
+      "mapColor": 5341009,
+      "temperature": 0.7,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "DENSE",
+        "LUSH",
+        "FOREST",
+        "PLAINS"
+      ],
+      "color": "#4c7f51"
+    },
+    {
+      "id": 70,
+      "name": "Heathland",
+      "mapColor": 13550967,
+      "temperature": 0.8,
+      "rainfall": 0.2,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "DRY",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "color": "#92a967"
+    },
+    {
+      "id": 71,
+      "name": "Highland",
+      "mapColor": 8170854,
+      "temperature": 0.5,
+      "rainfall": 0.8,
+      "rootHeight": 2.5,
+      "heightVariation": 0.5,
+      "tags": [
+        "SPARSE",
+        "MOUNTAIN",
+        "HILLS"
+      ],
+      "color": "#8c9a8f"
+    },
+    {
+      "id": 72,
+      "name": "Jade Cliffs",
+      "mapColor": 9096298,
+      "temperature": 0.8,
+      "rainfall": 0.9,
+      "rootHeight": 0.5,
+      "heightVariation": 1.0,
+      "tags": [
+        "DENSE",
+        "FOREST",
+        "MOUNTAIN"
+      ],
+      "color": "#839186"
+    },
+    {
+      "id": 73,
+      "name": "Kelp Forest",
+      "mapColor": 27468,
+      "temperature": 0.5,
+      "rainfall": 0.9,
+      "rootHeight": -1.2,
+      "heightVariation": 0.1,
+      "tags": [
+        "OCEAN",
+        "RIVER",
+        "FOREST"
+      ],
+      "color": "#327e87"
+    },
+    {
+      "id": 74,
+      "name": "Land of Lakes",
+      "mapColor": 6725742,
+      "temperature": 0.5,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "WET",
+        "PLAINS"
+      ],
+      "color": "#95ac6a"
+    },
+    {
+      "id": 75,
+      "name": "Land of Lakes Marsh",
+      "mapColor": 6725742,
+      "temperature": 0.5,
+      "rainfall": 0.9,
+      "rootHeight": -0.1,
+      "heightVariation": 0.05,
+      "tags": [
+        "WET",
+        "SWAMP"
+      ],
+      "color": "#53765f"
+    },
+    {
+      "id": 76,
+      "name": "Lavender Fields",
+      "mapColor": 11035852,
+      "temperature": 0.6,
+      "rainfall": 0.7,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "SPARSE",
+        "LUSH",
+        "PLAINS"
+      ],
+      "color": "#90a765"
+    },
+    {
+      "id": 77,
+      "name": "Lush Desert",
+      "mapColor": 9087277,
+      "temperature": 1.1,
+      "rainfall": 0.5,
+      "rootHeight": 0.2,
+      "heightVariation": 0.5,
+      "tags": [
+        "HOT",
+        "DRY",
+        "SAVANNA",
+        "LUSH",
+        "SANDY"
+      ],
+      "color": "#b8af61"
+    },
+    {
+      "id": 78,
+      "name": "Lush River",
+      "mapColor": 0,
+      "temperature": 0.7,
+      "rainfall": 0.8,
+      "rootHeight": -0.5,
+      "heightVariation": 0.0,
+      "tags": [
+        "RIVER",
+        "PLAINS"
+      ],
+      "color": "#4c92b9"
+    },
+    {
+      "id": 79,
+      "name": "Lush Swamp",
+      "mapColor": 5746228,
+      "temperature": 0.7,
+      "rainfall": 1.0,
+      "rootHeight": 0.0,
+      "heightVariation": 0.1,
+      "tags": [
+        "WET",
+        "LUSH",
+        "OCEAN",
+        "RIVER",
+        "SWAMP"
+      ],
+      "color": "#39998b"
+    },
+    {
+      "id": 80,
+      "name": "Mangrove",
+      "mapColor": 7251289,
+      "temperature": 0.8,
+      "rainfall": 0.9,
+      "rootHeight": 0.0,
+      "heightVariation": 0.2,
+      "tags": [
+        "WET",
+        "LUSH",
+        "OCEAN",
+        "RIVER",
+        "FOREST"
+      ],
+      "color": "#4f7d5b"
+    },
+    {
+      "id": 81,
+      "name": "Maple Woods",
+      "mapColor": 6988649,
+      "temperature": 0.2,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.3,
+      "tags": [
+        "COLD",
+        "FOREST"
+      ],
+      "color": "#55885a"
+    },
+    {
+      "id": 82,
+      "name": "Marsh",
+      "mapColor": 6725742,
+      "temperature": 0.5,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.05,
+      "tags": [
+        "SPARSE",
+        "WET",
+        "LUSH",
+        "OCEAN",
+        "RIVER",
+        "SWAMP"
+      ],
+      "color": "#5f826d"
+    },
+    {
+      "id": 83,
+      "name": "Meadow Forest",
+      "mapColor": 5543515,
+      "temperature": 0.7,
+      "rainfall": 0.7,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "LUSH",
+        "FOREST",
+        "PLAINS"
+      ],
+      "color": "#508355"
+    },
+    {
+      "id": 84,
+      "name": "Meadow",
+      "mapColor": 6533741,
+      "temperature": 0.7,
+      "rainfall": 0.7,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "LUSH",
+        "FOREST",
+        "PLAINS"
+      ],
+      "color": "#548759"
+    },
+    {
+      "id": 85,
+      "name": "Moor",
+      "mapColor": 6394725,
+      "temperature": 0.5,
+      "rainfall": 1.0,
+      "rootHeight": 1.5,
+      "heightVariation": 0.025,
+      "tags": [
+        "SPARSE",
+        "WET",
+        "HILLS",
+        "SWAMP"
+      ],
+      "color": "#547760"
+    },
+    {
+      "id": 86,
+      "name": "Mountain",
+      "mapColor": 8430421,
+      "temperature": 0.5,
+      "rainfall": 0.1,
+      "rootHeight": 2.5,
+      "heightVariation": 0.5,
+      "tags": [
+        "DRY",
+        "FOREST",
+        "MOUNTAIN"
+      ],
+      "color": "#87958a"
+    },
+    {
+      "id": 87,
+      "name": "Mystic Grove",
+      "mapColor": 6934491,
+      "temperature": 0.7,
+      "rainfall": 1.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "WET",
+        "LUSH",
+        "MAGICAL",
+        "FOREST"
+      ],
+      "color": "#8e6a93"
+    },
+    {
+      "id": 88,
+      "name": "Oasis",
+      "mapColor": 7712283,
+      "temperature": 2.0,
+      "rainfall": 0.3,
+      "rootHeight": -0.2,
+      "heightVariation": 0.0,
+      "tags": [
+        "HOT",
+        "DRY",
+        "JUNGLE",
+        "LUSH",
+        "SANDY"
+      ],
+      "color": "#52a46b"
+    },
+    {
+      "id": 89,
+      "name": "Ominous Woods",
+      "mapColor": 4145489,
+      "temperature": 0.5,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "SPOOKY",
+        "DEAD",
+        "MAGICAL",
+        "FOREST",
+        "SWAMP"
+      ],
+      "color": "#577a63"
+    },
+    {
+      "id": 90,
+      "name": "Orchard",
+      "mapColor": 14024557,
+      "temperature": 0.7,
+      "rainfall": 0.7,
+      "rootHeight": 0.1,
+      "heightVariation": 0.1,
+      "tags": [
+        "SPARSE",
+        "LUSH",
+        "FOREST",
+        "PLAINS"
+      ],
+      "color": "#528557"
+    },
+    {
+      "id": 91,
+      "name": "Origin Valley",
+      "mapColor": 10341485,
+      "temperature": 0.7,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.3,
+      "tags": [
+        "PLAINS"
+      ],
+      "color": "#8ba260"
+    },
+    {
+      "id": 92,
+      "name": "Outback",
+      "mapColor": 10843716,
+      "temperature": 1.3,
+      "rainfall": 0.05,
+      "rootHeight": 0.1,
+      "heightVariation": 0.1,
+      "tags": [
+        "HOT",
+        "DRY",
+        "SAVANNA",
+        "PLAINS",
+        "SANDY"
+      ],
+      "color": "#d7b46d"
+    },
+    {
+      "id": 94,
+      "name": "Polar Chasm",
+      "mapColor": 11091006,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DRY",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "color": "#a2bbc0"
+    },
+    {
+      "id": 95,
+      "name": "Prairie",
+      "mapColor": 13165952,
+      "temperature": 0.8,
+      "rainfall": 0.3,
+      "rootHeight": 0.1,
+      "heightVariation": 0.1,
+      "tags": [
+        "SPARSE",
+        "DRY",
+        "PLAINS"
+      ],
+      "color": "#8ea563"
+    },
+    {
+      "id": 96,
+      "name": "Quagmire",
+      "mapColor": 5257771,
+      "temperature": 0.8,
+      "rainfall": 0.9,
+      "rootHeight": 0.0,
+      "heightVariation": 0.1,
+      "tags": [
+        "WET",
+        "SPOOKY",
+        "DEAD",
+        "SWAMP",
+        "WASTELAND"
+      ],
+      "color": "#597c65"
+    },
+    {
+      "id": 97,
+      "name": "Rainforest",
+      "mapColor": 1368687,
+      "temperature": 1.0,
+      "rainfall": 1.0,
+      "rootHeight": 0.2,
+      "heightVariation": 0.9,
+      "tags": [
+        "DENSE",
+        "WET",
+        "JUNGLE",
+        "LUSH",
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#3a7f50"
+    },
+    {
+      "id": 98,
+      "name": "Redwood Forest",
+      "mapColor": 7187004,
+      "temperature": 0.7,
+      "rainfall": 0.7,
+      "rootHeight": 0.1,
+      "heightVariation": 0.05,
+      "tags": [
+        "DENSE",
+        "CONIFEROUS",
+        "FOREST"
+      ],
+      "color": "#4b7e50"
+    },
+    {
+      "id": 99,
+      "name": "Sacred Springs",
+      "mapColor": 39259,
+      "temperature": 0.5,
+      "rainfall": 0.5,
+      "rootHeight": 0.0,
+      "heightVariation": 0.6,
+      "tags": [
+        "DENSE",
+        "WET",
+        "LUSH",
+        "MAGICAL",
+        "FOREST",
+        "MOUNTAIN"
+      ],
+      "color": "#87958a"
+    },
+    {
+      "id": 100,
+      "name": "Scrubland",
+      "mapColor": 11445290,
+      "temperature": 1.2,
+      "rainfall": 0.0,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "DRY",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "color": "#857a64"
+    },
+    {
+      "id": 101,
+      "name": "Seasonal Forest Clearing",
+      "mapColor": 13620065,
+      "temperature": 0.5,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "PLAINS"
+      ],
+      "color": "#4a7d4f"
+    },
+    {
+      "id": 102,
+      "name": "Seasonal Forest",
+      "mapColor": 12502092,
+      "temperature": 0.5,
+      "rainfall": 0.8,
+      "rootHeight": 0.2,
+      "heightVariation": 0.4,
+      "tags": [
+        "DENSE",
+        "LUSH",
+        "FOREST"
+      ],
+      "color": "#4e8153"
+    },
+    {
+      "id": 103,
+      "name": "Shield",
+      "mapColor": 6586168,
+      "temperature": 0.5,
+      "rainfall": 0.8,
+      "rootHeight": 0.0,
+      "heightVariation": 0.2,
+      "tags": [
+        "WET",
+        "CONIFEROUS",
+        "OCEAN",
+        "RIVER",
+        "FOREST"
+      ],
+      "color": "#214e3a"
+    },
+    {
+      "id": 104,
+      "name": "Shrubland",
+      "mapColor": 8168286,
+      "temperature": 0.6,
+      "rainfall": 0.05,
+      "rootHeight": 0.1,
+      "heightVariation": 0.1,
+      "tags": [
+        "SPARSE",
+        "DRY",
+        "PLAINS"
+      ],
+      "color": "#8ba260"
+    },
+    {
+      "id": 105,
+      "name": "Silkglades",
+      "mapColor": 13420973,
+      "temperature": 0.5,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "SPOOKY",
+        "DEAD",
+        "FOREST",
+        "SWAMP"
+      ],
+      "color": "#567962"
+    },
+    {
+      "id": 106,
+      "name": "Sludgepit",
+      "mapColor": 7627817,
+      "temperature": 0.8,
+      "rainfall": 0.9,
+      "rootHeight": 0.0,
+      "heightVariation": 0.1,
+      "tags": [
+        "WET",
+        "SPOOKY",
+        "DEAD",
+        "FOREST",
+        "SWAMP",
+        "WASTELAND"
+      ],
+      "color": "#5a7d66"
+    },
+    {
+      "id": 107,
+      "name": "Snowy Coniferous Forest",
+      "mapColor": 16777215,
+      "temperature": 0.0,
+      "rainfall": 0.5,
+      "rootHeight": 0.1,
+      "heightVariation": 0.3,
+      "tags": [
+        "COLD",
+        "DENSE",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS",
+        "SNOWY"
+      ],
+      "color": "#83a69b"
+    },
+    {
+      "id": 108,
+      "name": "Spectral Garden",
+      "mapColor": 15657658,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DRY",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "color": "#8ea563"
+    },
+    {
+      "id": 109,
+      "name": "Spruce Woods",
+      "mapColor": 6396257,
+      "temperature": 0.7,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "DENSE",
+        "CONIFEROUS",
+        "LUSH",
+        "FOREST"
+      ],
+      "color": "#508355"
+    },
+    {
+      "id": 110,
+      "name": "Steppe",
+      "mapColor": 13413215,
+      "temperature": 0.7,
+      "rainfall": 0.05,
+      "rootHeight": 0.1,
+      "heightVariation": 0.4,
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "DRY",
+        "SAVANNA",
+        "DEAD",
+        "PLAINS",
+        "SANDY"
+      ],
+      "color": "#debb74"
+    },
+    {
+      "id": 111,
+      "name": "Temperate Rainforest",
+      "mapColor": 12311907,
+      "temperature": 0.8,
+      "rainfall": 1.2,
+      "rootHeight": 0.0,
+      "heightVariation": 0.3,
+      "tags": [
+        "WET",
+        "CONIFEROUS",
+        "LUSH",
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#317647"
+    },
+    {
+      "id": 112,
+      "name": "Thicket",
+      "mapColor": 7248193,
+      "temperature": 0.6,
+      "rainfall": 0.2,
+      "rootHeight": 0.1,
+      "heightVariation": 0.1,
+      "tags": [
+        "DENSE",
+        "DRY",
+        "DEAD",
+        "FOREST",
+        "PLAINS"
+      ],
+      "color": "#4f8254"
+    },
+    {
+      "id": 113,
+      "name": "Tropical Rainforest",
+      "mapColor": 8970560,
+      "temperature": 1.2,
+      "rainfall": 1.0,
+      "rootHeight": 0.2,
+      "heightVariation": 0.3,
+      "tags": [
+        "HOT",
+        "DENSE",
+        "WET",
+        "JUNGLE",
+        "LUSH"
+      ],
+      "color": "#397e4f"
+    },
+    {
+      "id": 114,
+      "name": "Tropics",
+      "mapColor": 2211330,
+      "temperature": 1.2,
+      "rainfall": 1.0,
+      "rootHeight": 0.2,
+      "heightVariation": 0.3,
+      "tags": [
+        "WET",
+        "JUNGLE",
+        "LUSH",
+        "OCEAN",
+        "RIVER",
+        "BEACH"
+      ],
+      "color": "#399561"
+    },
+    {
+      "id": 115,
+      "name": "Tundra",
+      "mapColor": 11371606,
+      "temperature": 0.2,
+      "rainfall": 0.5,
+      "rootHeight": 0.0,
+      "heightVariation": 0.1,
+      "tags": [
+        "COLD",
+        "SPARSE",
+        "DRY",
+        "DEAD",
+        "WASTELAND"
+      ],
+      "color": "#8da69d"
+    },
+    {
+      "id": 117,
+      "name": "Visceral Heap",
+      "mapColor": 11091006,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "SPOOKY",
+        "NETHER"
+      ],
+      "color": "#924652"
+    },
+    {
+      "id": 118,
+      "name": "Volcano",
+      "mapColor": 6645093,
+      "temperature": 2.0,
+      "rainfall": 0.05,
+      "rootHeight": 2.5,
+      "heightVariation": 0.5,
+      "tags": [
+        "HOT",
+        "DRY",
+        "MOUNTAIN",
+        "WASTELAND"
+      ],
+      "color": "#744e45"
+    },
+    {
+      "id": 119,
+      "name": "Wasteland",
+      "mapColor": 5919808,
+      "temperature": 1.0,
+      "rainfall": 0.05,
+      "rootHeight": 0.1,
+      "heightVariation": 0.1,
+      "tags": [
+        "SPARSE",
+        "SPOOKY",
+        "DEAD",
+        "WASTELAND"
+      ],
+      "color": "#837862"
+    },
+    {
+      "id": 120,
+      "name": "Wetland",
+      "mapColor": 5215831,
+      "temperature": 0.6,
+      "rainfall": 0.9,
+      "rootHeight": -0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "DENSE",
+        "WET",
+        "LUSH",
+        "FOREST",
+        "SWAMP"
+      ],
+      "color": "#5e816a"
+    },
+    {
+      "id": 121,
+      "name": "Woodland",
+      "mapColor": 8694061,
+      "temperature": 0.6,
+      "rainfall": 0.4,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "DENSE",
+        "DRY",
+        "FOREST"
+      ],
+      "color": "#4c7f51"
+    },
+    {
+      "id": 122,
+      "name": "Xeric Shrubland",
+      "mapColor": 14863781,
+      "temperature": 1.0,
+      "rainfall": 0.2,
+      "rootHeight": 0.05,
+      "heightVariation": 0.1,
+      "tags": [
+        "HOT",
+        "PLAINS",
+        "SANDY"
+      ],
+      "color": "#dab770"
+    },
+    {
+      "id": 123,
+      "name": "Dense Forest",
+      "mapColor": 8246897,
+      "temperature": 0.7,
+      "rainfall": 0.7,
+      "rootHeight": 0.075,
+      "heightVariation": 0.05,
+      "tags": [
+        "PLAINS"
+      ],
+      "color": "#548759"
+    },
+    {
+      "id": 126,
+      "name": "Ocean Oil Field",
+      "mapColor": 112,
+      "temperature": 0.5,
+      "rainfall": 0.5,
+      "rootHeight": -1.0,
+      "heightVariation": 0.1,
+      "tags": [
+        "OCEAN",
+        "RIVER"
+      ],
+      "color": "#365d8d"
+    },
+    {
+      "id": 127,
+      "name": "Desert Oil Field",
+      "mapColor": 16421912,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "SANDY"
+      ],
+      "color": "#d4b16a"
+    },
+    {
+      "id": 128,
+      "name": "Boneyard",
+      "mapColor": 15657658,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "SPOOKY",
+        "NETHER",
+        "WASTELAND"
+      ],
+      "color": "#b1a58c"
+    },
+    {
+      "id": 129,
+      "name": "Sunflower Plains",
+      "mapColor": 9286496,
+      "temperature": 0.8,
+      "rainfall": 0.4,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "PLAINS"
+      ],
+      "color": "#94ab69"
+    },
+    {
+      "id": 130,
+      "name": "Desert M",
+      "mapColor": 16421912,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.225,
+      "heightVariation": 0.25,
+      "tags": [
+        "HOT",
+        "DRY",
+        "PLAINS",
+        "SANDY"
+      ],
+      "color": "#d3b069"
+    },
+    {
+      "id": 131,
+      "name": "Extreme Hills M",
+      "mapColor": 6316128,
+      "temperature": 0.2,
+      "rainfall": 0.3,
+      "rootHeight": 1.0,
+      "heightVariation": 0.5,
+      "tags": [
+        "HILLS"
+      ],
+      "color": "#94a662"
+    },
+    {
+      "id": 132,
+      "name": "Flower Forest",
+      "mapColor": 6976549,
+      "temperature": 0.7,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.4,
+      "tags": [
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#518456"
+    },
+    {
+      "id": 133,
+      "name": "Taiga M",
+      "mapColor": 747097,
+      "temperature": 0.25,
+      "rainfall": 0.8,
+      "rootHeight": 0.3,
+      "heightVariation": 0.4,
+      "tags": [
+        "HILLS"
+      ],
+      "color": "#0b6659"
+    },
+    {
+      "id": 134,
+      "name": "Swampland M",
+      "mapColor": 522674,
+      "temperature": 0.8,
+      "rainfall": 0.9,
+      "rootHeight": -0.1,
+      "heightVariation": 0.3,
+      "tags": [
+        "WET",
+        "SWAMP"
+      ],
+      "color": "#557861"
+    },
+    {
+      "id": 135,
+      "name": "Storage Cell",
+      "mapColor": 0,
+      "temperature": -100.0,
+      "rainfall": 0.5,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "PLAINS"
+      ],
+      "color": "#92a967"
+    },
+    {
+      "id": 136,
+      "name": "Corrupted Sands",
+      "mapColor": 7691854,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "SPOOKY",
+        "NETHER",
+        "SANDY"
+      ],
+      "color": "#755561"
+    },
+    {
+      "id": 137,
+      "name": "Phantasmagoric Inferno",
+      "mapColor": 14247446,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "SPOOKY",
+        "NETHER"
+      ],
+      "color": "#9d2038"
+    },
+    {
+      "id": 138,
+      "name": "Undergarden",
+      "mapColor": 15657658,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "JUNGLE",
+        "SPOOKY",
+        "NETHER"
+      ],
+      "color": "#3f6046"
+    },
+    {
+      "id": 140,
+      "name": "Ice Plains Spikes",
+      "mapColor": 13828095,
+      "temperature": 0.0,
+      "rainfall": 0.5,
+      "rootHeight": 0.425,
+      "heightVariation": 0.45000002,
+      "tags": [
+        "COLD",
+        "HILLS",
+        "SNOWY"
+      ],
+      "color": "#d2d0c7"
+    },
+    {
+      "id": 141,
+      "name": "Moon",
+      "mapColor": 11111111,
+      "temperature": 0.5,
+      "rainfall": 0.0,
+      "rootHeight": 1.5,
+      "heightVariation": 0.4,
+      "tags": [
+        "COLD",
+        "DRY",
+        "DEAD",
+        "MOON"
+      ],
+      "color": "#8c8c84"
+    },
+    {
+      "id": 142,
+      "name": "marsFlat",
+      "mapColor": 16711680,
+      "temperature": 0.5,
+      "rainfall": 0.0,
+      "rootHeight": 2.5,
+      "heightVariation": 0.4,
+      "tags": [
+        "COLD",
+        "DRY",
+        "DEAD",
+        "SANDY",
+        "MARS"
+      ],
+      "color": "#9f593e"
+    },
+    {
+      "id": 143,
+      "name": "asteroids",
+      "mapColor": 0,
+      "temperature": 0.5,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "ASTEROIDS"
+      ],
+      "color": "#706b66"
+    },
+    {
+      "id": 144,
+      "name": "space",
+      "mapColor": 0,
+      "temperature": 0.5,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "DRY",
+        "PLAINS"
+      ],
+      "color": "#8fa664"
+    },
+    {
+      "id": 149,
+      "name": "Jungle M",
+      "mapColor": 5470985,
+      "temperature": 0.95,
+      "rainfall": 0.9,
+      "rootHeight": 0.2,
+      "heightVariation": 0.4,
+      "tags": [
+        "HOT",
+        "WET",
+        "HILLS"
+      ],
+      "color": "#3a7f50"
+    },
+    {
+      "id": 151,
+      "name": "JungleEdge M",
+      "mapColor": 6458135,
+      "temperature": 0.95,
+      "rainfall": 0.8,
+      "rootHeight": 0.2,
+      "heightVariation": 0.4,
+      "tags": [
+        "HOT",
+        "HILLS"
+      ],
+      "color": "#357a4b"
+    },
+    {
+      "id": 155,
+      "name": "Birch Forest M",
+      "mapColor": 3175492,
+      "temperature": 0.6,
+      "rainfall": 0.6,
+      "rootHeight": 0.2,
+      "heightVariation": 0.4,
+      "tags": [
+        "HILLS"
+      ],
+      "color": "#528557"
+    },
+    {
+      "id": 156,
+      "name": "Birch Forest Hills M",
+      "mapColor": 2055986,
+      "temperature": 0.6,
+      "rainfall": 0.6,
+      "rootHeight": 0.55,
+      "heightVariation": 0.5,
+      "tags": [
+        "HILLS"
+      ],
+      "color": "#497c4e"
+    },
+    {
+      "id": 157,
+      "name": "Roofed Forest M",
+      "mapColor": 4215066,
+      "temperature": 0.7,
+      "rainfall": 0.8,
+      "rootHeight": 0.2,
+      "heightVariation": 0.4,
+      "tags": [
+        "HILLS"
+      ],
+      "color": "#4d8052"
+    },
+    {
+      "id": 158,
+      "name": "Cold Taiga M",
+      "mapColor": 3233098,
+      "temperature": -0.5,
+      "rainfall": 0.4,
+      "rootHeight": 0.3,
+      "heightVariation": 0.4,
+      "tags": [
+        "COLD",
+        "HILLS",
+        "SNOWY"
+      ],
+      "color": "#31554a"
+    },
+    {
+      "id": 160,
+      "name": "Mega Spruce Taiga",
+      "mapColor": 5858897,
+      "temperature": 0.25,
+      "rainfall": 0.8,
+      "rootHeight": 0.2,
+      "heightVariation": 0.2,
+      "tags": [
+        "DENSE",
+        "FOREST"
+      ],
+      "color": "#4c7f51"
+    },
+    {
+      "id": 162,
+      "name": "Extreme Hills+ M",
+      "mapColor": 5271632,
+      "temperature": 0.2,
+      "rainfall": 0.3,
+      "rootHeight": 1.0,
+      "heightVariation": 0.5,
+      "tags": [
+        "HILLS"
+      ],
+      "color": "#9bad69"
+    },
+    {
+      "id": 163,
+      "name": "Savanna M",
+      "mapColor": 12431967,
+      "temperature": 1.1,
+      "rainfall": 0.0,
+      "rootHeight": 0.3625,
+      "heightVariation": 1.225,
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "DRY",
+        "SAVANNA",
+        "HILLS"
+      ],
+      "color": "#8da462"
+    },
+    {
+      "id": 164,
+      "name": "Savanna Plateau M",
+      "mapColor": 10984804,
+      "temperature": 1.0,
+      "rainfall": 0.0,
+      "rootHeight": 1.05,
+      "heightVariation": 1.2125001,
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "DRY",
+        "SAVANNA",
+        "HILLS"
+      ],
+      "color": "#91a866"
+    },
+    {
+      "id": 165,
+      "name": "Mesa (Bryce)",
+      "mapColor": 14238997,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DRY",
+        "PLAINS",
+        "SANDY"
+      ],
+      "color": "#bd6f47"
+    },
+    {
+      "id": 166,
+      "name": "Mesa Plateau F M",
+      "mapColor": 11573093,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.45,
+      "heightVariation": 0.3,
+      "tags": [
+        "HOT",
+        "DRY",
+        "FOREST",
+        "SANDY"
+      ],
+      "color": "#b4663e"
+    },
+    {
+      "id": 167,
+      "name": "Mesa Plateau M",
+      "mapColor": 13274213,
+      "temperature": 2.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.45,
+      "heightVariation": 0.3,
+      "tags": [
+        "HOT",
+        "DRY",
+        "PLAINS",
+        "SANDY"
+      ],
+      "color": "#b86a42"
+    },
+    {
+      "id": 170,
+      "name": "Twilight Clearing",
+      "mapColor": 3447604,
+      "temperature": 0.8,
+      "rainfall": 0.4,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "SPARSE",
+        "PLAINS",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#349b34"
+    },
+    {
+      "id": 171,
+      "name": "Dark Forest",
+      "mapColor": 13073,
+      "temperature": 0.7,
+      "rainfall": 0.8,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "DENSE",
+        "SPOOKY",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#003311"
+    },
+    {
+      "id": 172,
+      "name": "Dark Forest Center",
+      "mapColor": 8704,
+      "temperature": 0.7,
+      "rainfall": 0.8,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "DENSE",
+        "SPOOKY",
+        "MAGICAL",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#002200"
+    },
+    {
+      "id": 173,
+      "name": "Deep Mushroom Forest",
+      "mapColor": 6697762,
+      "temperature": 0.8,
+      "rainfall": 1.0,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "MUSHROOM",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#663322"
+    },
+    {
+      "id": 175,
+      "name": "Fire Swamp",
+      "mapColor": 4334362,
+      "temperature": 1.0,
+      "rainfall": 0.4,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "SWAMP",
+        "WASTELAND",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#42231a"
+    },
+    {
+      "id": 176,
+      "name": "Twilight Glacier",
+      "mapColor": 7829435,
+      "temperature": 0.0,
+      "rainfall": 0.1,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "SNOWY",
+        "WASTELAND",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#7777bb"
+    },
+    {
+      "id": 177,
+      "name": "Twilight Highlands",
+      "mapColor": 5596740,
+      "temperature": 0.4,
+      "rainfall": 0.7,
+      "rootHeight": 3.5,
+      "heightVariation": 0.05,
+      "tags": [
+        "CONIFEROUS",
+        "FOREST",
+        "MOUNTAIN",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#556644"
+    },
+    {
+      "id": 178,
+      "name": "Highlands Center",
+      "mapColor": 3359778,
+      "temperature": 0.3,
+      "rainfall": 0.2,
+      "rootHeight": 10.5,
+      "heightVariation": 0.025,
+      "tags": [
+        "DRY",
+        "DEAD",
+        "MESA",
+        "WASTELAND",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#334422"
+    },
+    {
+      "id": 179,
+      "name": "Twilight Lake",
+      "mapColor": 255,
+      "temperature": 0.66,
+      "rainfall": 1.0,
+      "rootHeight": -1.8,
+      "heightVariation": 0.1,
+      "tags": [
+        "OCEAN",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#0000ff"
+    },
+    {
+      "id": 180,
+      "name": "Firefly Forest",
+      "mapColor": 26163,
+      "temperature": 0.5,
+      "rainfall": 1.0,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "LUSH",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#006633"
+    },
+    {
+      "id": 181,
+      "name": "Mushroom Forest",
+      "mapColor": 2254370,
+      "temperature": 0.8,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "MUSHROOM",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#226622"
+    },
+    {
+      "id": 182,
+      "name": "Oak Savanna",
+      "mapColor": 4482594,
+      "temperature": 0.9,
+      "rainfall": 0.0,
+      "rootHeight": 0.2,
+      "heightVariation": 0.2,
+      "tags": [
+        "SPARSE",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#446622"
+    },
+    {
+      "id": 184,
+      "name": "Twilight Stream",
+      "mapColor": 3298231,
+      "temperature": 0.5,
+      "rainfall": 1.0,
+      "rootHeight": -0.5,
+      "heightVariation": 0.0,
+      "tags": [
+        "RIVER",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#3253b7"
+    },
+    {
+      "id": 185,
+      "name": "Twilight Swamp",
+      "mapColor": 3359778,
+      "temperature": 0.8,
+      "rainfall": 0.9,
+      "rootHeight": -0.125,
+      "heightVariation": 0.125,
+      "tags": [
+        "WET",
+        "SWAMP",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#334422"
+    },
+    {
+      "id": 186,
+      "name": "Thornlands",
+      "mapColor": 2241314,
+      "temperature": 0.3,
+      "rainfall": 0.2,
+      "rootHeight": 6.0,
+      "heightVariation": 0.1,
+      "tags": [
+        "DRY",
+        "DEAD",
+        "HILLS",
+        "WASTELAND",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#223322"
+    },
+    {
+      "id": 187,
+      "name": "Twilight Forest",
+      "mapColor": 21760,
+      "temperature": 0.5,
+      "rainfall": 0.5,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#005500"
+    },
+    {
+      "id": 188,
+      "name": "Dense Twilight Forest",
+      "mapColor": 21794,
+      "temperature": 0.7,
+      "rainfall": 0.8,
+      "rootHeight": 0.2,
+      "heightVariation": 0.2,
+      "tags": [
+        "DENSE",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#005522"
+    },
+    {
+      "id": 189,
+      "name": "Enchanted Forest",
+      "mapColor": 1135974,
+      "temperature": 0.5,
+      "rainfall": 0.5,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "MAGICAL",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#115566"
+    },
+    {
+      "id": 190,
+      "name": "Eerie",
+      "mapColor": 4212800,
+      "temperature": 0.5,
+      "rainfall": 0.5,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "SPOOKY",
+        "MAGICAL"
+      ],
+      "color": "#8cb65d"
+    },
+    {
+      "id": 191,
+      "name": "Eldritch",
+      "mapColor": 0,
+      "temperature": 0.5,
+      "rainfall": 0.5,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "SPOOKY",
+        "END",
+        "MAGICAL"
+      ],
+      "color": "#90ba61"
+    },
+    {
+      "id": 192,
+      "name": "Magical Forest",
+      "mapColor": 6747307,
+      "temperature": 0.7,
+      "rainfall": 0.6,
+      "rootHeight": 0.2,
+      "heightVariation": 0.2,
+      "tags": [
+        "MAGICAL",
+        "FOREST"
+      ],
+      "color": "#4a7d4f"
+    },
+    {
+      "id": 193,
+      "name": "Tainted Land",
+      "mapColor": 7160201,
+      "temperature": 0.5,
+      "rainfall": 0.5,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "MAGICAL",
+        "WASTELAND"
+      ],
+      "color": "#30203f"
+    },
+    {
+      "id": 196,
+      "name": "Snowy Forest",
+      "mapColor": 13434879,
+      "temperature": 0.125,
+      "rainfall": 0.9,
+      "rootHeight": 0.2,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "SNOWY",
+        "TWILIGHT_FOREST"
+      ],
+      "color": "#ccffff"
+    },
+    {
+      "id": 199,
+      "name": "Toxic Everglades",
+      "mapColor": 0,
+      "temperature": 0.5,
+      "rainfall": 0.7,
+      "rootHeight": -0.25,
+      "heightVariation": 0.4,
+      "tags": [
+        "DENSE",
+        "DEAD",
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#4c7f51"
+    },
+    {
+      "id": 200,
+      "name": "Ice River",
+      "mapColor": 0,
+      "temperature": 0.0,
+      "rainfall": 0.1,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "RIVER",
+        "SNOWY"
+      ],
+      "color": "#b9ddeb"
+    },
+    {
+      "id": 201,
+      "name": "Space",
+      "mapColor": -1674448,
+      "temperature": 0.5,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#788088"
+    },
+    {
+      "id": 202,
+      "name": "Cold River",
+      "mapColor": 0,
+      "temperature": 0.5,
+      "rainfall": 0.4,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "RIVER",
+        "FOREST"
+      ],
+      "color": "#7bb3cf"
+    },
+    {
+      "id": 203,
+      "name": "Venus",
+      "mapColor": -1674448,
+      "temperature": 1.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#737b83"
+    },
+    {
+      "id": 204,
+      "name": "Pluto",
+      "mapColor": -1674448,
+      "temperature": 0.5,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#a57e61"
+    },
+    {
+      "id": 205,
+      "name": "Temperate River",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.6,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "RIVER",
+        "FOREST"
+      ],
+      "color": "#589bbf"
+    },
+    {
+      "id": 206,
+      "name": "Pluto2",
+      "mapColor": -1674448,
+      "temperature": 0.5,
+      "rainfall": 0.0,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#f9f0d6"
+    },
+    {
+      "id": 207,
+      "name": "Hot River",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.2,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DRY",
+        "RIVER",
+        "SANDY"
+      ],
+      "color": "#4e99b9"
+    },
+    {
+      "id": 208,
+      "name": "Pluto3",
+      "mapColor": -1674448,
+      "temperature": 0.5,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#c3b9af"
+    },
+    {
+      "id": 209,
+      "name": "Wet River",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "RIVER"
+      ],
+      "color": "#4393ac"
+    },
+    {
+      "id": 210,
+      "name": "Pluto4",
+      "mapColor": -1674448,
+      "temperature": 0.5,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#8c5235"
+    },
+    {
+      "id": 211,
+      "name": "River Oasis",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "RIVER"
+      ],
+      "color": "#4b9bb4"
+    },
+    {
+      "id": 212,
+      "name": "Kuiper Belt",
+      "mapColor": 0,
+      "temperature": 0.5,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#707880"
+    },
+    {
+      "id": 213,
+      "name": "Ice Ocean",
+      "mapColor": 0,
+      "temperature": 0.0,
+      "rainfall": 0.1,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "OCEAN",
+        "SNOWY",
+        "BEACH"
+      ],
+      "color": "#9ec9db"
+    },
+    {
+      "id": 214,
+      "name": "Cold Ocean",
+      "mapColor": 0,
+      "temperature": 0.5,
+      "rainfall": 0.4,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "OCEAN",
+        "FOREST",
+        "BEACH"
+      ],
+      "color": "#416d9b"
+    },
+    {
+      "id": 215,
+      "name": "Io",
+      "mapColor": -1674448,
+      "temperature": 0.5,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#af9453"
+    },
+    {
+      "id": 216,
+      "name": "Temperate Ocean",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.6,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "OCEAN",
+        "FOREST",
+        "BEACH"
+      ],
+      "color": "#3f82aa"
+    },
+    {
+      "id": 217,
+      "name": "IoAsh",
+      "mapColor": -1674448,
+      "temperature": 0.5,
+      "rainfall": 0.0,
+      "rootHeight": 0.01,
+      "heightVariation": 0.02,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#6a5a4f"
+    },
+    {
+      "id": 218,
+      "name": "Hot Ocean",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.2,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DRY",
+        "OCEAN",
+        "SANDY",
+        "BEACH"
+      ],
+      "color": "#4299b0"
+    },
+    {
+      "id": 219,
+      "name": "Titan",
+      "mapColor": -1674448,
+      "temperature": 0.5,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#727a82"
+    },
+    {
+      "id": 220,
+      "name": "BarnardaCShores",
+      "mapColor": -1674448,
+      "temperature": 1.16,
+      "rainfall": 0.0,
+      "rootHeight": 0.0,
+      "heightVariation": 0.025,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#32105f"
+    },
+    {
+      "id": 221,
+      "name": "BarnardaCHills",
+      "mapColor": -1674448,
+      "temperature": 1.16,
+      "rainfall": 0.0,
+      "rootHeight": 1.0,
+      "heightVariation": 0.5,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#777982"
+    },
+    {
+      "id": 222,
+      "name": "BarnardaCLowPlains",
+      "mapColor": -1674448,
+      "temperature": 1.16,
+      "rainfall": 0.0,
+      "rootHeight": 0.125,
+      "heightVariation": 0.05,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#7b3fa1"
+    },
+    {
+      "id": 223,
+      "name": "Ocean Oasis",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "OCEAN",
+        "BEACH"
+      ],
+      "color": "#48a5a3"
+    },
+    {
+      "id": 224,
+      "name": "Snow Desert",
+      "mapColor": 0,
+      "temperature": 0.0,
+      "rainfall": 0.1,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "SNOWY",
+        "WASTELAND"
+      ],
+      "color": "#e4ecea"
+    },
+    {
+      "id": 225,
+      "name": "Snow Forest",
+      "mapColor": 0,
+      "temperature": 0.0,
+      "rainfall": 0.1,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "SNOWY"
+      ],
+      "color": "#83a69b"
+    },
+    {
+      "id": 226,
+      "name": "Cold Plains",
+      "mapColor": 0,
+      "temperature": 0.2,
+      "rainfall": 0.2,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "WASTELAND"
+      ],
+      "color": "#8da69d"
+    },
+    {
+      "id": 227,
+      "name": "Cold Forest",
+      "mapColor": 0,
+      "temperature": 0.5,
+      "rainfall": 0.4,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "DENSE",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#31554a"
+    },
+    {
+      "id": 228,
+      "name": "Hot Plains",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.1,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "color": "#8da462"
+    },
+    {
+      "id": 229,
+      "name": "Hot Forest",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.2,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "color": "#4f8254"
+    },
+    {
+      "id": 230,
+      "name": "Hot Desert",
+      "mapColor": 0,
+      "temperature": 1.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DRY",
+        "SANDY"
+      ],
+      "color": "#ddba73"
+    },
+    {
+      "id": 231,
+      "name": "Plains (RWG)",
+      "mapColor": 0,
+      "temperature": 0.6,
+      "rainfall": 0.4,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "PLAINS"
+      ],
+      "color": "#8ca361"
+    },
+    {
+      "id": 232,
+      "name": "Tropical Island",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE"
+      ],
+      "color": "#34794a"
+    },
+    {
+      "id": 233,
+      "name": "Redwood",
+      "mapColor": 0,
+      "temperature": 0.7,
+      "rainfall": 0.6,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST"
+      ],
+      "color": "#528557"
+    },
+    {
+      "id": 234,
+      "name": "Jungle (RWG)",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE"
+      ],
+      "color": "#6d783f"
+    },
+    {
+      "id": 235,
+      "name": "Oasis",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "PLAINS"
+      ],
+      "color": "#52a46b"
+    },
+    {
+      "id": 236,
+      "name": "Temperate Forest",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.6,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "PLAINS"
+      ],
+      "color": "#518456"
+    },
+    {
+      "id": 237,
+      "name": "Wet Ocean",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "OCEAN",
+        "BEACH"
+      ],
+      "color": "#378f99"
+    },
+    {
+      "id": 238,
+      "name": "BarnardaCFlowers",
+      "mapColor": -1674448,
+      "temperature": 1.16,
+      "rainfall": 0.0,
+      "rootHeight": 0.0,
+      "heightVariation": 0.025,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#d02a9f"
+    },
+    {
+      "id": 239,
+      "name": "BarnardaCOceans",
+      "mapColor": -1674448,
+      "temperature": 1.16,
+      "rainfall": 0.0,
+      "rootHeight": -1.0,
+      "heightVariation": 0.1,
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "color": "#4b4fb5"
+    },
+    {
+      "id": 300,
+      "name": "Ice River",
+      "mapColor": 0,
+      "temperature": 0.0,
+      "rainfall": 0.1,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "RIVER",
+        "SNOWY"
+      ],
+      "color": "#b9ddeb"
+    },
+    {
+      "id": 301,
+      "name": "Cold River",
+      "mapColor": 0,
+      "temperature": 0.5,
+      "rainfall": 0.4,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "RIVER",
+        "FOREST"
+      ],
+      "color": "#7bb3cf"
+    },
+    {
+      "id": 302,
+      "name": "Temperate River",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.6,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "RIVER",
+        "FOREST"
+      ],
+      "color": "#589bbf"
+    },
+    {
+      "id": 303,
+      "name": "Hot River",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.2,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DRY",
+        "RIVER",
+        "SANDY"
+      ],
+      "color": "#4e99b9"
+    },
+    {
+      "id": 304,
+      "name": "Wet River",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "RIVER"
+      ],
+      "color": "#4393ac"
+    },
+    {
+      "id": 305,
+      "name": "River Oasis",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "RIVER"
+      ],
+      "color": "#4b9bb4"
+    },
+    {
+      "id": 306,
+      "name": "Ice Ocean",
+      "mapColor": 0,
+      "temperature": 0.0,
+      "rainfall": 0.1,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "OCEAN",
+        "SNOWY",
+        "BEACH"
+      ],
+      "color": "#9ec9db"
+    },
+    {
+      "id": 307,
+      "name": "Cold Ocean",
+      "mapColor": 0,
+      "temperature": 0.5,
+      "rainfall": 0.4,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "OCEAN",
+        "FOREST",
+        "BEACH"
+      ],
+      "color": "#416d9b"
+    },
+    {
+      "id": 308,
+      "name": "Temperate Ocean",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.6,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "OCEAN",
+        "FOREST",
+        "BEACH"
+      ],
+      "color": "#3f82aa"
+    },
+    {
+      "id": 309,
+      "name": "Hot Ocean",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.2,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DRY",
+        "OCEAN",
+        "SANDY",
+        "BEACH"
+      ],
+      "color": "#4299b0"
+    },
+    {
+      "id": 310,
+      "name": "Wet Ocean",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "OCEAN",
+        "BEACH"
+      ],
+      "color": "#378f99"
+    },
+    {
+      "id": 311,
+      "name": "Ocean Oasis",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "OCEAN",
+        "BEACH"
+      ],
+      "color": "#48a5a3"
+    },
+    {
+      "id": 312,
+      "name": "Snow Desert",
+      "mapColor": 0,
+      "temperature": 0.0,
+      "rainfall": 0.1,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "SNOWY",
+        "WASTELAND"
+      ],
+      "color": "#e4ecea"
+    },
+    {
+      "id": 313,
+      "name": "Snow Forest",
+      "mapColor": 0,
+      "temperature": 0.0,
+      "rainfall": 0.1,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "SNOWY"
+      ],
+      "color": "#83a69b"
+    },
+    {
+      "id": 314,
+      "name": "Cold Plains",
+      "mapColor": 0,
+      "temperature": 0.2,
+      "rainfall": 0.2,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "WASTELAND"
+      ],
+      "color": "#8da69d"
+    },
+    {
+      "id": 315,
+      "name": "Cold Forest",
+      "mapColor": 0,
+      "temperature": 0.5,
+      "rainfall": 0.4,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "DENSE",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#31554a"
+    },
+    {
+      "id": 316,
+      "name": "Hot Plains",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.1,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "color": "#8da462"
+    },
+    {
+      "id": 317,
+      "name": "Hot Forest",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.2,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "color": "#4f8254"
+    },
+    {
+      "id": 318,
+      "name": "Hot Desert",
+      "mapColor": 0,
+      "temperature": 1.0,
+      "rainfall": 0.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DRY",
+        "SANDY"
+      ],
+      "color": "#ddba73"
+    },
+    {
+      "id": 319,
+      "name": "Plains (RWG)",
+      "mapColor": 0,
+      "temperature": 0.6,
+      "rainfall": 0.4,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "PLAINS"
+      ],
+      "color": "#8da462"
+    },
+    {
+      "id": 320,
+      "name": "Tropical Island",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.8,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE"
+      ],
+      "color": "#357a4b"
+    },
+    {
+      "id": 321,
+      "name": "Redwood",
+      "mapColor": 0,
+      "temperature": 0.7,
+      "rainfall": 0.6,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST"
+      ],
+      "color": "#538658"
+    },
+    {
+      "id": 322,
+      "name": "Jungle (RWG)",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE"
+      ],
+      "color": "#6d783f"
+    },
+    {
+      "id": 323,
+      "name": "Oasis",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "PLAINS"
+      ],
+      "color": "#52a46b"
+    },
+    {
+      "id": 324,
+      "name": "Temperate Forest",
+      "mapColor": 0,
+      "temperature": 0.8,
+      "rainfall": 0.6,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "PLAINS"
+      ],
+      "color": "#518456"
+    },
+    {
+      "id": 325,
+      "name": "Jungle Mesa",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 1.0,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#7d7945"
+    },
+    {
+      "id": 326,
+      "name": "High Rainforest",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DENSE",
+        "WET",
+        "JUNGLE",
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#337849"
+    },
+    {
+      "id": 327,
+      "name": "Jungle Hills",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#377c4d"
+    },
+    {
+      "id": 328,
+      "name": "Jungle Canyon",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#718478"
+    },
+    {
+      "id": 329,
+      "name": "Redwood Jungle",
+      "mapColor": 0,
+      "temperature": 0.9,
+      "rainfall": 0.9,
+      "rootHeight": 0.1,
+      "heightVariation": 0.2,
+      "tags": [
+        "HOT",
+        "DENSE",
+        "WET",
+        "JUNGLE",
+        "FOREST",
+        "HILLS"
+      ],
+      "color": "#327748"
+    }
+  ],
+  "sourceUrl": "https://github.com/GTNewHorizons/Realistic-World-Gen-2/tree/2.0.6",
+  "jarSha256": "19cc1e21238cf28253225963a24980519c747a0663a61ae8ae489a19c86e178b",
+  "environment": "GTNH 2.9.0; RWG2 2.0.6; default continental parameters; Perlin; BOP and Thaumcraft support"
+}

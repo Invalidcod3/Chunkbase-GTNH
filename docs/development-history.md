@@ -24,7 +24,7 @@ F1–F9 已在本地实现修复，后续审计的问题见 [A1–A8 修复记�
 
 解压后的 Windows 包可在安装 Node.js 后双击 `Start.cmd`；基础包、完整本地校准包与源码包的区别及重建步骤见 [本地交付说明](local-delivery.md)。
 
-需要 Node.js 22 或更新版本，无需安装依赖：
+Node.js 版本需满足 [当前开发环境要求](../README.md#本地开发)，无需安装依赖：
 
 ```sh
 node tools/serve.mjs

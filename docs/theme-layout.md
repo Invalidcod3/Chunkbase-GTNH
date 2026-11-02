@@ -34,7 +34,7 @@
 
 `node tools/sync-preview-ui.mjs` 将本轮界面与筛选文件同步到已经构建好的 `private-packs/rwg-local-preview/`，不替换函数包、环境配置和校准记录。此命令只更新预览目录，不重建私有 ZIP。随后使用 `node tools/serve.mjs --rwg-preview` 预览；可通过 `PORT` 指定端口。
 
-素材已包含在 `dist/assets/ui/`，正常构建无需访问原设计目录。`tools/import-ui-design.py` 仅用于从本机原稿重新提取素材，需要 pypdf；原稿目录在脚本中显式指定。
+素材已包含在 `dist/assets/ui/`，正常构建无需访问原设计目录。重新提取需要 pypdf 和本机原稿：`python tools/import-ui-design.py --source <设计素材目录> --desktop-source <Amidst-GTNH 工作区>`。脚本不修改原稿。
 
 ## 验证
 

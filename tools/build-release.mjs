@@ -7,6 +7,8 @@ import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {zipStore} from '../dist/export.js';
 import {writeReleaseAssets} from './release-assets.mjs';
+import {mergePackRegistries} from './merge-pack-registry.mjs';
+import {NAMED_DISPLAY_COLORS} from '../dist/engine/biome-display-colors.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const args=process.argv.slice(2);
@@ -57,12 +59,22 @@ for(const name of ['README.md','LICENSE','.gitignore','.gitattributes','package.
 const payload=path.join(source,'runtime');
 await mkdir(payload,{recursive:true});
 await copyTree(path.join(runtime,'packs'),path.join(payload,'packs'));
+const combinedRegistry=mergePackRegistries(
+  JSON.parse(await readFile(path.join(runtime,'packs/registry.json'),'utf8')),
+  JSON.parse(await readFile(path.join(root,'dist/packs/registry.json'),'utf8')));
+await copyTree(path.join(root,'dist/packs'),path.join(payload,'packs'));
+await writeFile(path.join(payload,'packs/registry.json'),JSON.stringify(combinedRegistry,null,2)+'\n');
 for(const name of ['environment.json','build-info.json','display-revision.json','cpu-optimization.json'])await copy(runtime,name,payload);
+const displayRevision=JSON.parse(await readFile(path.join(payload,'display-revision.json'),'utf8'));
+const displayManifest=JSON.parse(await readFile(path.join(root,'tools/desktop-display/manifest.json'),'utf8'));
+displayRevision.namedOverworldPalette={source:displayManifest.files['GtnhBiomeColorPalette.java'],names:Object.keys(NAMED_DISPLAY_COLORS).length,module:'engine/biome-display-colors.js'};
+await writeFile(path.join(payload,'display-revision.json'),JSON.stringify(displayRevision,null,2)+'\n');
 await copyTree(path.join(root,'dist'),web);
 await copyTree(payload,web);
 await writeReleaseAssets(web);
 const info={...runtimeInfo,type:'calibrated-static',environment:'GTNH 2.9.0-beta-3',version:pkg.version,sourceRepository:'https://github.com/Invalidcod3/Chunkbase-GTNH'};
 info.villagePrediction={revision:'vn-2026-10-10',algorithm:villageProfile.algorithm,configCommit:villageProfile.provenance.configCommit,scope:'candidate selection; native JAR controlled comparison; building assembly not replayed'};
+info.overworldGenerators=['rwg2-smooth','rwg-alpha'];
 await writeFile(path.join(web,'build-info.json'),JSON.stringify(info,null,2)+'\n');
 // CLI launchers belong in the source/local package, not the hosted assets.
 const excludedHosted=new Set(['Start.cmd','start-local.mjs','HOW-TO-RUN.txt']);

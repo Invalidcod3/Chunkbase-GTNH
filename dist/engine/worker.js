@@ -62,7 +62,7 @@ async function drain() {
         const providers = await installed;
         if (signal.aborted) continue;
         const provider =
-          findProvider(providers, query.dimension, action) || nativeProvider;
+          findProvider(providers, query.dimension, action, query.config) || nativeProvider;
         if (typeof provider[action] !== "function")
           throw new Error("函数包未实现所声明的功能");
         let result;

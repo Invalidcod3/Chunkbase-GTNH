@@ -1,0 +1,141 @@
+{
+  "scope": "Node final ocean rasters; median of three seeds; exact pixels; equal engine warmup, fresh seed/provider caches per timed request. Before already includes sparse map sampling. Step 64 covers surrounding coasts as well as ocean.",
+  "rows": [
+    {
+      "step": 4,
+      "width": 128,
+      "beforeMs": 167.45,
+      "afterMs": 119.96,
+      "speedup": 1.4,
+      "trials": [
+        {
+          "seed": "0",
+          "x": -4352,
+          "z": -5376,
+          "beforeMs": 167.45350000000008,
+          "afterMs": 116.65150000000017,
+          "oceanFraction": 1
+        },
+        {
+          "seed": "-47",
+          "x": -4352,
+          "z": -4352,
+          "beforeMs": 167.59130000000005,
+          "afterMs": 119.95869999999991,
+          "oceanFraction": 1
+        },
+        {
+          "seed": "9007199254740993",
+          "x": 5888,
+          "z": -2304,
+          "beforeMs": 167.08339999999998,
+          "afterMs": 142.4916000000003,
+          "oceanFraction": 1
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "width": 64,
+      "beforeMs": 175.98,
+      "afterMs": 98.93,
+      "speedup": 1.78,
+      "trials": [
+        {
+          "seed": "0",
+          "x": -4352,
+          "z": -5376,
+          "beforeMs": 140.94740000000002,
+          "afterMs": 94.85210000000006,
+          "oceanFraction": 1
+        },
+        {
+          "seed": "-47",
+          "x": -4352,
+          "z": -4352,
+          "beforeMs": 180.1932999999999,
+          "afterMs": 98.9326000000001,
+          "oceanFraction": 1
+        },
+        {
+          "seed": "9007199254740993",
+          "x": 5888,
+          "z": -2304,
+          "beforeMs": 175.98219999999992,
+          "afterMs": 101.55119999999988,
+          "oceanFraction": 1
+        }
+      ]
+    },
+    {
+      "step": 16,
+      "width": 32,
+      "beforeMs": 175.78,
+      "afterMs": 124.33,
+      "speedup": 1.41,
+      "trials": [
+        {
+          "seed": "0",
+          "x": -4352,
+          "z": -5376,
+          "beforeMs": 134.12440000000015,
+          "afterMs": 125.87779999999975,
+          "oceanFraction": 1
+        },
+        {
+          "seed": "-47",
+          "x": -4352,
+          "z": -4352,
+          "beforeMs": 200.53679999999986,
+          "afterMs": 124.32530000000042,
+          "oceanFraction": 1
+        },
+        {
+          "seed": "9007199254740993",
+          "x": 5888,
+          "z": -2304,
+          "beforeMs": 175.77509999999984,
+          "afterMs": 109.54899999999952,
+          "oceanFraction": 1
+        }
+      ]
+    },
+    {
+      "step": 64,
+      "width": 32,
+      "beforeMs": 475.03,
+      "afterMs": 479.39,
+      "speedup": 0.99,
+      "trials": [
+        {
+          "seed": "0",
+          "x": -4352,
+          "z": -5376,
+          "beforeMs": 475.03480000000036,
+          "afterMs": 486.3648999999996,
+          "oceanFraction": 0.91796875
+        },
+        {
+          "seed": "-47",
+          "x": -4352,
+          "z": -4352,
+          "beforeMs": 470.91119999999955,
+          "afterMs": 466.77809999999954,
+          "oceanFraction": 0.9208984375
+        },
+        {
+          "seed": "9007199254740993",
+          "x": 5888,
+          "z": -2304,
+          "beforeMs": 729.0481,
+          "afterMs": 479.3859999999995,
+          "oceanFraction": 0.8994140625
+        }
+      ]
+    }
+  ],
+  "hashes": {
+    "before": "4c75dd1748cc2e5c5ba5ecd4692862b2ac91231e561d6e23e38db793144f179f",
+    "after": "064e4120b2cfea479194c58913f3f0e2119f5fe2227fde27ed2f0020859cd277"
+  }
+}

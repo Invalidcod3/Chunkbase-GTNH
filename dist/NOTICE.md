@@ -10,6 +10,12 @@
 
 ## 模组与图标
 
+RWG2 Smooth 的浏览器地形函数来自 [GTNewHorizons/Realistic-World-Gen-2 2.0.6](https://github.com/GTNewHorizons/Realistic-World-Gen-2/tree/2.0.6) 的噪声、群系选择、地形与地表算法，保留原作者及 GTNH 维护者的权利。移植适配与重建脚本位于源码包的 `tools/rwg2-compiler/`、`tools/compile-rwg2.py`；固定输入和生成文件的 SHA-256 位于 `packs/rwg2/provenance.json`。不包含 Minecraft 或模组 JAR。
+
+RWG2 出生点使用种子估算；海底神殿、天然传送门、洞室 LootGames、Roguelike／Thaumcraft 与刷怪笼使用本地 Amidst-GTNH v0.4 系列的候选规则。新增海底神殿、下界门和暮色罂粟图标沿用该项目素材。地表、洞穴和地标计算通过固定原始 JAR 方法的离线重放对照，不代表运行中世界或已有存档实测。
+
+2026-11-01 同步该项目的 Phantasmagoric Inferno 殷红色、Tainted Land 紫黑色，以及 LootGames 熔岩洞室橙框／河道洞室青框图标。图标边框构造移植自 `GtnhOverworldStructureType`，原始图案保持不变；对应源码哈希和重建程序随源码包提供。
+
 矿物译名对照 [Kiwi233/Translation-of-GTNH](https://github.com/Kiwi233/Translation-of-GTNH)，固定版本 `d2635d9e7137f7886ad29f9d20c8b445cefa9e09`，感谢 Kiwi 及该项目贡献者。本页提取实际使用的材料名称，用于界面显示和双语搜索；没有更改预测标识或采集记录。汉化项目 README 标注翻译内容采用 CC-BY-NC-SA，同时仓库附有 MIT LICENSE；原始许可与来源清单随附于 `i18n/Translation-of-GTNH-LICENSE.txt`、`i18n/Translation-of-GTNH-NOTICE.txt` 和 `i18n/resource-translation-sources.json`。
 
 Chunkbase NH 页面主题来自维护者提供的 Illustrator / PDF 设计。NH 标志为源稿中的矢量图形；界面 SVG 和 Minecraft / Minecraft Ten 字体来自同目录所附素材，维度后备方块图标来自原 Amidst 的 profileicons。此说明记录素材来源，不改变其原有权利归属。
@@ -34,9 +40,11 @@ Chunkbase NH 页面主题来自维护者提供的 Illustrator / PDF 设计。NH 
 | Galacticraft | 月球村庄、星球地牢及火星洞穴图标 | [GTNH 分支许可](https://github.com/GTNewHorizons/Galacticraft/blob/master/LICENSE.txt) |
 | GalaxySpace | 谷神星、木卫一、土卫二、海卫八、冥王星地牢图标 | [官方项目](https://www.curseforge.com/minecraft/mc-mods/galaxy-space-addon-for-galacticraft) |
 
-此包为本地开发预览，第三方素材的公开再分发授权尚未逐项确认。来源说明、免责声明和联系渠道不代替必要的授权。
+第三方素材保留各自的权利和许可，公开再分发授权尚未逐项确认。来源说明、免责声明和联系渠道不代替必要的授权。
 
 ## 实际支持边界
+
+RWG2 Smooth：按 GTNH 2.9.0、RWG2 2.0.6 的默认大陆参数与 Perlin 噪声重放群系底图，含海岸、河流、火山和熔岩洞标记群系。首屏先显示原生群系选择预览，再细化为地形/地表结果；预览边界可能变化。已接入种子出生点估算、要塞、矿井、Village Names 村庄与海底神殿、天然传送门、洞室 LootGames、Roguelike／Thaumcraft 地表结构及刷怪笼候选。相关地形检查使用 RWG2 引擎，不回退到 Alpha 地形。固定样本通过 JVM 与原始 JAR 方法字节码对照；这不等同于完整游戏世界实测。
 
 已接入：末地圆形示意底图；月球及部分星球的单一生物群系；HEE 岛屿和塔、混沌岛、主世界要塞/矿井、月球村庄/地牢、火星洞穴及部分星球地牢预测。
 
@@ -46,6 +54,6 @@ Chunkbase NH 页面主题来自维护者提供的 Illustrator / PDF 设计。NH 
 
 矿脉和流体的模式切换、筛选、详情及 CSV／JSON／JourneyMap 导出已接通；真实资源预测可通过显式安装已校准的私有包启用。41 个维度、252 组实例数值对照通过。未安装函数包时显示待接入状态，不展示示例矿脉。
 
-默认分发包不含 RWG/BOP、暮色底图、洞穴函数和真实资源配置；本地校准预览可安装。仍未接入：下界底图、其他复杂星球底图、其余原 Worker 能力、存档分析。HEE 结果按全新末地计算，岛屿形状不是实际方块轮廓。配置和模组版本会影响结果。
+基础 `dist/` 已含 RWG2 Smooth/BOP 底图；RWG-Alpha、暮色底图、洞穴函数和真实资源配置由完整校准发布包提供。本文其余旧版接入记录不代表所有能力都适用于 RWG2。HEE 结果按全新末地计算，岛屿形状不是实际方块轮廓。配置和模组版本会影响结果。
 
 JVM 中间包、游戏 JAR、原始配置、存档、认证令牌和运行时采集目录均不包含在静态网页包中。

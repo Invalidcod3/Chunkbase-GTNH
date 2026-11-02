@@ -1,0 +1,614 @@
+{
+  "scope": "Isolated Node CPU profiles; three maximum-zoom-out tiles, single run per seed after warmup, cold seed caches. Inclusive CPU samples overlap; no browser wall-time claim.",
+  "before": {
+    "scope": "Node CPU engine only, 128x128 final samples at step 32; one worker, cold seed caches. Not browser wall time.",
+    "label": "before",
+    "rows": [
+      {
+        "seed": "-47",
+        "x": -12288,
+        "z": 0,
+        "width": 128,
+        "height": 128,
+        "step": 32,
+        "ms": 10054.207999999999,
+        "hash": "5ca52d952752be81f0e7a804a5e53df9daa6a07841efb052d0eacf9fc1eac7e2"
+      },
+      {
+        "seed": "0",
+        "x": 0,
+        "z": 0,
+        "width": 128,
+        "height": 128,
+        "step": 32,
+        "ms": 7900.108399999999,
+        "hash": "41d9b66ba50e9721d197b3b1ca6660940a91bab2b43b0a5286d0fcbfdfae7426"
+      },
+      {
+        "seed": "9007199254740993",
+        "x": 4096,
+        "z": -4096,
+        "width": 128,
+        "height": 128,
+        "step": 32,
+        "ms": 3545.3166999999994,
+        "hash": "39a93e1b880ec9aebbdbe6d7d6eba75a8598efa1c9bd018978e9cf6d26a0c147"
+      }
+    ],
+    "top": [
+      {
+        "name": "rw_ChunkGeneratorRealistic_mapBiomeIds",
+        "samples": 1826,
+        "percent": 13.1
+      },
+      {
+        "name": "ru_CellNoise_valueNoise2D",
+        "samples": 720,
+        "percent": 5.16
+      },
+      {
+        "name": "ru_CellNoise_valueNoise2D",
+        "samples": 700,
+        "percent": 5.02
+      },
+      {
+        "name": "rw_ChunkGeneratorRealistic_nearbyMountainChainInfluence",
+        "samples": 550,
+        "percent": 3.94
+      },
+      {
+        "name": "ru_CellNoise_sampleTwo2D",
+        "samples": 521,
+        "percent": 3.74
+      },
+      {
+        "name": "ru_CellNoise_noise",
+        "samples": 504,
+        "percent": 3.61
+      },
+      {
+        "name": "ru_CellNoise_valueNoise2D",
+        "samples": 426,
+        "percent": 3.06
+      },
+      {
+        "name": "ru_ContinentalNoise_sampleLandform",
+        "samples": 309,
+        "percent": 2.22
+      },
+      {
+        "name": "aw_Rwg2Exports_replay",
+        "samples": 286,
+        "percent": 2.05
+      },
+      {
+        "name": "ru_CellNoise_noise",
+        "samples": 242,
+        "percent": 1.74
+      },
+      {
+        "name": "(garbage collector)",
+        "samples": 224,
+        "percent": 1.61
+      },
+      {
+        "name": "ru_PerlinNoise_noise2",
+        "samples": 203,
+        "percent": 1.46
+      },
+      {
+        "name": "gtmh_TLongByteHashMap_put",
+        "samples": 197,
+        "percent": 1.41
+      },
+      {
+        "name": "rw_ChunkManagerRealistic_getBiomeDataAt",
+        "samples": 182,
+        "percent": 1.31
+      },
+      {
+        "name": "ju_HashMap_containsKey",
+        "samples": 179,
+        "percent": 1.28
+      },
+      {
+        "name": "aw_Rwg2Exports_mapChunk",
+        "samples": 172,
+        "percent": 1.23
+      },
+      {
+        "name": "rw_ChunkGeneratorRealistic_mix4",
+        "samples": 150,
+        "percent": 1.08
+      },
+      {
+        "name": "rw_ChunkGeneratorRealistic_getNewNoise",
+        "samples": 146,
+        "percent": 1.05
+      },
+      {
+        "name": "gtmh_TLongObjectHashMap_put",
+        "samples": 138,
+        "percent": 0.99
+      },
+      {
+        "name": "rw_ChunkManagerRealistic_getLandBiomeAt",
+        "samples": 134,
+        "percent": 0.96
+      },
+      {
+        "name": "ru_ContinentLandmarkNoise_sample",
+        "samples": 128,
+        "percent": 0.92
+      },
+      {
+        "name": "ru_CellNoise_valueNoise2D",
+        "samples": 121,
+        "percent": 0.87
+      },
+      {
+        "name": "ru_PerlinNoise_noise2",
+        "samples": 119,
+        "percent": 0.85
+      },
+      {
+        "name": "Long_shru",
+        "samples": 107,
+        "percent": 0.77
+      },
+      {
+        "name": "ju_LinkedHashMap_getOrDefault",
+        "samples": 105,
+        "percent": 0.75
+      }
+    ],
+    "engineSha256": "064e4120b2cfea479194c58913f3f0e2119f5fe2227fde27ed2f0020859cd277"
+  },
+  "after": {
+    "scope": "Node CPU engine only, 128x128 final samples at step 32; one worker, cold seed caches. Not browser wall time. Inclusive percentages overlap and must not be added.",
+    "label": "final",
+    "rows": [
+      {
+        "seed": "-47",
+        "x": -12288,
+        "z": 0,
+        "width": 128,
+        "height": 128,
+        "step": 32,
+        "ms": 4269.308099999999,
+        "hash": "5ca52d952752be81f0e7a804a5e53df9daa6a07841efb052d0eacf9fc1eac7e2"
+      },
+      {
+        "seed": "0",
+        "x": 0,
+        "z": 0,
+        "width": 128,
+        "height": 128,
+        "step": 32,
+        "ms": 3441.9257,
+        "hash": "41d9b66ba50e9721d197b3b1ca6660940a91bab2b43b0a5286d0fcbfdfae7426"
+      },
+      {
+        "seed": "9007199254740993",
+        "x": 4096,
+        "z": -4096,
+        "width": 128,
+        "height": 128,
+        "step": 32,
+        "ms": 1987.3411999999998,
+        "hash": "39a93e1b880ec9aebbdbe6d7d6eba75a8598efa1c9bd018978e9cf6d26a0c147"
+      }
+    ],
+    "top": [
+      {
+        "name": "ru_CellNoise_valueNoise2D",
+        "samples": 369,
+        "percent": 5.42
+      },
+      {
+        "name": "rw_ChunkGeneratorRealistic_mapBiomeIds",
+        "samples": 353,
+        "percent": 5.19
+      },
+      {
+        "name": "ru_CellNoise_valueNoise2D",
+        "samples": 317,
+        "percent": 4.66
+      },
+      {
+        "name": "ru_CellNoise_noise",
+        "samples": 309,
+        "percent": 4.54
+      },
+      {
+        "name": "aw_Rwg2Exports_replay",
+        "samples": 274,
+        "percent": 4.03
+      },
+      {
+        "name": "ru_CellNoise_sampleTwo2D",
+        "samples": 243,
+        "percent": 3.57
+      },
+      {
+        "name": "ru_CellNoise_valueNoise2D",
+        "samples": 187,
+        "percent": 2.75
+      },
+      {
+        "name": "ju_HashMap_put",
+        "samples": 179,
+        "percent": 2.63
+      },
+      {
+        "name": "ju_HashMap_containsKey",
+        "samples": 176,
+        "percent": 2.59
+      },
+      {
+        "name": "ru_ContinentalNoise_sampleLandform",
+        "samples": 173,
+        "percent": 2.54
+      },
+      {
+        "name": "(garbage collector)",
+        "samples": 159,
+        "percent": 2.34
+      },
+      {
+        "name": "ru_CellNoise_noise",
+        "samples": 129,
+        "percent": 1.9
+      },
+      {
+        "name": "ju_HashMap_put",
+        "samples": 129,
+        "percent": 1.9
+      },
+      {
+        "name": "rw_ChunkGeneratorRealistic_getNewNoise",
+        "samples": 94,
+        "percent": 1.38
+      },
+      {
+        "name": "rw_ChunkManagerRealistic_getBiomeDataAt",
+        "samples": 82,
+        "percent": 1.21
+      },
+      {
+        "name": "ru_PerlinNoise_noise2",
+        "samples": 81,
+        "percent": 1.19
+      },
+      {
+        "name": "ru_PerlinNoise_noise2",
+        "samples": 68,
+        "percent": 1
+      },
+      {
+        "name": "rw_ChunkManagerRealistic_getLandBiomeAt",
+        "samples": 67,
+        "percent": 0.98
+      },
+      {
+        "name": "ru_CellNoise_valueNoise2D",
+        "samples": 67,
+        "percent": 0.98
+      },
+      {
+        "name": "ju_LinkedHashMap_getOrDefault",
+        "samples": 54,
+        "percent": 0.79
+      },
+      {
+        "name": "rs_SurfaceDuneValley_paintTerrain",
+        "samples": 53,
+        "percent": 0.78
+      },
+      {
+        "name": "ru_CellNoise_noise",
+        "samples": 53,
+        "percent": 0.78
+      },
+      {
+        "name": "rw_ChunkManagerRealistic_getClimateAt",
+        "samples": 52,
+        "percent": 0.76
+      },
+      {
+        "name": "aw_Rwg2Exports_mapChunk",
+        "samples": 51,
+        "percent": 0.75
+      },
+      {
+        "name": "ru_CellNoise_border",
+        "samples": 51,
+        "percent": 0.75
+      }
+    ],
+    "inclusive": [
+      {
+        "name": "(root)",
+        "percent": 100
+      },
+      {
+        "name": "aw_Rwg2Exports_finalSamples$exported$2",
+        "percent": 96.66
+      },
+      {
+        "name": "aw_Rwg2Exports_mapChunk",
+        "percent": 96.53
+      },
+      {
+        "name": "aw_BlendCache_sample",
+        "percent": 63.93
+      },
+      {
+        "name": "rw_ChunkManagerRealistic_getBiomeDataAt",
+        "percent": 63.71
+      },
+      {
+        "name": "rw_ChunkGeneratorRealistic_mapBiomeIds",
+        "percent": 62.62
+      },
+      {
+        "name": "aw_Rwg2Exports_replay",
+        "percent": 23.44
+      },
+      {
+        "name": "ru_ContinentalNoise_sampleLandform",
+        "percent": 21.85
+      },
+      {
+        "name": "ru_CellNoise_noise",
+        "percent": 20.97
+      },
+      {
+        "name": "rw_ChunkManagerRealistic_getContinentValue",
+        "percent": 18.3
+      },
+      {
+        "name": "rw_ChunkManagerRealistic_getLandBiomeAt",
+        "percent": 17.84
+      },
+      {
+        "name": "ru_CellNoise_valueNoise2D",
+        "percent": 17.75
+      },
+      {
+        "name": "rw_ChunkManagerRealistic_getClimateAt",
+        "percent": 13.93
+      },
+      {
+        "name": "rw_ChunkGeneratorRealistic_getNewNoise",
+        "percent": 12.58
+      },
+      {
+        "name": "gtmh_TLongObjectHashMap_get",
+        "percent": 9.14
+      },
+      {
+        "name": "ru_CellNoise_sampleTwo2D",
+        "percent": 8.25
+      },
+      {
+        "name": "ju_Map_getOrDefault",
+        "percent": 8.02
+      },
+      {
+        "name": "aw_OceanCache_ocean",
+        "percent": 7.64
+      },
+      {
+        "name": "rw_ChunkManagerRealistic_sampleBiomeSelector",
+        "percent": 6.86
+      },
+      {
+        "name": "ju_HashMap_put",
+        "percent": 6.75
+      },
+      {
+        "name": "ru_PoissonPointNoise_sample",
+        "percent": 6.19
+      },
+      {
+        "name": "ru_PoissonPointNoise_region",
+        "percent": 6.11
+      },
+      {
+        "name": "rw_ChunkManagerRealistic_selectBiome",
+        "percent": 5.6
+      },
+      {
+        "name": "ju_HashMap_containsKey",
+        "percent": 5.6
+      },
+      {
+        "name": "ru_PerlinNoise_noise2",
+        "percent": 5.53
+      }
+    ],
+    "engineSha256": "db072ba024c15aab853b001a61303df030006dfcbd38de48a63873b472aebe48"
+  },
+  "differentialAudit": {
+    "scope": "Node 64x64 exact final rasters, median of three seeds, alternating version order, fresh provider/seed caches; no browser or whole-game timing claim",
+    "audit": {
+      "chunks": 1024,
+      "biomes": [
+        14,
+        24,
+        43,
+        44,
+        45,
+        47,
+        48,
+        49,
+        51,
+        52,
+        53,
+        54,
+        57,
+        58,
+        59,
+        61,
+        62,
+        64,
+        65,
+        66,
+        69,
+        70,
+        71,
+        72,
+        73,
+        75,
+        76,
+        77,
+        79,
+        80,
+        81,
+        84,
+        86,
+        89,
+        92,
+        95,
+        96,
+        97,
+        98,
+        99,
+        102,
+        103,
+        104,
+        106,
+        107,
+        111,
+        113,
+        114,
+        115,
+        120,
+        121,
+        129,
+        140,
+        192,
+        193,
+        300,
+        301,
+        302,
+        303,
+        304,
+        305,
+        307,
+        308,
+        309,
+        310,
+        312,
+        313,
+        314,
+        315,
+        316,
+        317,
+        318,
+        323,
+        324,
+        325,
+        326,
+        327,
+        328,
+        329
+      ],
+      "mismatches": 0
+    },
+    "rows": [
+      {
+        "step": 4,
+        "beforeMs": 97.03,
+        "afterMs": 88.06,
+        "speedup": 1.1,
+        "trials": [
+          {
+            "seed": "0",
+            "beforeMs": 98.99149999999645,
+            "afterMs": 103.84450000000652,
+            "repeatMs": 0.16380000000208383,
+            "pixelSha256": "4d5d388b3bb782d6b9684dcb168ba03fc633b408b11731a750c7c4a9c245a6f0"
+          },
+          {
+            "seed": "-47",
+            "beforeMs": 89.23709999999846,
+            "afterMs": 76.95410000000265,
+            "repeatMs": 0.03770000000076834,
+            "pixelSha256": "ce897ef6b5d3ab47747e6e81e3ff7fa23cba03dbc533ab737c3ce955cae4fb41"
+          },
+          {
+            "seed": "9007199254740993",
+            "beforeMs": 97.02929999999469,
+            "afterMs": 88.06069999999454,
+            "repeatMs": 0.06980000000476139,
+            "pixelSha256": "cde5a3159d2cba63d72a428b6298d7acdec402b58ff765dbe8c7eb2aaaf2c5c8"
+          }
+        ]
+      },
+      {
+        "step": 8,
+        "beforeMs": 165.43,
+        "afterMs": 135.76,
+        "speedup": 1.22,
+        "trials": [
+          {
+            "seed": "0",
+            "beforeMs": 160.21300000000338,
+            "afterMs": 140.1356999999989,
+            "repeatMs": 0.03250000000116415,
+            "pixelSha256": "bcadfcfe1b58187767e1a77dfc5aaaf2c226d6ea6c76f69c978dd637e228106f"
+          },
+          {
+            "seed": "-47",
+            "beforeMs": 165.43479999999545,
+            "afterMs": 119.37159999999858,
+            "repeatMs": 0.027699999998731073,
+            "pixelSha256": "ebf4dd05f42b58e8b3d804051ea42f676c0e3db8dd10ccd1176be44631a5b0f1"
+          },
+          {
+            "seed": "9007199254740993",
+            "beforeMs": 179.8605000000025,
+            "afterMs": 135.76330000000598,
+            "repeatMs": 0.046900000001187436,
+            "pixelSha256": "7ef80f4e3bca41d9be5eff5b75c22190a6806e6d5782f7d7f7f217a7bfa79500"
+          }
+        ]
+      },
+      {
+        "step": 16,
+        "beforeMs": 499.68,
+        "afterMs": 311.6,
+        "speedup": 1.6,
+        "trials": [
+          {
+            "seed": "0",
+            "beforeMs": 480.70299999999406,
+            "afterMs": 311.60020000000077,
+            "repeatMs": 0.037299999996321276,
+            "pixelSha256": "dcf336f5e59c90f37d37d801897005215db50ec44c67a707c83dba0a0f1c7d5f"
+          },
+          {
+            "seed": "-47",
+            "beforeMs": 527.5089999999982,
+            "afterMs": 314.41689999999653,
+            "repeatMs": 0.05909999999857973,
+            "pixelSha256": "c1d0b18acfca444f2d12db15c7a3dd089d8c272e4459e381692c885f4bbd842b"
+          },
+          {
+            "seed": "9007199254740993",
+            "beforeMs": 499.6799000000028,
+            "afterMs": 298.965099999994,
+            "repeatMs": 0.03319999999803258,
+            "pixelSha256": "15741dcc243ada03888004f07dfc389d98c4650b89ba2e4e756566dae27d54c4"
+          }
+        ]
+      }
+    ],
+    "hashes": {
+      "before": "064e4120b2cfea479194c58913f3f0e2119f5fe2227fde27ed2f0020859cd277",
+      "after": "db072ba024c15aab853b001a61303df030006dfcbd38de48a63873b472aebe48"
+    }
+  }
+}

@@ -1,0 +1,3850 @@
+{
+  "schemaVersion": 1,
+  "thaumcraft": {
+    "genAura": true,
+    "genStructure": true,
+    "genTrees": true,
+    "genCinnibar": false,
+    "genAmber": false,
+    "genInfusedStone": false,
+    "nodeRarity": 36,
+    "dimensionBlacklist": -1
+  },
+  "roguelike": {
+    "natural": true,
+    "novelty": true,
+    "frequency": 16,
+    "blacklist": [],
+    "whitelist": [
+      0
+    ],
+    "base": {
+      "weight": 1,
+      "names": null,
+      "tags": null,
+      "whitelist": null,
+      "tower": "PLAINS"
+    },
+    "builtin": [
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "SANDY"
+        ],
+        "whitelist": null,
+        "tower": "DESERT"
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "PLAINS"
+        ],
+        "whitelist": null,
+        "tower": "PLAINS"
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "JUNGLE"
+        ],
+        "whitelist": null,
+        "tower": "JUNGLE"
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "SWAMP"
+        ],
+        "whitelist": null,
+        "tower": "SWAMP"
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "MOUNTAIN"
+        ],
+        "whitelist": null,
+        "tower": "MOUNTAIN"
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "FOREST"
+        ],
+        "whitelist": null,
+        "tower": "FOREST"
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "MESA"
+        ],
+        "whitelist": null,
+        "tower": "MESA"
+      }
+    ],
+    "custom": [
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "MESA",
+          "OCEAN"
+        ],
+        "whitelist": null,
+        "tower": "MESA"
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "SANDY"
+        ],
+        "whitelist": null,
+        "tower": "DESERT"
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "FOREST"
+        ],
+        "whitelist": null,
+        "tower": "FOREST"
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "JUNGLE"
+        ],
+        "whitelist": null,
+        "tower": "JUNGLE"
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "SNOWY"
+        ],
+        "whitelist": null,
+        "tower": "ICE"
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "MOUNTAIN",
+          "HILLS"
+        ],
+        "whitelist": null,
+        "tower": "MOUNTAIN"
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "SWAMP",
+          "RIVER"
+        ],
+        "whitelist": null,
+        "tower": "SWAMP"
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      },
+      {
+        "weight": 1,
+        "names": null,
+        "tags": [
+          "PLAINS"
+        ],
+        "whitelist": null,
+        "tower": "PLAINS"
+      },
+      {
+        "weight": 0,
+        "names": null,
+        "tags": null,
+        "whitelist": null,
+        "tower": "UNKNOWN",
+        "disabled": true
+      }
+    ]
+  },
+  "biomes": {
+    "0": {
+      "name": "Ocean",
+      "tags": [
+        "OCEAN"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "1": {
+      "name": "Plains",
+      "tags": [
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "2": {
+      "name": "Desert",
+      "tags": [
+        "HOT",
+        "DRY",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": true,
+      "temple": "DESERT"
+    },
+    "3": {
+      "name": "Extreme Hills",
+      "tags": [
+        "MOUNTAIN",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "4": {
+      "name": "Forest",
+      "tags": [
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "5": {
+      "name": "Taiga",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "6": {
+      "name": "Swampland",
+      "tags": [
+        "WET",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": "SWAMP"
+    },
+    "7": {
+      "name": "River",
+      "tags": [
+        "RIVER"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "8": {
+      "name": "Hell",
+      "tags": [
+        "HOT",
+        "DRY",
+        "NETHER"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "9": {
+      "name": "Sky",
+      "tags": [
+        "COLD",
+        "DRY",
+        "END"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "10": {
+      "name": "FrozenOcean",
+      "tags": [
+        "COLD",
+        "OCEAN",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "11": {
+      "name": "FrozenRiver",
+      "tags": [
+        "COLD",
+        "RIVER",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "12": {
+      "name": "Ice Plains",
+      "tags": [
+        "COLD",
+        "SNOWY",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "13": {
+      "name": "Ice Mountains",
+      "tags": [
+        "COLD",
+        "MOUNTAIN",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "14": {
+      "name": "MushroomIsland",
+      "tags": [
+        "MUSHROOM"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "15": {
+      "name": "MushroomIslandShore",
+      "tags": [
+        "MUSHROOM",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "16": {
+      "name": "Beach",
+      "tags": [
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "17": {
+      "name": "DesertHills",
+      "tags": [
+        "HOT",
+        "DRY",
+        "HILLS",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": true,
+      "temple": "DESERT"
+    },
+    "18": {
+      "name": "ForestHills",
+      "tags": [
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": true,
+      "hotSand": false,
+      "temple": null
+    },
+    "19": {
+      "name": "TaigaHills",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "20": {
+      "name": "Extreme Hills Edge",
+      "tags": [
+        "MOUNTAIN"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "21": {
+      "name": "Jungle",
+      "tags": [
+        "HOT",
+        "DENSE",
+        "WET",
+        "JUNGLE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": "JUNGLE"
+    },
+    "22": {
+      "name": "JungleHills",
+      "tags": [
+        "HOT",
+        "DENSE",
+        "WET",
+        "JUNGLE",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": "JUNGLE"
+    },
+    "23": {
+      "name": "JungleEdge",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "24": {
+      "name": "Deep Ocean",
+      "tags": [
+        "OCEAN"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "25": {
+      "name": "Stone Beach",
+      "tags": [
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "26": {
+      "name": "Cold Beach",
+      "tags": [
+        "COLD",
+        "SNOWY",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "27": {
+      "name": "Birch Forest",
+      "tags": [
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "28": {
+      "name": "Birch Forest Hills",
+      "tags": [
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": true,
+      "hotSand": false,
+      "temple": null
+    },
+    "29": {
+      "name": "Roofed Forest",
+      "tags": [
+        "DENSE",
+        "SPOOKY",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "30": {
+      "name": "Cold Taiga",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "31": {
+      "name": "Cold Taiga Hills",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "32": {
+      "name": "Mega Taiga",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "33": {
+      "name": "Mega Taiga Hills",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "34": {
+      "name": "Extreme Hills+",
+      "tags": [
+        "SPARSE",
+        "FOREST",
+        "MOUNTAIN"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "35": {
+      "name": "Savanna",
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "36": {
+      "name": "Savanna Plateau",
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "37": {
+      "name": "Mesa",
+      "tags": [
+        "MESA",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": true,
+      "temple": null
+    },
+    "38": {
+      "name": "Mesa Plateau F",
+      "tags": [
+        "SPARSE",
+        "MESA",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": true,
+      "temple": null
+    },
+    "39": {
+      "name": "Mesa Plateau",
+      "tags": [
+        "MESA",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": true,
+      "temple": null
+    },
+    "40": {
+      "name": "Alps Forest",
+      "tags": [
+        "COLD",
+        "FOREST",
+        "MOUNTAIN",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "41": {
+      "name": "Alps",
+      "tags": [
+        "COLD",
+        "MOUNTAIN",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "42": {
+      "name": "Arctic",
+      "tags": [
+        "COLD",
+        "DEAD",
+        "SNOWY",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "43": {
+      "name": "Bamboo Forest",
+      "tags": [
+        "DENSE",
+        "JUNGLE",
+        "LUSH",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "44": {
+      "name": "Bayou",
+      "tags": [
+        "WET",
+        "LUSH",
+        "OCEAN",
+        "RIVER",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "45": {
+      "name": "Bog",
+      "tags": [
+        "WET",
+        "DEAD",
+        "FOREST",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "47": {
+      "name": "Boreal Forest",
+      "tags": [
+        "DENSE",
+        "CONIFEROUS",
+        "LUSH",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "48": {
+      "name": "Brushland",
+      "tags": [
+        "HOT",
+        "DRY",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "49": {
+      "name": "Canyon",
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "DRY",
+        "MOUNTAIN",
+        "HILLS",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "50": {
+      "name": "Canyon Ravine",
+      "tags": [
+        "HOT",
+        "DRY",
+        "HILLS",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "51": {
+      "name": "Chaparral",
+      "tags": [
+        "SPARSE",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "52": {
+      "name": "Cherry Blossom Grove",
+      "tags": [
+        "LUSH",
+        "MAGICAL",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": true,
+      "hotSand": false,
+      "temple": null
+    },
+    "53": {
+      "name": "Coniferous Forest",
+      "tags": [
+        "DENSE",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "54": {
+      "name": "Coral Reef",
+      "tags": [
+        "OCEAN",
+        "RIVER"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "56": {
+      "name": "Crag",
+      "tags": [
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "MOUNTAIN",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "57": {
+      "name": "Dead Forest",
+      "tags": [
+        "SPARSE",
+        "SPOOKY",
+        "DEAD",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "58": {
+      "name": "Dead Swamp",
+      "tags": [
+        "SPARSE",
+        "SPOOKY",
+        "DEAD",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "59": {
+      "name": "Deciduous Forest",
+      "tags": [
+        "DENSE",
+        "DRY",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "60": {
+      "name": "Dry River",
+      "tags": [
+        "HOT",
+        "DRY",
+        "PLAINS",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "61": {
+      "name": "Eucalyptus Forest",
+      "tags": [
+        "HOT",
+        "WET",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "62": {
+      "name": "Fen",
+      "tags": [
+        "WET",
+        "DEAD",
+        "FOREST",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "63": {
+      "name": "Flower Field",
+      "tags": [
+        "LUSH",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "64": {
+      "name": "Frost Forest",
+      "tags": [
+        "COLD",
+        "SPARSE",
+        "FOREST",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "65": {
+      "name": "Fungi Forest",
+      "tags": [
+        "WET",
+        "LUSH",
+        "MUSHROOM",
+        "MAGICAL",
+        "FOREST",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": true,
+      "hotSand": false,
+      "temple": null
+    },
+    "66": {
+      "name": "Garden",
+      "tags": [
+        "LUSH",
+        "MAGICAL",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": true,
+      "hotSand": false,
+      "temple": null
+    },
+    "67": {
+      "name": "Glacier",
+      "tags": [
+        "COLD",
+        "DEAD",
+        "HILLS",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "68": {
+      "name": "Grassland",
+      "tags": [
+        "SPARSE",
+        "LUSH",
+        "PLAINS",
+        "HILLS",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "69": {
+      "name": "Grove",
+      "tags": [
+        "DENSE",
+        "LUSH",
+        "FOREST",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "70": {
+      "name": "Heathland",
+      "tags": [
+        "DRY",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "71": {
+      "name": "Highland",
+      "tags": [
+        "SPARSE",
+        "MOUNTAIN",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "72": {
+      "name": "Jade Cliffs",
+      "tags": [
+        "DENSE",
+        "FOREST",
+        "MOUNTAIN"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "73": {
+      "name": "Kelp Forest",
+      "tags": [
+        "OCEAN",
+        "RIVER",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "74": {
+      "name": "Land of Lakes",
+      "tags": [
+        "WET",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "75": {
+      "name": "Land of Lakes Marsh",
+      "tags": [
+        "WET",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "76": {
+      "name": "Lavender Fields",
+      "tags": [
+        "SPARSE",
+        "LUSH",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "77": {
+      "name": "Lush Desert",
+      "tags": [
+        "HOT",
+        "DRY",
+        "SAVANNA",
+        "LUSH",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "78": {
+      "name": "Lush River",
+      "tags": [
+        "RIVER",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "79": {
+      "name": "Lush Swamp",
+      "tags": [
+        "WET",
+        "LUSH",
+        "OCEAN",
+        "RIVER",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "80": {
+      "name": "Mangrove",
+      "tags": [
+        "WET",
+        "LUSH",
+        "OCEAN",
+        "RIVER",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "81": {
+      "name": "Maple Woods",
+      "tags": [
+        "COLD",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "82": {
+      "name": "Marsh",
+      "tags": [
+        "SPARSE",
+        "WET",
+        "LUSH",
+        "OCEAN",
+        "RIVER",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "83": {
+      "name": "Meadow Forest",
+      "tags": [
+        "LUSH",
+        "FOREST",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "84": {
+      "name": "Meadow",
+      "tags": [
+        "LUSH",
+        "FOREST",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "85": {
+      "name": "Moor",
+      "tags": [
+        "SPARSE",
+        "WET",
+        "HILLS",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "86": {
+      "name": "Mountain",
+      "tags": [
+        "DRY",
+        "FOREST",
+        "MOUNTAIN"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "87": {
+      "name": "Mystic Grove",
+      "tags": [
+        "WET",
+        "LUSH",
+        "MAGICAL",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": true,
+      "hotSand": false,
+      "temple": null
+    },
+    "88": {
+      "name": "Oasis",
+      "tags": [
+        "HOT",
+        "DRY",
+        "JUNGLE",
+        "LUSH",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "89": {
+      "name": "Ominous Woods",
+      "tags": [
+        "SPOOKY",
+        "DEAD",
+        "MAGICAL",
+        "FOREST",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": true,
+      "hotSand": false,
+      "temple": null
+    },
+    "90": {
+      "name": "Orchard",
+      "tags": [
+        "SPARSE",
+        "LUSH",
+        "FOREST",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "91": {
+      "name": "Origin Valley",
+      "tags": [
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "92": {
+      "name": "Outback",
+      "tags": [
+        "HOT",
+        "DRY",
+        "SAVANNA",
+        "PLAINS",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "94": {
+      "name": "Polar Chasm",
+      "tags": [
+        "HOT",
+        "DRY",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "95": {
+      "name": "Prairie",
+      "tags": [
+        "SPARSE",
+        "DRY",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "96": {
+      "name": "Quagmire",
+      "tags": [
+        "WET",
+        "SPOOKY",
+        "DEAD",
+        "SWAMP",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "97": {
+      "name": "Rainforest",
+      "tags": [
+        "DENSE",
+        "WET",
+        "JUNGLE",
+        "LUSH",
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "98": {
+      "name": "Redwood Forest",
+      "tags": [
+        "DENSE",
+        "CONIFEROUS",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "99": {
+      "name": "Sacred Springs",
+      "tags": [
+        "DENSE",
+        "WET",
+        "LUSH",
+        "MAGICAL",
+        "FOREST",
+        "MOUNTAIN"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": true,
+      "hotSand": false,
+      "temple": null
+    },
+    "100": {
+      "name": "Scrubland",
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "DRY",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "101": {
+      "name": "Seasonal Forest Clearing",
+      "tags": [
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "102": {
+      "name": "Seasonal Forest",
+      "tags": [
+        "DENSE",
+        "LUSH",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "103": {
+      "name": "Shield",
+      "tags": [
+        "WET",
+        "CONIFEROUS",
+        "OCEAN",
+        "RIVER",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "104": {
+      "name": "Shrubland",
+      "tags": [
+        "SPARSE",
+        "DRY",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "105": {
+      "name": "Silkglades",
+      "tags": [
+        "SPOOKY",
+        "DEAD",
+        "FOREST",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "106": {
+      "name": "Sludgepit",
+      "tags": [
+        "WET",
+        "SPOOKY",
+        "DEAD",
+        "FOREST",
+        "SWAMP",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "107": {
+      "name": "Snowy Coniferous Forest",
+      "tags": [
+        "COLD",
+        "DENSE",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "108": {
+      "name": "Spectral Garden",
+      "tags": [
+        "HOT",
+        "DRY",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "109": {
+      "name": "Spruce Woods",
+      "tags": [
+        "DENSE",
+        "CONIFEROUS",
+        "LUSH",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "110": {
+      "name": "Steppe",
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "DRY",
+        "SAVANNA",
+        "DEAD",
+        "PLAINS",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "111": {
+      "name": "Temperate Rainforest",
+      "tags": [
+        "WET",
+        "CONIFEROUS",
+        "LUSH",
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "112": {
+      "name": "Thicket",
+      "tags": [
+        "DENSE",
+        "DRY",
+        "DEAD",
+        "FOREST",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "113": {
+      "name": "Tropical Rainforest",
+      "tags": [
+        "HOT",
+        "DENSE",
+        "WET",
+        "JUNGLE",
+        "LUSH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "114": {
+      "name": "Tropics",
+      "tags": [
+        "WET",
+        "JUNGLE",
+        "LUSH",
+        "OCEAN",
+        "RIVER",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "115": {
+      "name": "Tundra",
+      "tags": [
+        "COLD",
+        "SPARSE",
+        "DRY",
+        "DEAD",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "117": {
+      "name": "Visceral Heap",
+      "tags": [
+        "SPOOKY",
+        "NETHER"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "118": {
+      "name": "Volcano",
+      "tags": [
+        "HOT",
+        "DRY",
+        "MOUNTAIN",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "119": {
+      "name": "Wasteland",
+      "tags": [
+        "SPARSE",
+        "SPOOKY",
+        "DEAD",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "120": {
+      "name": "Wetland",
+      "tags": [
+        "DENSE",
+        "WET",
+        "LUSH",
+        "FOREST",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "121": {
+      "name": "Woodland",
+      "tags": [
+        "DENSE",
+        "DRY",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "122": {
+      "name": "Xeric Shrubland",
+      "tags": [
+        "HOT",
+        "PLAINS",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "123": {
+      "name": "Dense Forest",
+      "tags": [
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "126": {
+      "name": "Ocean Oil Field",
+      "tags": [
+        "OCEAN",
+        "RIVER"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "127": {
+      "name": "Desert Oil Field",
+      "tags": [
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": true,
+      "temple": null
+    },
+    "128": {
+      "name": "Boneyard",
+      "tags": [
+        "SPOOKY",
+        "NETHER",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "129": {
+      "name": "Sunflower Plains",
+      "tags": [
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "130": {
+      "name": "Desert M",
+      "tags": [
+        "HOT",
+        "DRY",
+        "PLAINS",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": true,
+      "temple": null
+    },
+    "131": {
+      "name": "Extreme Hills M",
+      "tags": [
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "132": {
+      "name": "Flower Forest",
+      "tags": [
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "133": {
+      "name": "Taiga M",
+      "tags": [
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "134": {
+      "name": "Swampland M",
+      "tags": [
+        "WET",
+        "SWAMP"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "135": {
+      "name": "Storage Cell",
+      "tags": [
+        "COLD",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "136": {
+      "name": "Corrupted Sands",
+      "tags": [
+        "SPOOKY",
+        "NETHER",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "137": {
+      "name": "Phantasmagoric Inferno",
+      "tags": [
+        "SPOOKY",
+        "NETHER"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "138": {
+      "name": "Undergarden",
+      "tags": [
+        "JUNGLE",
+        "SPOOKY",
+        "NETHER"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "140": {
+      "name": "Ice Plains Spikes",
+      "tags": [
+        "COLD",
+        "HILLS",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "141": {
+      "name": "Moon",
+      "tags": [
+        "COLD",
+        "DRY",
+        "DEAD",
+        "MOON"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "142": {
+      "name": "marsFlat",
+      "tags": [
+        "COLD",
+        "DRY",
+        "DEAD",
+        "SANDY",
+        "MARS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "143": {
+      "name": "asteroids",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "ASTEROIDS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "144": {
+      "name": "space",
+      "tags": [
+        "DRY",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "149": {
+      "name": "Jungle M",
+      "tags": [
+        "HOT",
+        "WET",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "151": {
+      "name": "JungleEdge M",
+      "tags": [
+        "HOT",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "155": {
+      "name": "Birch Forest M",
+      "tags": [
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "156": {
+      "name": "Birch Forest Hills M",
+      "tags": [
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "157": {
+      "name": "Roofed Forest M",
+      "tags": [
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "158": {
+      "name": "Cold Taiga M",
+      "tags": [
+        "COLD",
+        "HILLS",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "160": {
+      "name": "Mega Spruce Taiga",
+      "tags": [
+        "DENSE",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "162": {
+      "name": "Extreme Hills+ M",
+      "tags": [
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "163": {
+      "name": "Savanna M",
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "DRY",
+        "SAVANNA",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "164": {
+      "name": "Savanna Plateau M",
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "DRY",
+        "SAVANNA",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "165": {
+      "name": "Mesa (Bryce)",
+      "tags": [
+        "HOT",
+        "DRY",
+        "PLAINS",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": true,
+      "temple": null
+    },
+    "166": {
+      "name": "Mesa Plateau F M",
+      "tags": [
+        "HOT",
+        "DRY",
+        "FOREST",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": true,
+      "temple": null
+    },
+    "167": {
+      "name": "Mesa Plateau M",
+      "tags": [
+        "HOT",
+        "DRY",
+        "PLAINS",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": true,
+      "temple": null
+    },
+    "170": {
+      "name": "Twilight Clearing",
+      "tags": [
+        "SPARSE",
+        "PLAINS",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "171": {
+      "name": "Dark Forest",
+      "tags": [
+        "DENSE",
+        "SPOOKY",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "172": {
+      "name": "Dark Forest Center",
+      "tags": [
+        "DENSE",
+        "SPOOKY",
+        "MAGICAL",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": true,
+      "hotSand": false,
+      "temple": null
+    },
+    "173": {
+      "name": "Deep Mushroom Forest",
+      "tags": [
+        "MUSHROOM",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "175": {
+      "name": "Fire Swamp",
+      "tags": [
+        "HOT",
+        "SWAMP",
+        "WASTELAND",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "176": {
+      "name": "Twilight Glacier",
+      "tags": [
+        "COLD",
+        "SNOWY",
+        "WASTELAND",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "177": {
+      "name": "Twilight Highlands",
+      "tags": [
+        "CONIFEROUS",
+        "FOREST",
+        "MOUNTAIN",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "178": {
+      "name": "Highlands Center",
+      "tags": [
+        "DRY",
+        "DEAD",
+        "MESA",
+        "WASTELAND",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "179": {
+      "name": "Twilight Lake",
+      "tags": [
+        "OCEAN",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "180": {
+      "name": "Firefly Forest",
+      "tags": [
+        "LUSH",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.5,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "181": {
+      "name": "Mushroom Forest",
+      "tags": [
+        "MUSHROOM",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "182": {
+      "name": "Oak Savanna",
+      "tags": [
+        "SPARSE",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "184": {
+      "name": "Twilight Stream",
+      "tags": [
+        "RIVER",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "185": {
+      "name": "Twilight Swamp",
+      "tags": [
+        "WET",
+        "SWAMP",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "186": {
+      "name": "Thornlands",
+      "tags": [
+        "DRY",
+        "DEAD",
+        "HILLS",
+        "WASTELAND",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "187": {
+      "name": "Twilight Forest",
+      "tags": [
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "188": {
+      "name": "Dense Twilight Forest",
+      "tags": [
+        "DENSE",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "189": {
+      "name": "Enchanted Forest",
+      "tags": [
+        "MAGICAL",
+        "FOREST",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": true,
+      "hotSand": false,
+      "temple": null
+    },
+    "190": {
+      "name": "Eerie",
+      "tags": [
+        "SPOOKY",
+        "MAGICAL"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": true,
+      "hotSand": false,
+      "temple": null
+    },
+    "191": {
+      "name": "Eldritch",
+      "tags": [
+        "SPOOKY",
+        "END",
+        "MAGICAL"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": true,
+      "hotSand": false,
+      "temple": null
+    },
+    "192": {
+      "name": "Magical Forest",
+      "tags": [
+        "MAGICAL",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "193": {
+      "name": "Tainted Land",
+      "tags": [
+        "MAGICAL",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "196": {
+      "name": "Snowy Forest",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "SNOWY",
+        "TWILIGHT_FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "199": {
+      "name": "Toxic Everglades",
+      "tags": [
+        "DENSE",
+        "DEAD",
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "200": {
+      "name": "Ice River",
+      "tags": [
+        "COLD",
+        "RIVER",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "201": {
+      "name": "Space",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "202": {
+      "name": "Cold River",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "RIVER",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "203": {
+      "name": "Venus",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "204": {
+      "name": "Pluto",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "205": {
+      "name": "Temperate River",
+      "tags": [
+        "COLD",
+        "RIVER",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "206": {
+      "name": "Pluto2",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "207": {
+      "name": "Hot River",
+      "tags": [
+        "HOT",
+        "DRY",
+        "RIVER",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "208": {
+      "name": "Pluto3",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "209": {
+      "name": "Wet River",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "RIVER"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "210": {
+      "name": "Pluto4",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "211": {
+      "name": "River Oasis",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "RIVER"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "212": {
+      "name": "Kuiper Belt",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "213": {
+      "name": "Ice Ocean",
+      "tags": [
+        "COLD",
+        "OCEAN",
+        "SNOWY",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "214": {
+      "name": "Cold Ocean",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "OCEAN",
+        "FOREST",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "215": {
+      "name": "Io",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "216": {
+      "name": "Temperate Ocean",
+      "tags": [
+        "COLD",
+        "OCEAN",
+        "FOREST",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 1.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "217": {
+      "name": "IoAsh",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "218": {
+      "name": "Hot Ocean",
+      "tags": [
+        "HOT",
+        "DRY",
+        "OCEAN",
+        "SANDY",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "219": {
+      "name": "Titan",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "220": {
+      "name": "BarnardaCShores",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "221": {
+      "name": "BarnardaCHills",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "222": {
+      "name": "BarnardaCLowPlains",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "223": {
+      "name": "Ocean Oasis",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "OCEAN",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "224": {
+      "name": "Snow Desert",
+      "tags": [
+        "COLD",
+        "SNOWY",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "225": {
+      "name": "Snow Forest",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "226": {
+      "name": "Cold Plains",
+      "tags": [
+        "COLD",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "227": {
+      "name": "Cold Forest",
+      "tags": [
+        "COLD",
+        "DENSE",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "228": {
+      "name": "Hot Plains",
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "229": {
+      "name": "Hot Forest",
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "230": {
+      "name": "Hot Desert",
+      "tags": [
+        "HOT",
+        "DRY",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "231": {
+      "name": "Plains (RWG)",
+      "tags": [
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "232": {
+      "name": "Tropical Island",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "233": {
+      "name": "Redwood",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "234": {
+      "name": "Jungle (RWG)",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "235": {
+      "name": "Oasis",
+      "tags": [
+        "HOT",
+        "WET",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "236": {
+      "name": "Temperate Forest",
+      "tags": [
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "237": {
+      "name": "Wet Ocean",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "OCEAN",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "238": {
+      "name": "BarnardaCFlowers",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "239": {
+      "name": "BarnardaCOceans",
+      "tags": [
+        "COLD",
+        "DRY",
+        "SPOOKY",
+        "DEAD",
+        "GALAXYSPACE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "300": {
+      "name": "Ice River",
+      "tags": [
+        "COLD",
+        "RIVER",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "301": {
+      "name": "Cold River",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "RIVER",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "302": {
+      "name": "Temperate River",
+      "tags": [
+        "COLD",
+        "RIVER",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "303": {
+      "name": "Hot River",
+      "tags": [
+        "HOT",
+        "DRY",
+        "RIVER",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "304": {
+      "name": "Wet River",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "RIVER"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "305": {
+      "name": "River Oasis",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "RIVER"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "306": {
+      "name": "Ice Ocean",
+      "tags": [
+        "COLD",
+        "OCEAN",
+        "SNOWY",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "307": {
+      "name": "Cold Ocean",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "OCEAN",
+        "FOREST",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "308": {
+      "name": "Temperate Ocean",
+      "tags": [
+        "COLD",
+        "OCEAN",
+        "FOREST",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "309": {
+      "name": "Hot Ocean",
+      "tags": [
+        "HOT",
+        "DRY",
+        "OCEAN",
+        "SANDY",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "310": {
+      "name": "Wet Ocean",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "OCEAN",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "311": {
+      "name": "Ocean Oasis",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "OCEAN",
+        "BEACH"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "312": {
+      "name": "Snow Desert",
+      "tags": [
+        "COLD",
+        "SNOWY",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "313": {
+      "name": "Snow Forest",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST",
+        "SNOWY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "314": {
+      "name": "Cold Plains",
+      "tags": [
+        "COLD",
+        "WASTELAND"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "315": {
+      "name": "Cold Forest",
+      "tags": [
+        "COLD",
+        "DENSE",
+        "CONIFEROUS",
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "316": {
+      "name": "Hot Plains",
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "317": {
+      "name": "Hot Forest",
+      "tags": [
+        "HOT",
+        "SPARSE",
+        "SAVANNA",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "318": {
+      "name": "Hot Desert",
+      "tags": [
+        "HOT",
+        "DRY",
+        "SANDY"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "319": {
+      "name": "Plains (RWG)",
+      "tags": [
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "320": {
+      "name": "Tropical Island",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "321": {
+      "name": "Redwood",
+      "tags": [
+        "COLD",
+        "CONIFEROUS",
+        "FOREST"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "322": {
+      "name": "Jungle (RWG)",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE"
+      ],
+      "blacklist": -1,
+      "greatwood": 0,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "323": {
+      "name": "Oasis",
+      "tags": [
+        "HOT",
+        "WET",
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "324": {
+      "name": "Temperate Forest",
+      "tags": [
+        "PLAINS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "325": {
+      "name": "Jungle Mesa",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "326": {
+      "name": "High Rainforest",
+      "tags": [
+        "HOT",
+        "DENSE",
+        "WET",
+        "JUNGLE",
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "327": {
+      "name": "Jungle Hills",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "328": {
+      "name": "Jungle Canyon",
+      "tags": [
+        "HOT",
+        "WET",
+        "JUNGLE",
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    },
+    "329": {
+      "name": "Redwood Jungle",
+      "tags": [
+        "HOT",
+        "DENSE",
+        "WET",
+        "JUNGLE",
+        "FOREST",
+        "HILLS"
+      ],
+      "blacklist": -1,
+      "greatwood": 0.2,
+      "silverwood": false,
+      "hotSand": false,
+      "temple": null
+    }
+  },
+  "provenance": {
+    "environment": "GTNH 2.9.0 / RWG2 2.0.6",
+    "sharedConfig": "Reviewed calibrated Roguelike and Thaumcraft rules; new RWG2 base biome metadata derived from native constructors and Thaumcraft 4.2.3.5 Config.initBiomes/BiomeHandler.",
+    "inputs": {
+      "private-packs/runtime-session/surface-structure-profile.json": "b5b8dc09917541970332b09a2870c1710fa92d0144015858c978923d5f31ee61",
+      "private-packs/runtime-session/spawn-runtime-profile.json": "8514a8ffe5f49b5b9f57a7390d2febdc9bb4ff61dc510cc5d6fcdedbec197238",
+      "tools/rwg2-compiler/profile.json": "74ed3456f898e37e40140679c43af09d474a013a58c2f17222f564a15688527f"
+    }
+  }
+}

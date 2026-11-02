@@ -22,11 +22,12 @@ import { parseSeed } from "./engine/random.js";
 import { csv, resourceCsv, journeyMap, download } from "./export.js";
 import { resourcePoints, resourceMatches } from "./engine/resources.js";
 import { collectResourceView } from "./engine/resource-query.js";
-import { collectStructureView } from "./engine/structure-query.js";
+import { collectStructureView, collectStagedStructureView } from "./engine/structure-query.js";
 import { collectDungeonView, DUNGEON_KIND } from "./engine/dungeon-query.js";
 import { biomeExportQuery } from "./engine/biome-query.js";
 import { defaults, validateConfig } from "./engine/config.js";
 import { readRegistry, registerPackBiomes } from "./engine/packs.js";
+import { overworldMetadata } from './engine/overworld.js';
 import { ComputePool } from "./engine/compute-pool.js";
 import {gpuModeAtLevel,gpuLevelForMode,gpuComputeLevel,readParallelismSelection,writeParallelismSelection,MAX_PARALLELISM} from './gpu-settings.js';
 import {normalizeAllocation,refinementWorkers,readAllocation,writeAllocation} from './compute-allocation.js';
@@ -36,10 +37,22 @@ import {readPreferences,writePreferences} from './preferences.js';
 import {readGpuPreference,writeGpuPreference} from './gpu-biome-renderer.js';
 const $ = (id) => document.getElementById(id);
 let themeUI;
+const baseOverworld = structuredClone(dimensions.find(d => d.key === 'overworld'));
+const installedPacks = [];
+const overworldSelectIds = ['overworld-generator','notice-overworld-generator','update-overworld-generator'];
+function syncOverworldControls() {
+  for (const id of overworldSelectIds) $(id).value = config.overworldGenerator;
+}
+function syncOverworldMode() {
+  const d = dimensions.find(d => d.key === 'overworld');
+  for (const key of Object.keys(d)) delete d[key];
+  Object.assign(d, overworldMetadata(baseOverworld, installedPacks, config.overworldGenerator));
+  syncOverworldControls();
+}
 let config = structuredClone(defaults),
   language = "zh",
   seed = $("seed").value,
-  dimension = "end",
+  dimension = "overworld",
   selectedPoint = null,
   worldRevision = 0,
   structureRevision = 0,
@@ -75,6 +88,9 @@ const english = {
   dimension: "Dimension",
   export: "Export",
   settings: "Settings",
+  overworldGenerator: "Overworld generation",
+  rwg2Smooth: "RWG2 Smooth (2.9.0+ default)",
+  rwgAlpha: "RWG-Alpha (2.3.0–2.8.4)",
   about: "Sources",
   layers: "Layers",
   biomes: "Biomes",
@@ -104,6 +120,13 @@ const english = {
   disclaimer:
     "Unofficial seed preview. Predictions may differ from generated worlds. Mod names and assets belong to their respective owners.",
   noticeTitle: "Usage notes",
+  noticeRwg2: "Note: GTNH 2.9.0 and later use RWG2 Smooth by default. You can change the generator below or in Settings.",
+  updateTitle: "What's new",
+  updateRwg2: "ChunkBaseNH has been updated to support RWG2 Smooth, added in GTNH 2.9.0. RWG-Alpha is still supported. Choose the generator that matches your world below or in Settings.",
+  updateOtherTitle: "Other updates:",
+  updateRwg2Features: "Added predictions for new biomes, cave minigames, natural Nether portals and natural Twilight portals.",
+  updateRwg2Closing: "This update took a long time to tune the algorithms, so it arrived a little later. Feel free to contact me if you run into any problems.",
+  updateReopen: "Read update notes",
   noticeIntro: "This tool predicts locations by replaying part of the seed's generation algorithms. Replaying every world-generation step would require more computation and substantially longer waits. To balance speed and usability, some checks that depend on actual blocks are omitted, so predictions may differ from the game.",
   noticeGenerationBefore: "In Minecraft 1.7.10 modded generation, some structures check the blocks present after features such as trees and gravel have been placed. Because ",
   noticeDecoration: "terrain decoration",
@@ -117,7 +140,7 @@ const english = {
   noticeOtherTitle: "Locations without reported differences so far",
   noticeOtherIntro: "No differences have been reported for the following types so far, but their actual generation still needs checking.",
   noticeOtherStructures: "Mineshafts, LootGames dungeons, AE2 meteorites, Nether spires, aura nodes, altars and some space structures are generally useful predictions, but still need verification in game. Other generation steps or environmental conditions may prevent a target from appearing.",
-  noticeApproximate: "Strongholds use expected coordinates without the final biome adjustment; slime island icons mark approximate centres; seed-predicted world spawn is estimated. None is an exact block location.",
+  noticeApproximate: "Stronghold icons mark predicted starting chunk corners for standard RWG, not portal rooms. Standard RWG does not apply a stronghold biome shift. Other terrain generators, mod changes or older saves may not match this prediction. Slime island icons mark approximate centres, and seed-predicted world spawn is estimated.",
   noticeConclusion: "The web predictions are generally useful, but still need verification in game. A seed alone cannot fully reconstruct the generation history and block state of an existing world.",
   noticeDesktopBefore: "For more detailed checks, use ",
   noticeDesktopAfter: ". It supports bulk coordinate export to JourneyMap. When connected to a game world with the same seed, it can also read Visual Prospecting's recorded veins and biome data from loaded chunks to help verify predictions. Other structures may still be candidates.",
@@ -167,6 +190,7 @@ async function request(action, query, options) {
 const view = new MapView($("map-canvas"), {
   request,
   previewPolicy:key=>dimensions.find(d=>d.key===key)?.biomePreview!=='direct',
+  refinementPolicy:(key,step)=>key==='overworld'&&config.overworldGenerator==='rwg2-smooth'&&step>=8,
   onGpuStatus:status=>renderGpuStatus(status),
   onMove: (point, biome) => {
     $("coordinates").textContent =
@@ -179,6 +203,7 @@ const view = new MapView($("map-canvas"), {
   onViewport: refreshStructures,
   onViewportChange:()=>{invalidateMarkers();savePreferences();themeUI?.updateCoordinates();},
   onMapProgress:({remaining,previews,failed=0})=>{
+    workerClient.setMapLoading(remaining>failed);
     $("map-quality").hidden=remaining===0;
     $("map-quality").textContent=language==='zh'
       ? (failed?`${failed} 块底图加载失败`:(previews?'地图预览 · 正在精化':'底图加载中…'))
@@ -225,6 +250,12 @@ const assetNames = {
   VANILLA_SPAWNER_DUNGEON: "vanilla_spawner_dungeon",
   NETHER_FORTRESS: "nether_fortress",
   LOOTGAMES_DUNGEON: "lootgames_dungeon",
+  LOOTGAMES_DUNGEON_NORMAL: "lootgames_dungeon",
+  RWG2_LAVA_CAVE_GAME: "lootgames_lava_cave",
+  RWG2_RIVER_CHAMBER_GAME: "lootgames_river_chamber",
+  OCEAN_MONUMENT: "ocean_monument",
+  RWG2_NETHER_PORTAL: "rwg2_nether_portal",
+  RWG2_TWILIGHT_PORTAL: "rwg2_twilight_poppy",
   TINKERS_SLIME_ISLAND: "tinkers_blue_slime_ball",
   TINKERS_NETHER_SLIME_ISLAND: "tinkers_blue_slime_ball",
   AUTOMAGY_NETHER_SPIRE: "thaumcraft_eldritch_altar",
@@ -239,6 +270,8 @@ const assetNames = {
   PROTEUS_DUNGEON: "galaxyspace_proteus_dungeon_brick",
   PLUTO_DUNGEON: "galaxyspace_pluto_dungeon_brick",
 };
+assetNames['LOOTGAMES_DUNGEON:RWG2_LAVA_CAVE']='lootgames_lava_cave';
+assetNames['LOOTGAMES_DUNGEON:RWG2_RIVER_CHAMBER']='lootgames_river_chamber';
 for(const [key,,,id] of twilightFeatures){
   const asset=`twilight_feature_${String(id).padStart(2,'0')}`;
   assetNames[`TWILIGHT_FEATURE:${key}`]=asset;
@@ -287,13 +320,13 @@ function renderGpuLevel() {
     '可用时由 GPU 处理配色、缩放与合成。',
     '在绘图加速基础上，优先请求高性能设备。',
     '额外计算矿井候选和末地群系范围，至少 1,024 个采样点或区块时尝试 GPU。',
-    '额外计算主世界／下界史莱姆空岛和下界尖塔；从 256 个采样点或区块起尝试 GPU。',
+    '额外计算史莱姆空岛、下界尖塔，并尝试 RWG2 批量群系混合；实测较慢时自动使用 CPU。',
   ]:[
     'Compatibility rendering and CPU computation.',
     'GPU colors, zoom and composition when available.',
     'GPU rendering with a high-performance device preference.',
     'Also computes mineshaft candidates and End biome areas; attempts GPU for batches of at least 1,024 samples or chunks.',
-    'Also computes overworld/Nether slime islands and Nether spires; attempts GPU from 256 samples or chunks.',
+    'Also computes slime islands and Nether spires, and tries RWG2 batch biome blending; uses CPU when measured faster.',
   ];
   $('gpu-level-label').textContent=`${level} / 4 · ${names[level]}`;
   $('gpu-rendering').setAttribute('aria-valuetext',names[level]);
@@ -418,13 +451,18 @@ function loadWorld(next = {}) {
     $("marker-mode").value = view.markerMode;
     $("chaos").checked = config.chaosEnabled;
     $("chaos-separation").value = config.chaosSeparation;
+    syncOverworldControls();
     toast(error.message);
     return false;
   }
   const preserveBiomes = nextSeed === seed && (next.dimension ?? dimension) === dimension && !next.config;
+  if(next.config && next.config.overworldGenerator !== config.overworldGenerator) {
+    spawnImportRevision++; savedSpawn=null; $('clear-saved-spawn').hidden=true;
+  }
   seed = nextSeed;
   dimension = next.dimension ?? dimension;
   config = next.config ?? config;
+  syncOverworldMode();
   view.markerMode = next.markerMode ?? view.markerMode;
   view.markerError=null;
   $("seed").value = seed;
@@ -444,6 +482,7 @@ function loadWorld(next = {}) {
   $("biome-name").textContent = "";
   worldText();
   renderFilters();
+  renderCapabilities();
   return true;
 }
 function invalidateMarkers() {
@@ -460,7 +499,8 @@ async function refreshStructures(bounds) {
     world = worldRevision;
   if(view.markerMode==='STRUCTURE' && !view.showStructures)return;
   const controller=new AbortController();markerController=controller;
-  const currentRequest=(action,query)=>request(action,query,{signal:controller.signal,priority:1});
+  const currentRequest=(action,query,options={})=>request(action,query,{signal:options.signal??controller.signal,
+    priority:query.structureGroup==='seed'?0:1,viewportStructure:action==='predictStructures'});
   const isCancelled=()=>controller.signal.aborted || revision!==structureRevision || world!==worldRevision;
   $("progress").hidden = false;
   $("progress").textContent = language === "zh" ? "计算中…" : "Computing…";
@@ -492,12 +532,20 @@ async function refreshStructures(bounds) {
     } else {
       const scanDungeons=dimension==='overworld'&&!view.filtered.has(DUNGEON_KIND);
       const standardQuery=scanDungeons?{...query,excludedKinds:[...view.filtered,DUNGEON_KIND]}:query;
-      const collected=await collectStructureView(currentRequest,standardQuery,{
+      const staged=!!view.refinementPolicy?.(dimension,view.step());
+      const release=staged?workerClient.holdRefinement(controller.signal):()=>{};
+      const collect=staged?collectStagedStructureView:collectStructureView;
+      let filterUpdate=0;
+      const collected=await collect(currentRequest,standardQuery,{
+        signal:controller.signal,concurrency:4,
+        onQuickComplete:release,
         centreFirst:true,isCancelled,
         onBatch:(items,progress)=>{
           view.markers=items.map(m=>({...m,color:kinds[markerTypeKey(m)]?.color}));view.resources=[];view.dirty=true;
           structuresTruncated=progress.truncated;updateCount();
-          $("progress").textContent=`${language==='zh'?'计算中':'Computing'} ${progress.scanned}/${progress.total}`;
+          if(Date.now()>=filterUpdate||progress.scanned===progress.total||progress.truncated){renderFilters();filterUpdate=Date.now()+250;}
+          const label=progress.phase==='seed'?(language==='zh'?'结构位置推导':'Locating structures'):(language==='zh'?'计算中':'Computing');
+          $("progress").textContent=`${label} ${progress.scanned}/${progress.total}`;
         },
       });
       if(isCancelled())return;
@@ -618,6 +666,7 @@ function showDetail(marker, point) {
     : `In the Overworld [${selectedPoint.x*8}, ${selectedPoint.z*8}]`);
   if (marker) {
     if(marker.kind==='WORLD_SPAWN'&&Number.isInteger(marker.y))lines.push(`Y: ${marker.y}`);
+    if(['RWG2_NETHER_PORTAL','RWG2_TWILIGHT_PORTAL','RWG2_LAVA_CAVE_GAME','RWG2_RIVER_CHAMBER_GAME'].includes(markerTypeKey(marker))&&Number.isInteger(marker.y))lines.push(`Y: ${marker.y}`);
     if(marker.kind?.startsWith('END_')&&marker.kind.endsWith('_ASTEROID')&&Number.isInteger(marker.y))lines.push(`Y: ${marker.y} · ${language==='zh'?'直径':'Diameter'}: ${marker.size}`);
     if(marker.kind==='ORE_VEIN')lines.push(`Y: ${marker.minY}–${marker.maxY}`,localizeResourceText(marker.materials,language),language==='zh'?'种子预测候选':'Seed candidate');
     if(['ASTEROID_SMALL','ASTEROID_VEIN'].includes(marker.kind))lines.push(
@@ -625,7 +674,8 @@ function showDetail(marker, point) {
       `${language==='zh'?'中心高度':'Centre Y'}: ${marker.y} · ${language==='zh'?'直径':'Diameter'}: ${marker.size}`,
       `${language==='zh'?'生成范围（保守估计）':'Generator envelope'}: Y ${marker.minY}–${marker.maxY}`,localizeResourceText(marker.materials,language));
     if(marker.amounts){const i=Math.floor((point.x-marker.x)/16)*8+Math.floor((point.z-marker.z)/16);lines.push(`${marker.amounts[i]} L/Op · ${language==='zh'?'初始产量':'initial production'}`);}
-    if (marker.subtype) lines.push(marker.subtype==='LOGICAL_START'?(language==='zh'?'原项目兼容逻辑起点；当前整合包未生成这类基地。':'Desktop compatibility start; this modpack does not generate these bases.'):marker.kind==='VANILLA_SPAWNER_DUNGEON'?`Y: ${marker.subtype}`:marker.subtype);
+    const rwg2Subtype={RWG2_LAVA_CAVE:['熔岩洞室','Lava chamber'],RWG2_RIVER_CHAMBER:['河流交汇洞室','River junction chamber'],RWG2_STANDARD:['普通地牢','Normal dungeon']}[marker.subtype];
+    if (marker.subtype) lines.push(rwg2Subtype?rwg2Subtype[language==='zh'?0:1]:marker.subtype==='LOGICAL_START'?(language==='zh'?'原项目兼容逻辑起点；当前整合包未生成这类基地。':'Desktop compatibility start; this modpack does not generate these bases.'):marker.kind==='VANILLA_SPAWNER_DUNGEON'?`Y: ${marker.subtype}`:marker.subtype);
     lines.push(
       language === "zh"
         ? certainty[marker.certainty] || marker.certainty
@@ -783,7 +833,7 @@ $("copy-coordinates").onclick = async () => {
   if (selectedPoint) {
     try {
       await navigator.clipboard.writeText(
-        Number.isInteger(selectedPoint.y)&&(['ASTEROID_SMALL','ASTEROID_VEIN'].includes(selectedPoint.kind)||selectedPoint.kind?.startsWith('END_')&&selectedPoint.kind.endsWith('_ASTEROID'))
+        Number.isInteger(selectedPoint.y)&&(['ASTEROID_SMALL','ASTEROID_VEIN','VANILLA_SPAWNER_DUNGEON','RWG2_NETHER_PORTAL','RWG2_TWILIGHT_PORTAL','RWG2_LAVA_CAVE_GAME','RWG2_RIVER_CHAMBER_GAME'].includes(markerTypeKey(selectedPoint))||selectedPoint.kind?.startsWith('END_')&&selectedPoint.kind.endsWith('_ASTEROID'))
           ? `${selectedPoint.x}, ${selectedPoint.y}, ${selectedPoint.z}` : `${selectedPoint.x}, ${selectedPoint.z}`,
       );
       toast(language === "zh" ? "已复制" : "Copied");
@@ -796,16 +846,40 @@ $("copy-coordinates").onclick = async () => {
     }
   }
 };
+for (const id of overworldSelectIds) $(id).onchange = () => {
+  if (loadWorld({config: {...config, overworldGenerator: $(id).value}})) savePreferences();
+};
 for (const name of ["settings", "export", "about"])
   $(name + "-open").onclick = () => $(name + "-dialog").showModal();
 const noticeSeenKey = "amidst-notice-seen";
+const updateSeenKey = "amidst-update-seen", updateVersion = "rwg2-smooth-1";
+function acknowledgeUpdate() {
+  try { localStorage.setItem(updateSeenKey, updateVersion); } catch {}
+}
 $("notice-dialog").addEventListener("close", () => {
   try { localStorage.setItem(noticeSeenKey, "true"); } catch {}
+  // First-time visitors already saw the generator announcement in their notes.
+  acknowledgeUpdate();
 });
+$("update-dialog").addEventListener("close", acknowledgeUpdate);
+function showStartupNotice() {
+  let noticeSeen = false, updateSeen = false;
+  try {
+    noticeSeen = localStorage.getItem(noticeSeenKey) === "true";
+    updateSeen = localStorage.getItem(updateSeenKey) === updateVersion;
+  } catch {}
+  if (!noticeSeen) $("notice-dialog").showModal();
+  else if (!updateSeen) $("update-dialog").showModal();
+}
 $("notice-open").onclick = (event) => {
   event.preventDefault();
   $("about-dialog").close();
   $("notice-dialog").showModal();
+};
+$("update-open").onclick = (event) => {
+  event.preventDefault();
+  $("about-dialog").close();
+  $("update-dialog").showModal();
 };
 for (const dialog of document.querySelectorAll("dialog"))
   dialog.addEventListener("click", (e) => {
@@ -1040,6 +1114,7 @@ try {
   for (const pack of packs) {
     try {
     const registered=registerPackBiomes(pack);
+    installedPacks.push(pack);
     for (const entry of pack.dimensions) {
       const d = registerDimension(entry);
       if (d) {
@@ -1092,6 +1167,7 @@ try{
     for(const [id,key] of [['resource-search','text'],['minimum-fluid','minimum'],['ore-min-y','minY'],['ore-max-y','maxY']])$(id).value=p.resourceFilter[key];
   }
 }catch{}
+syncOverworldMode();
 $('seed').value=seed;$('marker-mode').value=view.markerMode;$('chaos').checked=config.chaosEnabled;$('chaos-separation').value=config.chaosSeparation;
 themeUI=createThemeUI({view,getState:()=>({dimensions,dimension,language}),onResourceChange:resourceFilterChanged,onBiomeChange:savePreferences,toast});
 applyColors();applyLanguage();
@@ -1105,7 +1181,7 @@ workerClient.setParallelism(parallelism.threads);renderParallelism();
 $('gpu-rendering').value=gpuLevelForMode(gpuMode);setGpuMode(gpuMode);renderGpuLevel();
 preferencesReady=true;
 observePageLifecycle({
-  suspend:()=>{workerClient.setPaused(true);invalidateMarkers();view.setSuspended(true);persistPreferences();},
+  suspend:()=>{workerClient.setPaused(true);view.setSuspended(true);persistPreferences();},
   resume:()=>{view.setSuspended(false);workerClient.setPaused(false);},
 });
 document.addEventListener('change',savePreferences);document.addEventListener('input',savePreferences);document.addEventListener('submit',savePreferences);window.addEventListener('pagehide',persistPreferences);
@@ -1127,9 +1203,7 @@ try{
   const response=await fetch(new URL('./build-info.json',import.meta.url));
   if(response.ok){const info=await response.json();const label=info.type==='calibrated-static'?'完整校准包':info.type==='private-calibrated'?'本地校准包':'基础静态包';$('package-info').textContent=`${info.environment} · ${label}${info.environmentId?' · '+info.environmentId.slice(0,12):''}`;}
 }catch{}
-let noticeSeen = false;
-try { noticeSeen = localStorage.getItem(noticeSeenKey) === "true"; } catch {}
-if (!noticeSeen) $("notice-dialog").showModal();
+showStartupNotice();
 if (document.modelContext?.registerTool) {
   const lifecycle = new AbortController();
   window.addEventListener("pagehide", () => lifecycle.abort(), { once: true });

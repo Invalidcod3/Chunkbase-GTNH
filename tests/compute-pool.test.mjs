@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import {ComputePool} from '../dist/engine/compute-pool.js';
 import {WorkerClient} from '../dist/engine/worker-client.js';
 import {sampleBiomes} from '../dist/engine/native.js';
+import {registerPackBiomes} from '../dist/engine/packs.js';
 import {GPU_MODES,gpuModeAtLevel,gpuLevelForMode,gpuComputeLevel,readGpuPreference,writeGpuPreference,readParallelism,writeParallelism,normalizeParallelism,parallelismBudget,readParallelismSelection,writeParallelismSelection} from '../dist/gpu-settings.js';
 
 function fixture() {
@@ -18,6 +19,55 @@ function fixture() {
   return {pool,workers,answer};
 }
 const query={dimension:'end',seed:'123',x:-2048,z:1024,width:32,height:32,step:64};
+
+test('viewport structure work expands immediately when terrain finishes and yields capacity after new terrain arrives',async()=>{
+  const {pool,workers,answer}=fixture();pool.setParallelism(4);pool.setMapLoading(true);
+  const jobs=Array.from({length:8},()=>pool.request('predictStructures',query,{viewportStructure:true,priority:1}));
+  assert.equal(pool.running.size,1);assert.equal(workers.length,1);
+  pool.setMapLoading(false);assert.equal(pool.running.size,4);
+  pool.setMapLoading(true);
+  const terrain=pool.request('sampleBiomes',query,{workClass:'refine',priority:2});
+  answer(workers[0],[]);await tickPool();
+  assert.equal(pool.running.get(workers[0].client).action,'sampleBiomes');
+  for(const worker of workers.slice(1))answer(worker,[]);await tickPool();
+  assert.equal([...pool.running.values()].filter(j=>j.options.viewportStructure).length,1);
+  answer(workers[0],null);await terrain;pool.setMapLoading(false);
+  while(pool.jobs.size){for(const worker of workers)if(worker.client.pending.size)answer(worker,[]);await tickPool();}
+  await Promise.all(jobs);pool.close();
+});
+test('one worker alternates complete structure checks with refinement while seed candidates retain priority',async()=>{
+  const {pool,workers,answer}=fixture();pool.setMapLoading(true);
+  const jobs=Array.from({length:3},()=>pool.request('predictStructures',query,{viewportStructure:true,priority:1}));
+  jobs.push(pool.request('sampleBiomes',query,{priority:2,workClass:'refine'}));
+  jobs.push(pool.request('predictStructures',{...query,structureGroup:'seed'},{priority:0,viewportStructure:true}));
+  answer(workers[0],[]);await tickPool();assert.equal(pool.running.get(workers[0].client).query.structureGroup,'seed');
+  answer(workers[0],[]);await tickPool();assert.equal(pool.running.get(workers[0].client).action,'sampleBiomes');
+  while(pool.jobs.size){answer(workers[0],pool.running.get(workers[0].client).action==='sampleBiomes'?null:[]);await tickPool();}
+  await Promise.all(jobs);pool.close();
+});
+const tickPool=()=>new Promise(setImmediate);
+
+test('quick structure passes hold refinement across batch gaps, preserve coverage, and release on cancellation',async()=>{
+  const {pool,workers,answer}=fixture();const controller=new AbortController();
+  const release=pool.holdRefinement(controller.signal);
+  const fine=pool.request('sampleBiomes',query,{priority:0,workClass:'refine'});
+  assert.equal(pool.running.size,0);
+  const cover=pool.request('sampleBiomes',{...query,preview:true},{priority:0});answer(workers[0],null);await cover;
+  assert.equal(pool.running.size,0,'microtask gap between structure batches must not start refinement');
+  const markers=pool.request('predictStructures',{...query,structureGroup:'seed'},{priority:0});
+  answer(workers[0],[]);await markers;assert.equal(pool.running.size,0);
+  controller.abort();assert.equal(pool.running.size,1);release();answer(workers[0],null);await fine;pool.close();
+});
+
+test('splitting expensive tiles keeps enough remaining work visible to start configured helper workers',async()=>{
+  const {pool,workers,answer}=fixture();let clock=0;pool.now=()=>clock;pool.startupMs=100;
+  const warm=pool.request('sampleBiomes',query,{workClass:'refine'});clock=2;answer(workers[0],null);await warm;
+  pool.setParallelism(4);
+  const jobs=Array.from({length:4},()=>pool.request('sampleBiomes',query,{workClass:'refine',remainingBlocks:64}));
+  assert.ok(workers.length>1,'small blocks must not masquerade as a finished tiny workload');
+  while(pool.jobs.size){for(const w of workers)if(w.client.pending.size)answer(w,null);await new Promise(setImmediate);}
+  await Promise.all(jobs);pool.close();
+});
 
 test('idle auxiliary engines are released and recreated on demand without closing busy workers or primary caches',async()=>{
   const {pool,workers,answer}=fixture();let now=0;pool.now=()=>now;pool.setParallelism(4);
@@ -92,6 +142,8 @@ test('a failed auxiliary worker falls back to primary, but cancellation or reset
   assert.equal(other.workers[0].messages.filter(m=>m.id).length,1);other.pool.close();
 });
 test('independent real worker threads produce identical biome data and remain correct across world resets',async t=>{
+  const registry=JSON.parse(await readFile(new URL('../dist/packs/registry.json',import.meta.url),'utf8'));
+  for(const pack of registry.packs)registerPackBiomes(pack);
   const threads=[];
   const pool=new ComputePool(()=>{
     const thread=new Worker(new URL('./helpers/compute-worker.mjs',import.meta.url));threads.push(thread);
@@ -285,6 +337,19 @@ test('central queue preserves priority and cancellation without resetting worker
   assert.equal(w.messages.findLast(m=>m.id).query.seed,'4');answer(w,[]);await high;await new Promise(setImmediate);
   assert.equal(w.messages.findLast(m=>m.id).query.seed,'2');answer(w,[]);await low;await cancelled;
   assert.equal(w.messages.filter(m=>m.action==='reset'||m.action==='cancel').length,0);pool.close();
+});
+
+test('spawn navigation precedes queued map tiles without interrupting the active replay or resetting caches',async()=>{
+  for(const allocation of [0,100]){
+    const {pool,workers,answer}=fixture(),w=workers[0];pool.setAllocation(allocation);
+    const active=pool.request('sampleBiomes',query,{priority:0}),tile=pool.request('sampleBiomes',query,{priority:0,workClass:'refine'});
+    const spawn=pool.request('predictSpawn',{dimension:'overworld',seed:'-47'},{priority:1});
+    assert.equal(w.messages.filter(m=>m.id).length,1);
+    answer(w,null);await active;await new Promise(setImmediate);
+    assert.equal(w.messages.findLast(m=>m.id).action,'predictSpawn');answer(w,{x:145,z:63});await spawn;await new Promise(setImmediate);
+    assert.equal(w.messages.findLast(m=>m.id).action,'sampleBiomes');answer(w,null);await tile;
+    assert.ok(!w.messages.some(m=>['cancel','reset'].includes(m.action)));pool.close();
+  }
 });
 
 test('reset and close discard unassigned jobs as well as in-flight work',async()=>{

@@ -1,0 +1,148 @@
+{
+  "available": true,
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "lovelace",
+    "device": "",
+    "description": ""
+  },
+  "pixels": 3584,
+  "weights": 35703,
+  "roundingCases": 1024,
+  "rows": [
+    {
+      "seed": "-863592958400900545",
+      "x": 0,
+      "z": 0,
+      "step": 32,
+      "weights": 649,
+      "gpuMs": 4.399999998509884
+    },
+    {
+      "seed": "-863592958400900545",
+      "x": 3,
+      "z": 3,
+      "step": 32,
+      "weights": 7073,
+      "gpuMs": 6.100000001490116
+    },
+    {
+      "seed": "-863592958400900545",
+      "x": -2048,
+      "z": -2048,
+      "step": 16,
+      "weights": 880,
+      "gpuMs": 3.1999999955296516
+    },
+    {
+      "seed": "-863592958400900545",
+      "x": -2045,
+      "z": -2045,
+      "step": 16,
+      "weights": 3134,
+      "gpuMs": 3.5
+    },
+    {
+      "seed": "-47",
+      "x": -12288,
+      "z": 0,
+      "step": 32,
+      "weights": 440,
+      "gpuMs": 4.0999999940395355
+    },
+    {
+      "seed": "-47",
+      "x": -12285,
+      "z": 3,
+      "step": 32,
+      "weights": 4827,
+      "gpuMs": 4.899999998509884
+    },
+    {
+      "seed": "0",
+      "x": 0,
+      "z": 0,
+      "step": 32,
+      "weights": 508,
+      "gpuMs": 3.2000000029802322
+    },
+    {
+      "seed": "0",
+      "x": 3,
+      "z": 3,
+      "step": 32,
+      "weights": 5589,
+      "gpuMs": 5.899999998509884
+    },
+    {
+      "seed": "9007199254740993",
+      "x": 4096,
+      "z": -4096,
+      "step": 16,
+      "weights": 1044,
+      "gpuMs": 3.5
+    },
+    {
+      "seed": "9007199254740993",
+      "x": 4099,
+      "z": -4093,
+      "step": 16,
+      "weights": 3573,
+      "gpuMs": 3.4000000059604645
+    },
+    {
+      "seed": "-9223372036854775808",
+      "x": -30000000,
+      "z": 29999488,
+      "step": 32,
+      "weights": 639,
+      "gpuMs": 3.0999999940395355
+    },
+    {
+      "seed": "-9223372036854775808",
+      "x": -29999997,
+      "z": 29999491,
+      "step": 32,
+      "weights": 7025,
+      "gpuMs": 4.5
+    },
+    {
+      "seed": "9223372036854775807",
+      "x": 29999488,
+      "z": -30000000,
+      "step": 8,
+      "weights": 84,
+      "gpuMs": 3.899999998509884
+    },
+    {
+      "seed": "9223372036854775807",
+      "x": 29999491,
+      "z": -29999997,
+      "step": 8,
+      "weights": 238,
+      "gpuMs": 3.100000001490116
+    }
+  ],
+  "adaptive": {
+    "state": "cpu-faster",
+    "trials": 1,
+    "accepted": 1,
+    "weights": 649,
+    "gpuMs": 3.4000000059604645,
+    "cpuMs": 0.3999999985098839
+  },
+  "states": [
+    "idle",
+    "starting",
+    "ready",
+    "active",
+    "active",
+    "off"
+  ],
+  "scope": "Isolated headless Chromium WebGPU integration test; exact weight bits and final pixels, not whole-map timing or GPU utilization.",
+  "hashes": {
+    "dist/packs/rwg2/selection.js": "41396e5ab5676c1fd63e58f8f5ba2b9edeccfb9317582a63dcbc2b8fb574495a",
+    "dist/engine/rwg2-gpu-blend.js": "709c36565fbc2208137c2247f07a3425212f8baded22811adc317df82f151ce1",
+    "dist/engine/gpu-compute.js": "473b8c77da61b8a303b1dc53088461eac347fe23aeedbd76d114511f02c57daa"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-01",
+  "repository": "https://github.com/Invalidcod3/Amidst-GTNH",
+  "sourceState": "local working copy including uncommitted updates",
+  "scope": "Requested two biome colors and RWG2 LootGames framed icons only",
+  "biomeColors": {
+    "Phantasmagoric Inferno": "#9d2038",
+    "Tainted Land": "#30203f"
+  },
+  "iconBorders": {
+    "RWG2_LAVA_CAVE": "#e67532",
+    "RWG2_RIVER_CHAMBER": "#46bbd0"
+  },
+  "sourceHashes": {
+    "src/main/java/amidst/gtnh/worker/GtnhBiomeColorPalette.java": "d5620c1052f60454fd620e483066da4df3a603070518ba991b290d5e62784ae7",
+    "src/main/java/amidst/gtnh/structure/GtnhOverworldStructureType.java": "d366a0ad3877752c7b52c252b1f86a86d64e654e5612d40024cea6676ce6f65f",
+    "src/main/resources/amidst/gui/main/icon/lootgames_dungeon.png": "f7e1fc2d40a705f3d5ee8a31c9174280decea174b0703104116912f014de6791"
+  }
+}

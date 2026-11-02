@@ -27,9 +27,10 @@ export function validateModConfig(value = {}) {
 
 // Ported from the reference Worker's ModStructurePredictor/Ae2MeteoritePredictor.
 // Caller validates the area; all markers use native dimension block coordinates.
-export function predictModStructures({seed, dimension, bounds: b, config = {}}, candidates) {
+export function predictModStructures({seed, dimension, bounds: b, config = {}, excludedKinds = []}, candidates) {
   if (!["overworld", "nether"].includes(dimension)) return [];
   const c = validateModConfig(config.modStructures), result = [];
+  const wanted=kind=>!excludedKinds.includes(kind);
   const add = (kind,x,z,source,certainty="POSSIBLE",subtype="") => {
     if(x>=b.minX && x<b.maxX && z>=b.minZ && z<b.maxZ) result.push({kind,x,z,source,certainty,subtype});
   };
@@ -37,7 +38,7 @@ export function predictModStructures({seed, dimension, bounds: b, config = {}}, 
     for(let z=Math.floor((b.minZ-maxOffset)/16);z<=Math.floor((b.maxZ-1-minOffset)/16);z++)
       for(let x=Math.floor((b.minX-maxOffset)/16);x<=Math.floor((b.maxX-1-minOffset)/16);x++) fn(x,z);
   };
-  if(dimension === "overworld" && c.lootGamesEnabled) visit(8,8,(x,z)=>{
+  if(dimension === "overworld" && c.lootGamesEnabled && wanted('LOOTGAMES_DUNGEON')) visit(8,8,(x,z)=>{
     const divisor=c.lootGamesRhombus*2,xc=x*2+z,zc=z*2+x;
     // Java division truncates toward zero; the left shift overflows at 32 bits.
     const r=new JavaRandom(long(BigInt(seed)+BigInt(Math.trunc(xc/divisor))+BigInt(Math.trunc(zc/divisor)<<14)));
@@ -46,21 +47,21 @@ export function predictModStructures({seed, dimension, bounds: b, config = {}}, 
     if(mx>=3 && mz>=3 && ((mx===p1 && mz===p2)||(mx===p1+1 && (mz===p2 || mz===p2+1))))
       add("LOOTGAMES_DUNGEON",x*16+8,z*16+8,"LootGames");
   });
-  if(dimension === "nether" ? c.slimeNetherEnabled : c.slimeOverworldEnabled) {
+  if(dimension === "nether" ? c.slimeNetherEnabled&&wanted('TINKERS_NETHER_SLIME_ISLAND') : c.slimeOverworldEnabled&&wanted('TINKERS_SLIME_ISLAND')) {
     if(candidates?.slime)result.push(...candidates.slime);
     else visit(16,16,(x,z)=>{
     if(forgeRandom(seed,x,z).nextInt(c.slimeRarity)===0)
       add(dimension === "nether" ? "TINKERS_NETHER_SLIME_ISLAND" : "TINKERS_SLIME_ISLAND",x*16+16,z*16+16,"Tinkers' Construct","EXPECTED");
   });
   }
-  if(dimension === "nether" && c.netherSpiresEnabled) {
+  if(dimension === "nether" && c.netherSpiresEnabled && wanted('AUTOMAGY_NETHER_SPIRE')) {
     if(candidates?.spires)result.push(...candidates.spires);
     else visit(4,9,(x,z)=>{
     const r=forgeRandom(seed,x,z);
     if(r.nextInt(c.netherSpireChance)===0) add("AUTOMAGY_NETHER_SPIRE",x*16+r.nextInt(6)+4,z*16+r.nextInt(6)+4,"Automagy");
   });
   }
-  if(dimension === "overworld" && c.meteoritesEnabled) {
+  if(dimension === "overworld" && c.meteoritesEnabled && wanted('AE2_METEORITE')) {
     const distance=c.meteoriteDistance,margin=Math.max(1,Math.trunc(distance/10)),span=distance-2*margin;
     const x0=Math.floor((b.minX-(distance-margin-1))/distance),x1=Math.floor((b.maxX-1-margin)/distance);
     const z0=Math.floor((b.minZ-(distance-margin-1))/distance),z1=Math.floor((b.maxZ-1-margin)/distance);

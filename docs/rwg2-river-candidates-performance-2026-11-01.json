@@ -1,0 +1,154 @@
+{
+  "scope": "Exact lava/river landmark scan, three alternating cold-seed trials per region, native-verified junction centres included. Whole output arrays agree, including absent landmarks. Not full structure or browser wall time.",
+  "rows": [
+    {
+      "seed": "-863592958400900545",
+      "x": 0,
+      "z": 0,
+      "size": 64,
+      "units": "chunk coordinates",
+      "chunks": 4096,
+      "noRiver": 1415,
+      "riverOnly": 2540,
+      "junctionCandidates": 141,
+      "riverLandmarks": 0,
+      "beforeMs": 235.88869999999986,
+      "afterMs": 37.95089999999993,
+      "speedup": 6.215628614868166,
+      "trials": [
+        {
+          "beforeMs": 249.94739999999996,
+          "afterMs": 52.93959999999993
+        },
+        {
+          "beforeMs": 232.20859999999993,
+          "afterMs": 37.95089999999993
+        },
+        {
+          "beforeMs": 235.88869999999986,
+          "afterMs": 37.71419999999989
+        }
+      ]
+    },
+    {
+      "seed": "-863592958400900545",
+      "x": -64,
+      "z": -64,
+      "size": 64,
+      "units": "chunk coordinates",
+      "chunks": 4096,
+      "noRiver": 1058,
+      "riverOnly": 2986,
+      "junctionCandidates": 52,
+      "riverLandmarks": 0,
+      "beforeMs": 223.10069999999996,
+      "afterMs": 19.779399999999896,
+      "speedup": 11.279447303760536,
+      "trials": [
+        {
+          "beforeMs": 223.10069999999996,
+          "afterMs": 19.46860000000015
+        },
+        {
+          "beforeMs": 216.8058000000001,
+          "afterMs": 20.060500000000047
+        },
+        {
+          "beforeMs": 255.55660000000012,
+          "afterMs": 19.779399999999896
+        }
+      ]
+    },
+    {
+      "seed": "0",
+      "x": -746,
+      "z": -384,
+      "size": 32,
+      "units": "chunk coordinates",
+      "chunks": 1024,
+      "noRiver": 99,
+      "riverOnly": 886,
+      "junctionCandidates": 39,
+      "riverLandmarks": 1,
+      "beforeMs": 80.20060000000012,
+      "afterMs": 30.97460000000001,
+      "speedup": 2.5892376334157694,
+      "trials": [
+        {
+          "beforeMs": 80.20060000000012,
+          "afterMs": 30.97460000000001
+        },
+        {
+          "beforeMs": 95.80799999999999,
+          "afterMs": 25.942599999999857
+        },
+        {
+          "beforeMs": 75.94579999999996,
+          "afterMs": 44.745600000000195
+        }
+      ]
+    },
+    {
+      "seed": "-47",
+      "x": -752,
+      "z": 320,
+      "size": 32,
+      "units": "chunk coordinates",
+      "chunks": 1024,
+      "noRiver": 110,
+      "riverOnly": 873,
+      "junctionCandidates": 41,
+      "riverLandmarks": 1,
+      "beforeMs": 100.68470000000025,
+      "afterMs": 28.674299999999675,
+      "speedup": 3.5113219851923634,
+      "trials": [
+        {
+          "beforeMs": 83.5,
+          "afterMs": 31.501000000000204
+        },
+        {
+          "beforeMs": 100.68470000000025,
+          "afterMs": 26.723599999999806
+        },
+        {
+          "beforeMs": 108.66809999999987,
+          "afterMs": 28.674299999999675
+        }
+      ]
+    },
+    {
+      "seed": "-863592958400900545",
+      "x": -765,
+      "z": -644,
+      "size": 32,
+      "units": "chunk coordinates",
+      "chunks": 1024,
+      "noRiver": 10,
+      "riverOnly": 902,
+      "junctionCandidates": 112,
+      "riverLandmarks": 2,
+      "beforeMs": 71.74170000000004,
+      "afterMs": 20.489500000000135,
+      "speedup": 3.501388516069185,
+      "trials": [
+        {
+          "beforeMs": 65.7538999999997,
+          "afterMs": 20.489500000000135
+        },
+        {
+          "beforeMs": 71.74170000000004,
+          "afterMs": 19.389600000000428
+        },
+        {
+          "beforeMs": 74.62469999999985,
+          "afterMs": 21.41840000000002
+        }
+      ]
+    }
+  ],
+  "hashes": {
+    "before": "db072ba024c15aab853b001a61303df030006dfcbd38de48a63873b472aebe48",
+    "after": "41396e5ab5676c1fd63e58f8f5ba2b9edeccfb9317582a63dcbc2b8fb574495a"
+  }
+}

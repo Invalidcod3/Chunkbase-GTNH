@@ -21,9 +21,11 @@ export function optimizeGenerated(source,{cellNoise=false}={}) {
   if(!source.includes(LONG_CREATE))throw Error('Unreviewed Java long runtime; review before optimizing');
   if(source.includes('// amidst-cpu-optimizer-v1'))throw Error('Use the preserved unoptimized input');
   if(cellNoise) {
-    const matches=[...source.matchAll(/ru_CellNoise_valueNoise2D = \(\$x, \$z, \$seed\) => \{[\s\S]*?\n\};/g)];
-    if(matches.length!==1||matches[0][0].replaceAll('\r\n','\n')!==CELL_ORIGINAL)throw Error('CellNoise source changed; revalidate the integer adapter');
-    source=source.replace(matches[0][0],CELL_OPTIMIZED);
+    const matches=[...source.matchAll(/ru_CellNoise_valueNoise2D = \(\$x, \$z, \$seed\) => \{[\s\S]*?\n\}([;,])/g)];
+    // TeaVM can put the same function last or in the middle of a declaration.
+    // Only that delimiter varies; every byte of the reviewed body still matches.
+    if(matches.length!==1||matches[0][0].slice(0,-1).replaceAll('\r\n','\n')+';'!==CELL_ORIGINAL)throw Error('CellNoise source changed; revalidate the integer adapter');
+    source=source.replace(matches[0][0],CELL_OPTIMIZED.slice(0,-1)+matches[0][1]);
   }
   let output='',constants=0;
   // Skip literals and comments, rather than rewriting a matching string or

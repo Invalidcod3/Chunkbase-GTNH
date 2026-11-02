@@ -2,3 +2,11 @@
 *.png binary
 *.zip binary
 *.jar binary
+
+# Calibration snapshots are verified byte-for-byte, including source line endings.
+tools/desktop-display/GtnhBiomeColorPalette.java -text whitespace=cr-at-eol
+tools/desktop-display/zh_CN.json -text whitespace=cr-at-eol
+tools/desktop-display/dimension-name-audit.md -text whitespace=cr-at-eol
+tools/desktop-display/pluto-surface-colors.md -text whitespace=cr-at-eol
+tests/fixtures/rwg2-reference.json -text whitespace=cr-at-eol
+tests/fixtures/rwg2-structures-reference.json -text whitespace=cr-at-eol

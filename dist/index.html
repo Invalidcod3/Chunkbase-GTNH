@@ -121,6 +121,13 @@
       <div class="dialog-heading">
         <h2 id="notice-title" data-i18n="noticeTitle" tabindex="-1" autofocus>使用须知</h2>
       </div>
+      <section class="generator-notice" aria-label="RWG2 Smooth">
+        <p data-i18n="noticeRwg2">注意：GTNH 2.9.0 及以上的版本默认使用 RWG2 Smooth 算法，你可以在下面或者在设置里修改。</p>
+        <label class="setting-row generator-setting" for="notice-overworld-generator"><span data-i18n="overworldGenerator">主世界生成模式</span><select id="notice-overworld-generator">
+          <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0+ 默认）</option>
+          <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（2.3.0~2.8.4）</option>
+        </select></label>
+      </section>
       <p data-i18n="noticeIntro">本工具通过部分重放种子的生成算法来预测点位。完整重放地图的生成步骤需要更复杂的运算，会明显增加等待时间。为兼顾预测速度与使用体验，工具省略了部分依赖实际方块环境的检查，因此坐标可能与游戏中的结果不同。</p>
       <p><span data-i18n="noticeGenerationBefore">此外，Minecraft 1.7.10 中的部分模组结构会检查树木、砂砾等地物生成后的实际方块环境。而</span><a href="https://zh.minecraft.wiki/w/%E4%B8%96%E7%95%8C%E7%94%9F%E6%88%90#%E5%9C%B0%E7%89%A9%E4%B8%8E%E7%BB%93%E6%9E%84%E6%94%BE%E7%BD%AE" target="_blank" rel="noreferrer" data-i18n="noticeDecoration">地物生成</a><span data-i18n="noticeGenerationAfter">会跨区块，所以区块生成顺序不同，会导致地物分布不同。矿脉也可能因最先参与判定的区块不同而采用不同候选。因此，即使种子相同，实际生成结果仍可能不同。示意如下：</span></p>
       <figure class="notice-figure">
@@ -141,11 +148,27 @@
         <p data-i18n="noticeOtherIntro">以下几类点位暂未收到不一致报告，但仍需要留意实际生成结果。</p>
         <ul>
           <li data-i18n="noticeOtherStructures">矿井、LootGames、AE2 陨石、下界尖塔、灵气节点、祭坛及部分太空结构，多数情况下可用，仍需游戏内核验。其他生成步骤或环境因素仍可能使目标未出现。</li>
-          <li data-i18n="noticeApproximate">要塞是未重放最终群系调整的预期坐标；史莱姆岛图标只是近似中心；按种子预测的出生点是估算值。它们都不宜当作实际方块坐标。</li>
+          <li data-i18n="noticeApproximate">要塞图标表示标准 RWG 算法预测的起始区块角点，不是传送门房间；标准 RWG 不执行要塞群系偏移。其他地形生成器、模组改动或旧存档可能使预测不适用。史莱姆岛图标只是近似中心，按种子预测的出生点是估算值。</li>
         </ul>
       </section>
       <p data-i18n="noticeConclusion">网页预测多数情况下可用，仍需游戏内核验。仅凭种子难以还原已有世界的全部生成历史与方块状态。</p>
       <p><span data-i18n="noticeDesktopBefore">如需更深入的种子核验，可使用 </span><a href="https://github.com/Invalidcod3/Amidst-GTNH" target="_blank" rel="noreferrer">Amidst-GTNH</a><span data-i18n="noticeDesktopAfter">。它支持批量导出坐标至旅行地图；连接同种子的游戏世界时，还可读取 Visual Prospecting 的已记录矿脉和已加载区块的群系数据，辅助核验。其他结构仍可能是预测候选。</span></p>
+      <form method="dialog" class="notice-actions"><button value="close" data-i18n="noticeContinue">知道了，进入地图</button></form>
+    </dialog>
+    <dialog id="update-dialog" aria-labelledby="update-title">
+      <div class="dialog-heading">
+        <h2 id="update-title" data-i18n="updateTitle" tabindex="-1" autofocus>更新日志</h2>
+      </div>
+      <p data-i18n="updateRwg2">ChunkBaseNH 已更新，现已支持 GTNH 2.9.0 添加的 RWG2 Smooth 算法。RWG-Alpha 算法依旧支持，根据你自己的世界类型，你可以在下方或设置内修改。</p>
+      <label class="setting-row generator-setting" for="update-overworld-generator"><span data-i18n="overworldGenerator">主世界生成模式</span><select id="update-overworld-generator">
+        <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0+ 默认）</option>
+        <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（2.3.0~2.8.4）</option>
+      </select></label>
+      <section aria-labelledby="update-other-title">
+        <h3 id="update-other-title" data-i18n="updateOtherTitle">其余更新内容：</h3>
+        <ul><li data-i18n="updateRwg2Features">支持预测新的生物群系、洞穴小游戏、自然地狱门和自然暮色门的预测。</li></ul>
+      </section>
+      <p data-i18n="updateRwg2Closing">这次更新花了很长的时间来调优算法，所以更新有点慢了，如有问题可以咨询我。</p>
       <form method="dialog" class="notice-actions"><button value="close" data-i18n="noticeContinue">知道了，进入地图</button></form>
     </dialog>
     <dialog id="settings-dialog" aria-labelledby="settings-title">
@@ -157,6 +180,12 @@
       <label class="setting-row"><span data-i18n="biomeColor">生物群系配色</span><select id="color-biome"></select></label>
       <div class="button-row"><input id="biome-color" type="color" aria-label="生物群系颜色" /><button id="reset-color" data-i18n="resetColor">恢复配色</button></div>
       </div>
+      <section class="settings-section">
+        <label class="setting-row generator-setting" for="overworld-generator"><span data-i18n="overworldGenerator">主世界生成模式</span><select id="overworld-generator">
+          <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0+ 默认）</option>
+          <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（2.3.0~2.8.4）</option>
+        </select></label>
+      </section>
       <section class="settings-section" aria-labelledby="gpu-setting-title">
       <label class="setting-row" for="gpu-rendering"><span id="gpu-setting-title" data-i18n="gpuRendering">GPU 加速</span><output id="gpu-level-label" for="gpu-rendering">0 / 4 · 关闭</output></label>
       <input id="gpu-rendering" type="range" min="0" max="4" step="1" value="0" aria-describedby="gpu-level-detail">
@@ -278,7 +307,7 @@
       <p data-i18n="disclaimer">
         非官方种子预览工具。预测不保证实际生成结果；模组名称及素材归各自权利人所有。
       </p>
-      <p><a id="notice-open" href="#notice-dialog" data-i18n="noticeReopen">查看使用须知与坐标准确性说明</a></p>
+      <p><a id="notice-open" href="#notice-dialog" data-i18n="noticeReopen">查看使用须知与坐标准确性说明</a> · <a id="update-open" href="#update-dialog" data-i18n="updateReopen">查看更新日志</a></p>
       <p>
         <a
           href="https://github.com/Invalidcod3/Chunkbase-GTNH"

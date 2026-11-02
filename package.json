@@ -7,7 +7,7 @@
   "description": "Browser-based GTNH biome, structure and resource map",
   "author": "InvalidCode",
   "repository": {"type":"git","url":"https://github.com/Invalidcod3/Chunkbase-GTNH.git"},
-  "engines": {"node": ">=22"},
+  "engines": {"node": "^22.23.4 || ^24.22.1 || ^26.12.1"},
   "scripts": {
     "dev": "node tools/serve.mjs",
     "check": "node tools/check.mjs",

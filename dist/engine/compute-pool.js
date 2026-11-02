@@ -61,6 +61,16 @@ export class ComputePool {
     this.parallelism=normalizeParallelism(value);this.retire();this.reportStatus();this.pump();
   }
   setAllocation(value) {this.allocation=normalizeAllocation(value);this.reportCapacity();this.pump();}
+  setMapLoading(loading) {
+    if(this.mapLoading===!!loading)return;
+    this.mapLoading=!!loading;this.pump();
+  }
+  holdRefinement(signal) {
+    this.refinementHolds??=new Set();const token={};this.refinementHolds.add(token);
+    const release=()=>{this.refinementHolds.delete(token);signal?.removeEventListener('abort',release);this.pump();};
+    if(signal?.aborted)release();else signal?.addEventListener('abort',release,{once:true});
+    return release;
+  }
   setPaused(paused) {
     this.paused=!!paused;
     if(!this.paused){this.retire();this.reportCapacity();this.pump();}
@@ -142,13 +152,16 @@ export class ComputePool {
   worthStarting(readyCount) {
     let work=0;
     for(const job of this.queue) {
-      const cost=this.costs.get(`${job.action}/${job.query.dimension}`);
+      const cost=this.costs.get(this.costKey(job));
       if(cost===undefined)return true; // Permit gradual discovery for a new workload.
-      work+=cost;
+      work+=cost*Math.max(1,Math.min(1024,Number(job.options.remainingBlocks)||1));
     }
     // Expansion must have a chance to help before warm workers drain the queue.
     // Never retire warm caches merely because the current batch is cheap.
     return work/Math.max(1,readyCount)>this.startupMs;
+  }
+  costKey(job) {
+    return `${job.action}/${job.query.dimension}/${job.query.config?.overworldGenerator||''}/${job.action==='sampleBiomes'?(job.query.preview?'preview':job.workClass):job.query.structureGroup||''}`;
   }
   pump() {
     if(this.closed||this.paused||this.pumping)return;
@@ -159,11 +172,29 @@ export class ComputePool {
         const candidates=this.clients.filter(c=>!c.failure&&!c.closed).slice(0,this.effectiveParallelism);
         if(!candidates.length){for(const job of this.queue)this.finish(job,new Error('没有可用的计算线程，请刷新页面'));this.queue=[];break;}
         const idle=candidates.filter(c=>c.isReady!==false&&!c.pending.size&&!this.running.has(c));
+        const active=[...this.running.values()];
+        const terrainBusy=this.mapLoading||active.some(job=>job.action==='sampleBiomes')||this.queue.some(job=>job.action==='sampleBiomes');
+        const structureLimit=terrainBusy?1:Math.min(4,this.effectiveParallelism);
+        const structures=active.filter(job=>job.options.viewportStructure&&job.query.structureGroup!=='seed').length;
+        const eligible=this.queue.filter(job=>!(this.refinementHolds?.size&&job.workClass==='refine')
+          &&(!job.options.viewportStructure||job.query.structureGroup==='seed'||structures<structureLimit));
+        if(!eligible.length)break;
         if(idle.length) {
-          const index=nextAllocatedWork(this.queue,[...this.running.values()],Math.max(1,candidates.filter(c=>c.isReady!==false).length),this.allocation);
+          // A clicked navigation action should not wait for every visible terrain tile.
+          // Finish the active replay first, preserving its mutable state and caches.
+          const navigation=eligible.findIndex(job=>job.action==='predictSpawn');
+          const seed=eligible.findIndex(job=>job.query.structureGroup==='seed'&&job.priority===0);
+          // At one worker, alternate full structure checks and terrain batches;
+          // a persistent high-priority structure queue must not starve refinement.
+          const terrain=this.effectiveParallelism===1&&terrainBusy&&this.lastViewportWork==='structure'
+            ?eligible.findIndex(job=>job.action==='sampleBiomes'):-1;
+          const selected=navigation>=0?navigation:seed>=0?seed:terrain>=0?terrain:nextAllocatedWork(eligible,active,Math.max(1,candidates.filter(c=>c.isReady!==false).length),this.allocation);
+          const index=this.queue.indexOf(eligible[selected]);
           const [job]=this.queue.splice(index,1),preferred=candidates[job.hash%candidates.length];
           const client=idle.includes(preferred)?preferred:idle[0];
           this.idleSince.delete(client);
+          if(job.options.viewportStructure)this.lastViewportWork='structure';
+          else if(job.action==='sampleBiomes')this.lastViewportWork='terrain';
           this.running.set(client,job);void this.execute(client,job);continue;
         }
         // Keep unassigned work here: a ready worker can take it immediately,
@@ -181,7 +212,7 @@ export class ComputePool {
     try {
       const result=await client.request(job.action,job.query,job.options);
       if(!job.done) {
-        const key=`${job.action}/${job.query.dimension}`,elapsed=Math.max(0,this.now()-started),previous=this.costs.get(key);
+        const key=this.costKey(job),elapsed=Math.max(0,this.now()-started),previous=this.costs.get(key);
         this.costs.set(key,previous===undefined?elapsed:(previous+elapsed)/2);
         if(this.costs.size>256)this.costs.delete(this.costs.keys().next().value);
       }

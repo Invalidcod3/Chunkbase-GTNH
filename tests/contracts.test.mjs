@@ -40,7 +40,7 @@ test("raw JVM and remote packages cannot be installed as browser code", () => {
     );
   const provider = {};
   assert.equal(
-    findProvider([{ descriptor: pack, provider }], "overworld", "sampleBiomes"),
+    findProvider([{ descriptor: pack, provider }], "overworld", "sampleBiomes", {overworldGenerator:'rwg-alpha'}),
     provider,
   );
   assert.equal(

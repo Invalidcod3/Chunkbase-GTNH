@@ -26,8 +26,8 @@ if(!id) {
   globalThis.fetch=async url=>{try{return {ok:true,json:async()=>JSON.parse(await readFile(url,'utf8'))};}catch{return {ok:false,status:404};}};
   const {loadProviders,findProvider}=await import(new URL('engine/packs.js',preview));
   const installed=await loadProviders();if(installed.some(p=>p.error)||installed.registryError)throw Error('Function pack initialization failed');
-  const config=await json('environment.json'),action=spec.dungeons?'predictStructures':'sampleBiomes';
-  const provider=findProvider(installed,spec.dimension,action);
+  const config={...await json('environment.json'),overworldGenerator:'rwg-alpha'},action=spec.dungeons?'predictStructures':'sampleBiomes';
+  const provider=findProvider(installed,spec.dimension,action,config);
   const makeQuery=i=>spec.dungeons?{
     seed:'-17',dimension:'overworld',structureGroup:'dungeons',config,
     bounds:{minX:-512+i*512,minZ:1024,maxX:i*512,maxZ:1536},

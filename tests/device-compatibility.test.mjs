@@ -116,17 +116,19 @@ test('cancel and lost capture during pinch retain a valid one-finger state witho
   assert.deepEqual(map.velocity,{x:0,z:0});
 });
 
-test('suspension cancels viewport work and drawing storage, retaining exact data and world coordinates on resume',t=>{
+test('suspension preserves queued viewport work while releasing drawing storage, without invalidating the resumed viewport',t=>{
   const {map,canvas,rafs}=mapHarness(t),controller=new AbortController();
   const data=new Uint16Array([42]),tile={data,image:{width:128,height:128}};
   map.tiles.set('cached',tile);map.pending.add('pending');map.tileControllers.set('pending',controller);
-  const bounds=map.bounds();map.setSuspended(true);map.setSuspended(true);
-  assert.equal(controller.signal.aborted,true);assert.equal(rafs.size,0);
+  const bounds=map.bounds();let changes=0;map.onViewportChange=()=>changes++;
+  map.viewportPending=false;map.setSuspended(true);map.setSuspended(true);
+  assert.equal(controller.signal.aborted,false);assert.equal(map.pending.size,1);assert.equal(rafs.size,0);
   assert.equal(canvas.width,1);assert.equal(tile.image,null);assert.equal(tile.data,data);
   let requests=0;map.request=async()=>{requests++;};map.ensureTiles();assert.equal(requests,0);
   map.setSuspended(false);map.setSuspended(false);
   assert.equal(rafs.size,1);assert.deepEqual(map.bounds(),bounds);assert.equal(tile.data[0],42);
   assert.equal(canvas.width,780);assert.equal(canvas.height,1200);assert.equal(map.lastFrame,0);
+  assert.equal(changes,0);assert.equal(map.tileControllers.get('pending'),controller);
 });
 
 test('canvas restore resets the transform while preserving world position and sample cache',t=>{

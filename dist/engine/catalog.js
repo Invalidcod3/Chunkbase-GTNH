@@ -210,6 +210,12 @@ export const kinds = {
   ASTEROID_BASE_BIRD: {zh:'鸟类基地（兼容候选）',en:'Bird base (logical start)',color:'#a3a08c'},
   NETHER_FORTRESS: {zh:"下界要塞",en:"Nether fortress",color:"#a76d65"},
   LOOTGAMES_DUNGEON: {zh:"LootGames 地牢",en:"LootGames dungeon",color:"#c69bdb"},
+  LOOTGAMES_DUNGEON_NORMAL: {zh:"LootGames 普通地牢",en:"LootGames normal dungeon",color:"#c69bdb"},
+  RWG2_LAVA_CAVE_GAME: {zh:"LootGames 熔岩洞室",en:"LootGames lava cave",color:"#e67532"},
+  RWG2_RIVER_CHAMBER_GAME: {zh:"LootGames 河道洞室",en:"LootGames river chamber",color:"#46bbd0"},
+  OCEAN_MONUMENT: {zh:"海底神殿",en:"Ocean monument",color:"#79c4c0"},
+  RWG2_NETHER_PORTAL: {zh:"天然下界传送门",en:"Natural Nether portal",color:"#bc83d4"},
+  RWG2_TWILIGHT_PORTAL: {zh:"天然暮色传送门",en:"Natural Twilight portal",color:"#7acb9e"},
   TINKERS_SLIME_ISLAND: {zh:"史莱姆空岛",en:"Slime island",color:"#74cad3"},
   TINKERS_NETHER_SLIME_ISLAND: {zh:"下界史莱姆空岛",en:"Nether slime island",color:"#cc824e"},
   AUTOMAGY_NETHER_SPIRE: {zh:"Automagy 下界尖塔",en:"Automagy Nether spire",color:"#d7917e"},
@@ -228,6 +234,7 @@ for (const key of ["mars", "ceres", "io", "enceladus", "proteus", "pluto"]) {
   };
 }
 export const certainty = {
+  TERRAIN_CANDIDATE:'地形候选',
   RECORDED:'存档记录',
   EXACT: "种子定位",
   POSSIBLE: "候选位置",
@@ -265,6 +272,9 @@ for(const type of roguelikeTypes)kinds[type.key]={
   color:kinds.ROGUELIKE_DUNGEON.color,
 };
 export const markerTypeKey=m=>{
+  if(m.kind==='LOOTGAMES_DUNGEON'&&m.subtype==='RWG2_STANDARD')return 'LOOTGAMES_DUNGEON_NORMAL';
+  if(m.kind==='LOOTGAMES_DUNGEON'&&m.subtype==='RWG2_LAVA_CAVE')return 'RWG2_LAVA_CAVE_GAME';
+  if(m.kind==='LOOTGAMES_DUNGEON'&&m.subtype==='RWG2_RIVER_CHAMBER')return 'RWG2_RIVER_CHAMBER_GAME';
   if(m.kind==='TWILIGHT_FEATURE')return 'TWILIGHT_'+m.subtype;
   if(m.kind==='ROGUELIKE_DUNGEON'){
     const subtype=String(m.subtype??'').trim().toUpperCase();

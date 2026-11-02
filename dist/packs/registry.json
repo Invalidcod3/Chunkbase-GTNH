@@ -1,1 +1,1127 @@
-{ "schemaVersion": 1, "packs": [] }
+{
+  "schemaVersion": 1,
+  "packs": [
+    {
+      "id": "rwg2-smooth-2.0.6",
+      "apiVersion": 1,
+      "browserExecutable": true,
+      "entry": "./rwg2/provider.js",
+      "environmentId": "3730da001384316dbd7a1bdb84ede8d051e74cc68f2b3d94a77cebccb18ca119",
+      "overworldGenerators": [
+        "rwg2-smooth"
+      ],
+      "dimensions": [
+        {
+          "key": "overworld",
+          "capabilities": [
+            "biomes",
+            "structures",
+            "spawn"
+          ],
+          "biomePreview": "progressive",
+          "structureKinds": [
+            "WORLD_SPAWN",
+            "STRONGHOLD",
+            "MINESHAFT",
+            "VILLAGE",
+            "OCEAN_MONUMENT",
+            "RWG2_NETHER_PORTAL",
+            "RWG2_TWILIGHT_PORTAL",
+            "LOOTGAMES_DUNGEON_NORMAL",
+            "RWG2_LAVA_CAVE_GAME",
+            "RWG2_RIVER_CHAMBER_GAME",
+            "TINKERS_SLIME_ISLAND",
+            "AE2_METEORITE",
+            "ROGUELIKE_DUNGEON",
+            "THAUMCRAFT_AURA_NODE",
+            "THAUMCRAFT_ELDRITCH_ALTAR",
+            "VANILLA_SPAWNER_DUNGEON"
+          ],
+          "note": "RWG2 Smooth · GTNH 2.9.0 默认地形。出生点按种子估算；结构标记为候选位置。",
+          "noteEn": "RWG2 Smooth · GTNH 2.9.0 default terrain. Seed-estimated spawn and candidate structure locations."
+        }
+      ],
+      "biomes": [
+        {
+          "key": "rwg2:mushroomisland_14",
+          "zh": "MushroomIsland",
+          "en": "MushroomIsland",
+          "color": "#88648d",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 14
+            }
+          ]
+        },
+        {
+          "key": "rwg2:deep_ocean_24",
+          "zh": "Deep Ocean",
+          "en": "Deep Ocean",
+          "color": "#213b67",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 24
+            }
+          ]
+        },
+        {
+          "key": "rwg2:bamboo_forest_43",
+          "zh": "Bamboo Forest",
+          "en": "Bamboo Forest",
+          "color": "#7f9f45",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 43
+            }
+          ]
+        },
+        {
+          "key": "rwg2:bayou_44",
+          "zh": "Bayou",
+          "en": "Bayou",
+          "color": "#68b02d",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 44
+            }
+          ]
+        },
+        {
+          "key": "rwg2:bog_45",
+          "zh": "Bog",
+          "en": "Bog",
+          "color": "#5d8069",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 45
+            }
+          ]
+        },
+        {
+          "key": "rwg2:boreal_forest_47",
+          "zh": "Boreal Forest",
+          "en": "Boreal Forest",
+          "color": "#4f8254",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 47
+            }
+          ]
+        },
+        {
+          "key": "rwg2:brushland_48",
+          "zh": "Brushland",
+          "en": "Brushland",
+          "color": "#95ac6a",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 48
+            }
+          ]
+        },
+        {
+          "key": "rwg2:canyon_49",
+          "zh": "Canyon",
+          "en": "Canyon",
+          "color": "#b4663e",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 49
+            }
+          ]
+        },
+        {
+          "key": "rwg2:chaparral_51",
+          "zh": "Chaparral",
+          "en": "Chaparral",
+          "color": "#94ab69",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 51
+            }
+          ]
+        },
+        {
+          "key": "rwg2:cherry_blossom_grove_52",
+          "zh": "Cherry Blossom Grove",
+          "en": "Cherry Blossom Grove",
+          "color": "#d89aaf",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 52
+            }
+          ]
+        },
+        {
+          "key": "rwg2:coniferous_forest_53",
+          "zh": "Coniferous Forest",
+          "en": "Coniferous Forest",
+          "color": "#4d8052",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 53
+            }
+          ]
+        },
+        {
+          "key": "rwg2:coral_reef_54",
+          "zh": "Coral Reef",
+          "en": "Coral Reef",
+          "color": "#3c9c9e",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 54
+            }
+          ]
+        },
+        {
+          "key": "rwg2:dead_forest_57",
+          "zh": "Dead Forest",
+          "en": "Dead Forest",
+          "color": "#827761",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 57
+            }
+          ]
+        },
+        {
+          "key": "rwg2:dead_swamp_58",
+          "zh": "Dead Swamp",
+          "en": "Dead Swamp",
+          "color": "#5d8069",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 58
+            }
+          ]
+        },
+        {
+          "key": "rwg2:deciduous_forest_59",
+          "zh": "Deciduous Forest",
+          "en": "Deciduous Forest",
+          "color": "#4b7e50",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 59
+            }
+          ]
+        },
+        {
+          "key": "rwg2:eucalyptus_forest_61",
+          "zh": "Eucalyptus Forest",
+          "en": "Eucalyptus Forest",
+          "color": "#538658",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 61
+            }
+          ]
+        },
+        {
+          "key": "rwg2:fen_62",
+          "zh": "Fen",
+          "en": "Fen",
+          "color": "#53765f",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 62
+            }
+          ]
+        },
+        {
+          "key": "rwg2:flower_field_63",
+          "zh": "Flower Field",
+          "en": "Flower Field",
+          "color": "#90a765",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 63
+            }
+          ]
+        },
+        {
+          "key": "rwg2:frost_forest_64",
+          "zh": "Frost Forest",
+          "en": "Frost Forest",
+          "color": "#dad8cf",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 64
+            }
+          ]
+        },
+        {
+          "key": "rwg2:fungi_forest_65",
+          "zh": "Fungi Forest",
+          "en": "Fungi Forest",
+          "color": "#52755e",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 65
+            }
+          ]
+        },
+        {
+          "key": "rwg2:garden_66",
+          "zh": "Garden",
+          "en": "Garden",
+          "color": "#8fa664",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 66
+            }
+          ]
+        },
+        {
+          "key": "rwg2:grove_69",
+          "zh": "Grove",
+          "en": "Grove",
+          "color": "#4c7f51",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 69
+            }
+          ]
+        },
+        {
+          "key": "rwg2:heathland_70",
+          "zh": "Heathland",
+          "en": "Heathland",
+          "color": "#92a967",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 70
+            }
+          ]
+        },
+        {
+          "key": "rwg2:highland_71",
+          "zh": "Highland",
+          "en": "Highland",
+          "color": "#8c9a8f",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 71
+            }
+          ]
+        },
+        {
+          "key": "rwg2:jade_cliffs_72",
+          "zh": "Jade Cliffs",
+          "en": "Jade Cliffs",
+          "color": "#839186",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 72
+            }
+          ]
+        },
+        {
+          "key": "rwg2:kelp_forest_73",
+          "zh": "Kelp Forest",
+          "en": "Kelp Forest",
+          "color": "#327e87",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 73
+            }
+          ]
+        },
+        {
+          "key": "rwg2:land_of_lakes_marsh_75",
+          "zh": "Land of Lakes Marsh",
+          "en": "Land of Lakes Marsh",
+          "color": "#53765f",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 75
+            }
+          ]
+        },
+        {
+          "key": "rwg2:lavender_fields_76",
+          "zh": "Lavender Fields",
+          "en": "Lavender Fields",
+          "color": "#90a765",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 76
+            }
+          ]
+        },
+        {
+          "key": "rwg2:lush_desert_77",
+          "zh": "Lush Desert",
+          "en": "Lush Desert",
+          "color": "#b8af61",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 77
+            }
+          ]
+        },
+        {
+          "key": "rwg2:lush_swamp_79",
+          "zh": "Lush Swamp",
+          "en": "Lush Swamp",
+          "color": "#39998b",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 79
+            }
+          ]
+        },
+        {
+          "key": "rwg2:mangrove_80",
+          "zh": "Mangrove",
+          "en": "Mangrove",
+          "color": "#4f7d5b",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 80
+            }
+          ]
+        },
+        {
+          "key": "rwg2:maple_woods_81",
+          "zh": "Maple Woods",
+          "en": "Maple Woods",
+          "color": "#55885a",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 81
+            }
+          ]
+        },
+        {
+          "key": "rwg2:meadow_84",
+          "zh": "Meadow",
+          "en": "Meadow",
+          "color": "#548759",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 84
+            }
+          ]
+        },
+        {
+          "key": "rwg2:mountain_86",
+          "zh": "Mountain",
+          "en": "Mountain",
+          "color": "#87958a",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 86
+            }
+          ]
+        },
+        {
+          "key": "rwg2:ominous_woods_89",
+          "zh": "Ominous Woods",
+          "en": "Ominous Woods",
+          "color": "#577a63",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 89
+            }
+          ]
+        },
+        {
+          "key": "rwg2:outback_92",
+          "zh": "Outback",
+          "en": "Outback",
+          "color": "#d7b46d",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 92
+            }
+          ]
+        },
+        {
+          "key": "rwg2:prairie_95",
+          "zh": "Prairie",
+          "en": "Prairie",
+          "color": "#8ea563",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 95
+            }
+          ]
+        },
+        {
+          "key": "rwg2:quagmire_96",
+          "zh": "Quagmire",
+          "en": "Quagmire",
+          "color": "#597c65",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 96
+            }
+          ]
+        },
+        {
+          "key": "rwg2:rainforest_97",
+          "zh": "Rainforest",
+          "en": "Rainforest",
+          "color": "#3a7f50",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 97
+            }
+          ]
+        },
+        {
+          "key": "rwg2:redwood_forest_98",
+          "zh": "Redwood Forest",
+          "en": "Redwood Forest",
+          "color": "#4b7e50",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 98
+            }
+          ]
+        },
+        {
+          "key": "rwg2:sacred_springs_99",
+          "zh": "Sacred Springs",
+          "en": "Sacred Springs",
+          "color": "#87958a",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 99
+            }
+          ]
+        },
+        {
+          "key": "rwg2:seasonal_forest_102",
+          "zh": "Seasonal Forest",
+          "en": "Seasonal Forest",
+          "color": "#4e8153",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 102
+            }
+          ]
+        },
+        {
+          "key": "rwg2:shield_103",
+          "zh": "Shield",
+          "en": "Shield",
+          "color": "#214e3a",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 103
+            }
+          ]
+        },
+        {
+          "key": "rwg2:shrubland_104",
+          "zh": "Shrubland",
+          "en": "Shrubland",
+          "color": "#8ba260",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 104
+            }
+          ]
+        },
+        {
+          "key": "rwg2:sludgepit_106",
+          "zh": "Sludgepit",
+          "en": "Sludgepit",
+          "color": "#5a7d66",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 106
+            }
+          ]
+        },
+        {
+          "key": "rwg2:snowy_coniferous_forest_107",
+          "zh": "Snowy Coniferous Forest",
+          "en": "Snowy Coniferous Forest",
+          "color": "#83a69b",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 107
+            }
+          ]
+        },
+        {
+          "key": "rwg2:temperate_rainforest_111",
+          "zh": "Temperate Rainforest",
+          "en": "Temperate Rainforest",
+          "color": "#317647",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 111
+            }
+          ]
+        },
+        {
+          "key": "rwg2:tropical_rainforest_113",
+          "zh": "Tropical Rainforest",
+          "en": "Tropical Rainforest",
+          "color": "#397e4f",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 113
+            }
+          ]
+        },
+        {
+          "key": "rwg2:tropics_114",
+          "zh": "Tropics",
+          "en": "Tropics",
+          "color": "#399561",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 114
+            }
+          ]
+        },
+        {
+          "key": "rwg2:tundra_115",
+          "zh": "Tundra",
+          "en": "Tundra",
+          "color": "#8da69d",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 115
+            }
+          ]
+        },
+        {
+          "key": "rwg2:volcano_118",
+          "zh": "Volcano",
+          "en": "Volcano",
+          "color": "#744e45",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 118
+            }
+          ]
+        },
+        {
+          "key": "rwg2:wetland_120",
+          "zh": "Wetland",
+          "en": "Wetland",
+          "color": "#5e816a",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 120
+            }
+          ]
+        },
+        {
+          "key": "rwg2:woodland_121",
+          "zh": "Woodland",
+          "en": "Woodland",
+          "color": "#4c7f51",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 121
+            }
+          ]
+        },
+        {
+          "key": "rwg2:sunflower_plains_129",
+          "zh": "Sunflower Plains",
+          "en": "Sunflower Plains",
+          "color": "#94ab69",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 129
+            }
+          ]
+        },
+        {
+          "key": "rwg2:phantasmagoric_inferno_137",
+          "zh": "Phantasmagoric Inferno",
+          "en": "Phantasmagoric Inferno",
+          "color": "#9d2038",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 137
+            }
+          ]
+        },
+        {
+          "key": "rwg2:ice_plains_spikes_140",
+          "zh": "Ice Plains Spikes",
+          "en": "Ice Plains Spikes",
+          "color": "#d2d0c7",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 140
+            }
+          ]
+        },
+        {
+          "key": "rwg2:magical_forest_192",
+          "zh": "Magical Forest",
+          "en": "Magical Forest",
+          "color": "#4a7d4f",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 192
+            }
+          ]
+        },
+        {
+          "key": "rwg2:tainted_land_193",
+          "zh": "Tainted Land",
+          "en": "Tainted Land",
+          "color": "#30203f",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 193
+            }
+          ]
+        },
+        {
+          "key": "rwg2:ice_river_300",
+          "zh": "Ice River",
+          "en": "Ice River",
+          "color": "#b9ddeb",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 300
+            }
+          ]
+        },
+        {
+          "key": "rwg2:cold_river_301",
+          "zh": "Cold River",
+          "en": "Cold River",
+          "color": "#7bb3cf",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 301
+            }
+          ]
+        },
+        {
+          "key": "rwg2:temperate_river_302",
+          "zh": "Temperate River",
+          "en": "Temperate River",
+          "color": "#589bbf",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 302
+            }
+          ]
+        },
+        {
+          "key": "rwg2:hot_river_303",
+          "zh": "Hot River",
+          "en": "Hot River",
+          "color": "#4e99b9",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 303
+            }
+          ]
+        },
+        {
+          "key": "rwg2:wet_river_304",
+          "zh": "Wet River",
+          "en": "Wet River",
+          "color": "#4393ac",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 304
+            }
+          ]
+        },
+        {
+          "key": "rwg2:river_oasis_305",
+          "zh": "River Oasis",
+          "en": "River Oasis",
+          "color": "#4b9bb4",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 305
+            }
+          ]
+        },
+        {
+          "key": "rwg2:cold_ocean_307",
+          "zh": "Cold Ocean",
+          "en": "Cold Ocean",
+          "color": "#416d9b",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 307
+            }
+          ]
+        },
+        {
+          "key": "rwg2:temperate_ocean_308",
+          "zh": "Temperate Ocean",
+          "en": "Temperate Ocean",
+          "color": "#3f82aa",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 308
+            }
+          ]
+        },
+        {
+          "key": "rwg2:hot_ocean_309",
+          "zh": "Hot Ocean",
+          "en": "Hot Ocean",
+          "color": "#4299b0",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 309
+            }
+          ]
+        },
+        {
+          "key": "rwg2:wet_ocean_310",
+          "zh": "Wet Ocean",
+          "en": "Wet Ocean",
+          "color": "#378f99",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 310
+            }
+          ]
+        },
+        {
+          "key": "rwg2:ocean_oasis_311",
+          "zh": "Ocean Oasis",
+          "en": "Ocean Oasis",
+          "color": "#48a5a3",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 311
+            }
+          ]
+        },
+        {
+          "key": "rwg2:snow_desert_312",
+          "zh": "Snow Desert",
+          "en": "Snow Desert",
+          "color": "#e4ecea",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 312
+            }
+          ]
+        },
+        {
+          "key": "rwg2:snow_forest_313",
+          "zh": "Snow Forest",
+          "en": "Snow Forest",
+          "color": "#83a69b",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 313
+            }
+          ]
+        },
+        {
+          "key": "rwg2:cold_plains_314",
+          "zh": "Cold Plains",
+          "en": "Cold Plains",
+          "color": "#8da69d",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 314
+            }
+          ]
+        },
+        {
+          "key": "rwg2:cold_forest_315",
+          "zh": "Cold Forest",
+          "en": "Cold Forest",
+          "color": "#31554a",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 315
+            }
+          ]
+        },
+        {
+          "key": "rwg2:hot_plains_316",
+          "zh": "Hot Plains",
+          "en": "Hot Plains",
+          "color": "#8da462",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 316
+            }
+          ]
+        },
+        {
+          "key": "rwg2:hot_forest_317",
+          "zh": "Hot Forest",
+          "en": "Hot Forest",
+          "color": "#4f8254",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 317
+            }
+          ]
+        },
+        {
+          "key": "rwg2:hot_desert_318",
+          "zh": "Hot Desert",
+          "en": "Hot Desert",
+          "color": "#ddba73",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 318
+            }
+          ]
+        },
+        {
+          "key": "rwg2:oasis_323",
+          "zh": "Oasis",
+          "en": "Oasis",
+          "color": "#52a46b",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 323
+            }
+          ]
+        },
+        {
+          "key": "rwg2:temperate_forest_324",
+          "zh": "Temperate Forest",
+          "en": "Temperate Forest",
+          "color": "#518456",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 324
+            }
+          ]
+        },
+        {
+          "key": "rwg2:jungle_mesa_325",
+          "zh": "Jungle Mesa",
+          "en": "Jungle Mesa",
+          "color": "#7d7945",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 325
+            }
+          ]
+        },
+        {
+          "key": "rwg2:high_rainforest_326",
+          "zh": "High Rainforest",
+          "en": "High Rainforest",
+          "color": "#337849",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 326
+            }
+          ]
+        },
+        {
+          "key": "rwg2:jungle_hills_327",
+          "zh": "Jungle Hills",
+          "en": "Jungle Hills",
+          "color": "#377c4d",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 327
+            }
+          ]
+        },
+        {
+          "key": "rwg2:jungle_canyon_328",
+          "zh": "Jungle Canyon",
+          "en": "Jungle Canyon",
+          "color": "#718478",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 328
+            }
+          ]
+        },
+        {
+          "key": "rwg2:redwood_jungle_329",
+          "zh": "Redwood Jungle",
+          "en": "Redwood Jungle",
+          "color": "#327748",
+          "legacy": [
+            {
+              "environment": "gtnh-2.9.0-rwg2-2.0.6",
+              "dimension": "overworld",
+              "id": 329
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

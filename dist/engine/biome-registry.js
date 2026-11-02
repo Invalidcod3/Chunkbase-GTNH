@@ -1,3 +1,4 @@
+import {NAMED_DISPLAY_COLORS} from './biome-display-colors.js';
 const RESOURCE_KEY = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
 // Shared display colors for the map, filters and exports; worldgen is unchanged.
 const DISPLAY_COLORS = {
@@ -5,6 +6,8 @@ const DISPLAY_COLORS = {
   'biomesoplenty:lush_swamp': '#39998b',
   'biomesoplenty:bayou': '#68b02d',
 };
+// Desktop palette updates shared by Alpha, RWG2 and dimension packs, whose
+// stable keys differ. Explicit user color settings are applied after registration.
 export function assertResourceKey(key) {
   if (
     typeof key !== "string" ||
@@ -47,7 +50,7 @@ export class BiomeRegistry {
     });
     if (new Set(aliases).size !== aliases.length)
       throw new Error("重复旧版生物群系映射");
-    const record = { ...entry, color: DISPLAY_COLORS[key] || entry.color, index: this.indices.length };
+    const record = { ...entry, color: NAMED_DISPLAY_COLORS[entry.en.trim().toLowerCase()] || DISPLAY_COLORS[key] || entry.color, index: this.indices.length };
     this.entries.set(key, record);
     this.indices.push(record);
     for (const alias of aliases) this.legacy.set(alias, key);

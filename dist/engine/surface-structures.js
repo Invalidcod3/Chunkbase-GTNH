@@ -1,5 +1,6 @@
 import {JavaRandom,forgeRandom,regionRandom,long,parseSeed} from './random.js';
 import {validateBounds} from './native.js';
+import {markerTypeKey} from './catalog.js';
 
 export function validateSurfaceProfile(input) {
   const p=structuredClone(input),t=p?.thaumcraft,r=p?.roguelike;
@@ -36,11 +37,12 @@ export async function surfaceStructures(q,sample,p,{signal,yieldTask=()=>new Pro
   const b=q.bounds,t=p.thaumcraft,r=p.roguelike,result=[],seed=BigInt(q.seed);
   const biome=(x,z)=>{const id=sample(x,z);if(!Object.hasOwn(p.biomes,id))throw new Error('结构包缺少群系 '+id);return p.biomes[id];};
   const wanted=kind=>!q.excludedKinds?.includes(kind);
-  const add=(kind,subtype,x,z,source)=>{if(wanted(kind)&&x>=b.minX&&x<b.maxX&&z>=b.minZ&&z<b.maxZ)result.push({kind,subtype,x,z,certainty:'POSSIBLE',source});};
+  const add=(kind,subtype,x,z,source)=>{if(wanted(kind)&&wanted(markerTypeKey({kind,subtype}))&&x>=b.minX&&x<b.maxX&&z>=b.minZ&&z<b.maxZ)result.push({kind,subtype,x,z,certainty:'POSSIBLE',source});};
   const cancel=()=>{if(signal?.aborted)throw new Error('CANCELLED');};
   let deadline=now()+16;cancel();
   const pause=async()=>{await yieldTask();cancel();deadline=now()+16;};
-  if(r.natural&&wanted('ROGUELIKE_DUNGEON')) {
+  const visibleTower=[r.base,...r.builtin,...r.custom].some(s=>wanted(markerTypeKey({kind:'ROGUELIKE_DUNGEON',subtype:s.tower})));
+  if(r.natural&&wanted('ROGUELIKE_DUNGEON')&&visibleTower) {
     const min=Math.max(2,Math.trunc(8*r.frequency/10)),max=Math.max(8,Math.trunc(32*r.frequency/10));
     const rx0=Math.floor(Math.floor((b.minX-103)/16)/max),rz0=Math.floor(Math.floor((b.minZ-103)/16)/max);
     const rx1=Math.floor(Math.floor((b.maxX-1+95)/16)/max),rz1=Math.floor(Math.floor((b.maxZ-1+95)/16)/max);

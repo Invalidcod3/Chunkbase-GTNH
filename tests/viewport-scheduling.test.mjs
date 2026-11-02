@@ -4,11 +4,23 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {WorkerClient} from '../dist/engine/worker-client.js';
-import {collectStructureView} from '../dist/engine/structure-query.js';
+import {collectStructureView,collectStagedStructureView} from '../dist/engine/structure-query.js';
 import {collectDungeonView,DUNGEON_KIND} from '../dist/engine/dungeon-query.js';
 const workerSource=(await readFile(new URL('../dist/engine/worker.js',import.meta.url),'utf8')).replace(/^import .*;\r?$/gm,'');
 const app=await readFile(new URL('../dist/app.js',import.meta.url),'utf8');
 const section=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)+a.length));
+
+test('the RWG2 viewport wires seed-first publication and releases the hold before full terrain scans',async()=>{
+  const bounds={minX:0,minZ:0,maxX:128,maxZ:128},events=[],progress={};let held=false;
+  const s={structureRevision:0,worldRevision:0,markerController:null,loadedBounds:null,structuresTruncated:false,resourcesTruncated:false,
+    seed:'0',dimension:'overworld',language:'zh',AbortController,collectStructureView,collectStagedStructureView,kinds:{},markerTypeKey:m=>m.kind,DUNGEON_KIND,
+    workerClient:{holdRefinement(){held=true;return ()=>{held=false;};}},$(){return progress;},updateCount(){},renderFilters(){},toast:assert.fail,
+    view:{showStructures:true,markerMode:'STRUCTURE',markers:[],filtered:new Set([DUNGEON_KIND]),refinementPolicy:()=>true,step:()=>32},
+    request:async(action,q,options)=>{events.push(q.structureGroup||'full');if(q.structureGroup==='seed'){assert.equal(held,true);assert.equal(options.priority,0);return [{kind:'MINESHAFT',x:1,z:1}];}
+      assert.equal(held,false);assert.equal(s.view.markers[0].kind,'MINESHAFT');return [{kind:'MINESHAFT',x:1,z:1},{kind:'VILLAGE',x:8,z:8}];}};
+  vm.createContext(s);vm.runInContext(section('function invalidateMarkers(', 'function renderFilters('),s);
+  await s.refreshStructures(bounds);assert.deepEqual(events,['seed','full']);assert.equal(s.view.markers.length,2);assert.equal(s.loadedBounds,bounds);
+});
 
 test('obsolete running and queued scans cancel independently; visible tiles precede exports without concurrent engines',async()=>{
   const events=[];let active=0,maxActive=0;
@@ -49,7 +61,7 @@ test('hidden structures launch no automatic work and hiding cancels active batch
   await s.refreshStructures(b);assert.equal(calls,0);assert.equal(progress.hidden,true);
   s.view.showStructures=true;const pending=s.refreshStructures(b);await new Promise(setImmediate);
   s.view.showStructures=false;await s.refreshStructures(b);await pending;
-  assert.equal(calls,1);assert.equal(aborted,true);assert.equal(progress.hidden,true);assert.equal(s.loadedBounds,null);
+  assert.equal(calls,2);assert.equal(aborted,true);assert.equal(progress.hidden,true);assert.equal(s.loadedBounds,null);
 });
 
 test('PNG file identity is captured before the asynchronous encoder returns',()=>{

@@ -205,17 +205,20 @@ dialog{--border:#c9cec7;--accent:#426846;color:#263128;color-scheme:light}
  .toolbar .select-menu>.select-popup,.toolbar #layer-menu>.select-popup{top:calc(100% + 8px);left:12px;right:12px;width:auto;min-width:0;max-width:none;max-height:calc(100dvh - 190px)}
 }
 /* Dialogs share the map toolbar and filter panel palette. */
-:is(#settings-dialog,#about-dialog,#notice-dialog){--accent:#a6bafb;width:560px;padding:0 24px 12px;color:var(--ink);background:var(--sidebar);border:1px solid var(--line);border-radius:6px;box-shadow:0 20px 80px #0008;color-scheme:dark;scrollbar-width:thin;scrollbar-color:#566079 transparent}
-:is(#settings-dialog,#about-dialog,#notice-dialog)::backdrop{background:#080d1b99}
-:is(#settings-dialog,#about-dialog,#notice-dialog) .dialog-heading{margin:0 -24px;padding:16px 24px;border-bottom:1px solid var(--line);background:var(--surface)}
-:is(#settings-dialog,#about-dialog,#notice-dialog) .dialog-heading h2{font-size:18px;font-weight:500}
-:is(#settings-dialog,#about-dialog,#notice-dialog) button,#settings-dialog input[type=number]{color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:4px}
-:is(#settings-dialog,#about-dialog,#notice-dialog) .dialog-heading button{width:32px;height:32px;display:grid;place-items:center;padding:0;line-height:1}
-:is(#settings-dialog,#about-dialog,#notice-dialog) button:hover{background:var(--hover);border-color:#818b9d}
+:is(#settings-dialog,#about-dialog,#notice-dialog,#update-dialog){--accent:#a6bafb;width:560px;padding:0 24px 12px;color:var(--ink);background:var(--sidebar);border:1px solid var(--line);border-radius:6px;box-shadow:0 20px 80px #0008;color-scheme:dark;scrollbar-width:thin;scrollbar-color:#566079 transparent}
+:is(#settings-dialog,#about-dialog,#notice-dialog,#update-dialog)::backdrop{background:#080d1b99}
+:is(#settings-dialog,#about-dialog,#notice-dialog,#update-dialog) .dialog-heading{margin:0 -24px;padding:16px 24px;border-bottom:1px solid var(--line);background:var(--surface)}
+:is(#settings-dialog,#about-dialog,#notice-dialog,#update-dialog) .dialog-heading h2{font-size:18px;font-weight:500}
+:is(#settings-dialog,#about-dialog,#notice-dialog,#update-dialog) button,#settings-dialog input[type=number]{color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:4px}
+:is(#settings-dialog,#about-dialog,#notice-dialog,#update-dialog) .dialog-heading button{width:32px;height:32px;display:grid;place-items:center;padding:0;line-height:1}
+:is(#settings-dialog,#about-dialog,#notice-dialog,#update-dialog) button:hover{background:var(--hover);border-color:#818b9d}
 #settings-dialog .settings-section{padding:20px 0;border-bottom:1px solid #ffffff15}
 #settings-dialog .settings-section:last-of-type{border-bottom:0}
 #settings-dialog .setting-row{margin:0 0 14px;gap:16px}
 #settings-dialog .setting-row output{font-size:13px;text-align:right;color:var(--dim)}
+.generator-setting select{max-width:100%;padding:8px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:4px}
+.generator-setting{flex-wrap:wrap;gap:12px;margin:18px 0}
+#settings-dialog .generator-setting{margin-bottom:0}
 #settings-dialog input[type=range]{height:20px;padding:0;border:0;margin:8px 0 10px;cursor:pointer;accent-color:var(--accent)}
 #settings-dialog .setting-ticks{color:var(--dim);opacity:1;padding:0 3px}
 #settings-dialog .muted{font-size:13px;line-height:1.6;color:var(--dim);margin:16px 0 0}
@@ -227,15 +230,18 @@ dialog{--border:#c9cec7;--accent:#426846;color:#263128;color-scheme:light}
 #settings-dialog input[type=checkbox]:checked{background:var(--selected);border-color:#818b9d}
 #settings-dialog input[type=checkbox]:checked::after{content:'';display:block;width:18px;height:18px;margin:1px;background:var(--ink);mask:url('./assets/ui/check.svg') center/contain no-repeat}
 #about-dialog{width:680px}
-#notice-dialog{width:680px}
-#notice-dialog p,#notice-dialog li{font-size:14px;line-height:1.75;color:var(--dim)}
-#notice-dialog>p{margin:18px 0}
-#notice-dialog section{margin:22px 0}
-#notice-dialog h3{font-size:16px;font-weight:500;margin:0 0 10px}
-#notice-dialog ul{margin:0;padding-left:22px}
-#notice-dialog li+li{margin-top:10px}
-#notice-dialog .notice-actions{display:flex;justify-content:flex-end;margin:18px 0 6px}
-#notice-dialog .notice-actions button{padding:9px 16px;background:var(--selected)}
+:is(#notice-dialog,#update-dialog){width:680px}
+:is(#notice-dialog,#update-dialog) :is(p,li){font-size:14px;line-height:1.75;color:var(--dim)}
+:is(#notice-dialog,#update-dialog)>p{margin:18px 0}
+:is(#notice-dialog,#update-dialog) section{margin:22px 0}
+:is(#notice-dialog,#update-dialog) h3{font-size:16px;font-weight:500;margin:0 0 10px}
+:is(#notice-dialog,#update-dialog) ul{margin:0;padding-left:22px}
+:is(#notice-dialog,#update-dialog) li+li{margin-top:10px}
+:is(#notice-dialog,#update-dialog) .notice-actions{display:flex;justify-content:flex-end;margin:18px 0 6px}
+:is(#notice-dialog,#update-dialog) .notice-actions button{padding:9px 16px;background:var(--selected)}
+#notice-dialog .generator-notice{margin:18px 0;padding-bottom:20px;border-bottom:1px solid #ffffff15}
+#notice-dialog .generator-notice p{margin:0 0 14px;color:var(--ink)}
+#notice-dialog .generator-notice .generator-setting{margin:0}
 #notice-dialog .dialog-heading{position:sticky;top:0;z-index:1}
 #notice-dialog .notice-figure{margin:24px 0;padding:18px 0;border-block:1px solid #ffffff15}
 #notice-dialog .notice-diagram-scale{font-size:12px;color:var(--dim);margin-bottom:10px}
@@ -273,4 +279,4 @@ dialog{--border:#c9cec7;--accent:#426846;color:#263128;color-scheme:light}
 #about-dialog .credits-table th:first-child{width:36%}
 #about-dialog tbody tr:hover,#capability-table tr:not(:first-child):hover{background:var(--hover)}
 #about-dialog #package-info{font-size:12px;overflow-wrap:anywhere}
-@media(max-width:700px){:is(#settings-dialog,#about-dialog,#notice-dialog){padding:0 16px 8px}:is(#settings-dialog,#about-dialog,#notice-dialog) .dialog-heading{margin:0 -16px;padding:14px 16px}#settings-dialog .setting-row{gap:12px;font-size:14px}#about-dialog th,#about-dialog td{padding:8px 6px}}
+@media(max-width:700px){:is(#settings-dialog,#about-dialog,#notice-dialog,#update-dialog){padding:0 16px 8px}:is(#settings-dialog,#about-dialog,#notice-dialog,#update-dialog) .dialog-heading{margin:0 -16px;padding:14px 16px}#settings-dialog .setting-row{gap:12px;font-size:14px}#about-dialog th,#about-dialog td{padding:8px 6px}}

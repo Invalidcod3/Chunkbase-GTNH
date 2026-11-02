@@ -7,6 +7,9 @@ export function restoreStructureFilters(saved){
   const filtered=new Set(saved);
   // The former single checkbox hid every entrance type.
   if(filtered.delete(parent))for(const key of subtypeKeys)filtered.add(key);
+  if(filtered.delete('LOOTGAMES_DUNGEON_RWG2_CHAMBER')){
+    filtered.add('RWG2_LAVA_CAVE_GAME');filtered.add('RWG2_RIVER_CHAMBER_GAME');
+  }
   return filtered;
 }
 

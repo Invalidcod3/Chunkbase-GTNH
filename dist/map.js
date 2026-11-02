@@ -8,12 +8,14 @@ import {trimMapTiles,releaseTileImage} from './map-memory.js';
 import {nextAllocatedWork} from './compute-allocation.js';
 import {canvasSize,deviceHints} from './device-budget.js';
 import {BiomeSelection,biomeRgb} from './biome-selection.js';
+import {refineBiomeTile} from './tile-refinement.js';
 export class MapView {
-  constructor(canvas, { request, previewPolicy, onMove, onSelect, onViewport, onViewportChange, onError, onMapProgress, onGpuStatus }) {
+  constructor(canvas, { request, previewPolicy, refinementPolicy, onMove, onSelect, onViewport, onViewportChange, onError, onMapProgress, onGpuStatus }) {
     Object.assign(this, {
       canvas,
       request,
       previewPolicy,
+      refinementPolicy,
       onMove,
       onSelect,
       onViewport,
@@ -60,7 +62,7 @@ export class MapView {
     // ResizeObserver runs after animation callbacks, immediately before paint.
     // Clearing the backing canvas here would expose an empty frame. Resize in
     // the next drawing callback instead, immediately before repainting it.
-    new ResizeObserver(() => { this.resizePending = true; this.changed(); }).observe(canvas);
+    new ResizeObserver(() => { this.resizePending = true; this.dirty = true; }).observe(canvas);
     canvas.addEventListener(
       "wheel",
       (e) => {
@@ -208,6 +210,8 @@ export class MapView {
   }
   resize() {
     const rect = this.canvas.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    const changed=rect.width!==this.width||rect.height!==this.height;
     this.width = rect.width;
     this.height = rect.height;
     if(!this.suspended) {
@@ -216,7 +220,7 @@ export class MapView {
       if(this.canvas.height!==size.height)this.canvas.height=size.height;
       this.ctx.setTransform(size.scaleX,0,0,size.scaleY,0,0);
     }
-    this.changed();
+    if(changed)this.changed();else this.dirty=true;
   }
   setSuspended(suspended) {
     if(!!this.suspended===!!suspended)return;
@@ -224,7 +228,7 @@ export class MapView {
     this.velocity={x:0,z:0};this.drag=null;this.pinch=null;this.zoomAnchor=null;
     this.pointers.clear();this.lastFrame=0;
     if(this.suspended) {
-      cancelAnimationFrame(this.frameId);clearTimeout(this.viewTimer);this.cancelTiles();
+      cancelAnimationFrame(this.frameId);clearTimeout(this.viewTimer);
       // Keep exact samples and warm CPU engine caches, release display storage.
       for(const tile of this.tiles.values())this.releaseTile(tile);
       this.resumeGpu=!!this.gpuRenderer?.active;
@@ -232,6 +236,7 @@ export class MapView {
       this.canvas.width=this.canvas.height=1;
     } else {
       this.resize();
+      if(this.viewportPending)this.scheduleViewport();
       if(this.resumeGpu&&this.gpuMode!=='off')this.setGpuMode(this.gpuMode);
       this.frameId=requestAnimationFrame(t=>this.frame(t));
     }
@@ -291,8 +296,12 @@ export class MapView {
     this.z = Math.max(-29999000, Math.min(29999000, this.z));
     this.dirty = true;
     this.onViewportChange?.();
+    this.viewportPending=true;
+    this.scheduleViewport();
+  }
+  scheduleViewport() {
     clearTimeout(this.viewTimer);
-    if(!this.suspended)this.viewTimer = setTimeout(() => this.onViewport(this.bounds()), 140);
+    if(!this.suspended)this.viewTimer = setTimeout(() => {this.viewportPending=false;this.onViewport(this.bounds());}, 140);
   }
   step() {
     return 2 ** Math.max(0, Math.min(8, Math.floor(Math.log2(1 / this.scale))));
@@ -455,17 +464,32 @@ export class MapView {
         width: sampleSize,
         height: sampleSize,
         step:step*factor,
+        ...(preview ? {preview:true} : {}),
       });
-      (clipped ? this.request("sampleBiomes", clipped.query, {signal:controller.signal,priority:0,workClass}) : Promise.resolve(null))
+      const bounded=!preview&&this.refinementPolicy?.(this.dimension,step);
+      const options={signal:controller.signal,priority:bounded?2:0,workClass:bounded?'refine':workClass};
+      const previous=this.tiles.get(key);
+      let initial;
+      if(bounded&&clipped&&previous?.data){
+        const q=clipped.query,p=previous.query;initial=new Uint16Array(q.width*q.height);
+        for(let y=0;y<q.height;y++)for(let x=0;x<q.width;x++)
+          initial[y*q.width+x]=previous.data[Math.floor((q.z+y*q.step-p.z)/p.step)*p.width+Math.floor((q.x+x*q.step-p.x)/p.step)];
+      }
+      const sample=clipped?(bounded?refineBiomeTile(this.request,clipped.query,options,{initial,onProgress:data=>{
+        if(!initial||generation!==this.generation||controller.signal.aborted)return;
+        const old=this.tiles.get(key);if(old)this.releaseTile(old);
+        this.tiles.set(key,{data,tx,tz,step,query:clipped.query,preview:true});this.dirty=true;
+      }}):this.request("sampleBiomes",clipped.query,options)):Promise.resolve(null);
+      sample
         .then((data) => {
           if (generation !== this.generation || controller.signal.aborted) return;
           let image = null;
-          if (data && !this.gpuRenderer?.active) {
+          if (data && !this.suspended && !this.gpuRenderer?.active) {
             image = document.createElement("canvas");
             image.width = image.height = sampleSize;
           }
           const tile={image,data,tx,tz,step,query:clipped?.query,preview:!!preview && (data!==null || !clipped)};
-          if(!this.gpuRenderer?.active)this.prepareTileImage(tile);
+          if(!this.suspended&&!this.gpuRenderer?.active)this.prepareTileImage(tile);
           const previous=this.tiles.get(key);if(previous)this.releaseTile(previous);
           this.tiles.set(key,tile);
           this.failedTiles.delete(key);

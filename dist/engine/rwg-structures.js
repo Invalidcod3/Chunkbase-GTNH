@@ -8,7 +8,7 @@ export async function rwgStructures(q, viable, { signal, villageRules, yieldTask
   validateBounds(q.bounds);
   if (signal?.aborted) throw new Error("CANCELLED");
   const result = await gpuCompute.structures(q,{signal});
-  if (q.config?.villagesEnabled === false) return result;
+  if (q.config?.villagesEnabled === false || q.excludedKinds?.includes('VILLAGE')) return result;
   const rules = validateVillageRules(villageRules), {distance, separation} = rules;
   const regionSize = distance * 16;
   const b = q.bounds;

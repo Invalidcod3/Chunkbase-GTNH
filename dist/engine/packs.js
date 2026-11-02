@@ -2,6 +2,7 @@
 // A JVM extraction archive cannot pass this browser-pack contract.
 import { biomeRegistry } from "./catalog.js";
 import { BiomeRegistry } from "./biome-registry.js";
+import { overworldGenerators, overworldGenerator, supportsOverworldGenerator } from './overworld.js';
 export function validateRegistry(registry, base) {
   if (registry?.schemaVersion !== 1 || !Array.isArray(registry.packs))
     throw new Error("Invalid function pack registry");
@@ -18,6 +19,8 @@ export function validateRegistry(registry, base) {
         "Function pack is not browser executable or has a duplicate ID",
       );
     seen.add(pack.id);
+    if (pack.overworldGenerators !== undefined && (!Array.isArray(pack.overworldGenerators) || !pack.overworldGenerators.length || pack.overworldGenerators.some(g => !overworldGenerators.includes(g))))
+      throw new Error('Invalid overworld generators');
     const url = new URL(pack.entry, base),
       root = new URL("./", base);
     if (
@@ -88,7 +91,7 @@ export async function retryProviders(installed) {
   await Promise.all(installed.filter(p=>p.error&&!p.invalidPalette).map(p=>p.load()));
   return installed.filter(p=>p.error).map(p=>({id:p.descriptor.id,error:p.error.message}));
 }
-export function findProvider(installed, dimension, action) {
+export function findProvider(installed, dimension, action, config) {
   const capability = {
     sampleBiomes: "biomes",
     predictStructures: "structures",
@@ -96,11 +99,15 @@ export function findProvider(installed, dimension, action) {
     predictSpawn: "spawn",
   }[action];
   if(installed.registryError && !(action==='sampleBiomes'&&['end','moon','mars','ceres','enceladus','proteus'].includes(dimension)))throw new Error('函数包目录加载失败：'+installed.registryError.message);
+  const generator = overworldGenerator(config);
   const match=installed.find(({ descriptor }) =>
+    (dimension !== 'overworld' || supportsOverworldGenerator(descriptor, action, generator)) &&
     descriptor.dimensions.some(
       (d) => d.key === dimension && d.capabilities.includes(capability),
     ),
   );
   if(match?.error)throw new Error('函数包 '+match.descriptor.id+' 加载失败：'+match.error.message);
+  if(!match && dimension==='overworld' && generator==='rwg2-smooth' && action!=='predictResources')
+    throw new Error('RWG2 Smooth 尚未提供此功能；请检查已安装的函数包');
   return match?.provider;
 }

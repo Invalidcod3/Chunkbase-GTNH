@@ -11,6 +11,20 @@ function setup(t,dimension='overworld') {
 }
 const settle=async map=>{while(map.pending.size)await new Promise(setImmediate);};
 
+test('bounded refinement paints completed regions while retaining preview status until the final block',async t=>{
+  const {map,images}=setup(t);map.ensureTiles();await settle(map);
+  map.refinementPolicy=()=>true;const jobs=[];
+  map.request=(action,q,options)=>new Promise(resolve=>jobs.push({q,options,resolve}));
+  map.ensureTiles();assert.equal(jobs.length,1);assert.equal(jobs[0].q.width,16);assert.equal(jobs[0].options.priority,2);
+  jobs[0].resolve(new Uint16Array(256).fill(1));await new Promise(setImmediate);
+  assert.equal(map.biomeAt(0,0),1);assert.equal(map.biomeAt(400,400),0);assert.equal(map.isFullyLoaded(),false);
+  map.suspended=true;const imageCount=images.length;
+  let index=1;while(map.pending.size){const job=jobs[index++];assert.ok(job);job.resolve(new Uint16Array(job.q.width*job.q.height).fill(1));await new Promise(setImmediate);}
+  assert.equal(jobs.length,64);assert.equal(map.isFullyLoaded(),true);assert.equal(map.biomeAt(400,400),1);
+  assert.equal(images.length,imageCount,'finishing a background batch must not recreate drawing storage');
+  map.suspended=false;map.ensureTiles();assert.equal(jobs.length,64,'resume reuses completed samples');
+});
+
 test('quality allocation refines an existing preview while other tiles still need coverage',async t=>{
   const {map}=setup(t),jobs=[];map.allocation=50;map.allocationWorkers=4;map.tileConcurrency=4;
   map.bounds=()=>({minX:0,minZ:0,maxX:4096,maxZ:512});
@@ -71,9 +85,11 @@ test('the same viewport gets a labelled preview then exact tiles for every dimen
     const {map,queries,images,progress}=setup(t,dimension);
     map.ensureTiles();await settle(map);
     assert.equal(queries[0].width,64);assert.equal(queries[0].step,8);assert.equal(images[0].width,64);
+    assert.equal(queries[0].preview,true);
     assert.equal(map.isFullyLoaded(),false);assert.equal(map.biomeAt(300,300),0);
     map.ensureTiles();await settle(map);
     assert.ok(progress.some(p=>p.previews===1));assert.equal(queries[1].width,128);assert.equal(queries[1].step,4);
+    assert.equal(queries[1].preview,undefined);
     assert.equal(map.biomeAt(300,300),1);assert.equal(map.isFullyLoaded(),true);
     map.ensureTiles();assert.equal(queries.length,2);assert.equal(progress.at(-1).remaining,0);
   }

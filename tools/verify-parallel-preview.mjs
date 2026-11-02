@@ -33,7 +33,7 @@ try {
   assert.equal(threads.length,parallelism);
   let pixels=0;
   for(let i=0;i<queries.length;i++) {
-    const expected=await findProvider(installed,queries[i].dimension,'sampleBiomes').sampleBiomes(queries[i]);
+    const expected=await findProvider(installed,queries[i].dimension,'sampleBiomes',queries[i].config).sampleBiomes(queries[i]);
     assert.deepEqual([...values[i]].map(id=>biomeRegistry.at(id).key),[...expected].map(id=>referenceRegistry.at(id).key));pixels+=expected.length;
   }
   pool.setParallelism(1);pool.reset();

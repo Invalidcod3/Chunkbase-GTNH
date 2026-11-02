@@ -105,14 +105,14 @@ export class GpuCompute {
         ||Math.ceil(plan.count/64)>d.limits.maxComputeWorkgroupsPerDimension)throw new Error('GPU limits');
       const params=buffer(plan.params.byteLength,136),input=buffer(plan.input.byteLength,136),output=buffer(bytes,132),read=buffer(bytes,9);
       d.queue.writeBuffer(params,0,plan.params);d.queue.writeBuffer(input,0,plan.input);
-      const entries=[params,input,output].map((b,binding)=>({binding,resource:{buffer:b}})).filter(e=>plan.kernel==='end'||e.binding!==1);
+      const entries=[params,input,output].map((b,binding)=>({binding,resource:{buffer:b}})).filter(e=>plan.kernel==='end'||plan.usesInput||e.binding!==1);
       const bind=d.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries});
       const encoder=d.createCommandEncoder(),pass=encoder.beginComputePass();
       pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(plan.count/64));pass.end();
       encoder.copyBufferToBuffer(output,0,read,0,bytes);d.queue.submit([encoder.finish()]);
       await deadline(read.mapAsync(1));
       const values=new Uint32Array(read.getMappedRange()).slice();read.unmap();
-      if(values.length!==plan.count||values.some(v=>!validComputeValue(plan.kernel,v)))throw new Error('Invalid GPU output');
+      if(values.length!==plan.count||values.some(v=>!(plan.validate?plan.validate(v):validComputeValue(plan.kernel,v))))throw new Error('Invalid GPU output');
       return values;
     } finally {
       for(const b of buffers)b.destroy();
@@ -131,6 +131,12 @@ export class GpuCompute {
     check(signal);
     if(generation!==this.generation)return null;
     try {
+      if(plan.shader&&!this.pipelines[plan.kernel]){
+        const module=this.device.createShaderModule({code:plan.shader});
+        const pipeline=await deadline(this.device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint:plan.kernel}}));
+        check(signal);if(generation!==this.generation)return null;
+        this.pipelines[plan.kernel]=pipeline;
+      }
       const data=await this.dispatch(plan);check(signal);
       if(generation!==this.generation)return null;
       if(!this.verified.has(plan.kernel)) {

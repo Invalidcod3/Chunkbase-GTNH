@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {surfaceStructures,validateSurfaceProfile,rogueTower} from '../dist/engine/surface-structures.js';
+import {roguelikeTypes,markerTypeKey} from '../dist/engine/catalog.js';
 const setting={weight:1,names:null,tags:null,whitelist:null,tower:'PLAINS'};
 const profile={schemaVersion:1,thaumcraft:{genAura:true,genStructure:true,genTrees:true,genCinnibar:false,genAmber:false,genInfusedStone:false,nodeRarity:5,dimensionBlacklist:-1},roguelike:{natural:true,novelty:true,frequency:10,base:setting,builtin:[setting],custom:[],blacklist:[],whitelist:[0]},biomes:{1:{name:'Test',tags:['PLAINS'],blacklist:-1,greatwood:.3,silverwood:true,hotSand:false,temple:null}}};
 const q={seed:'9007199254740993',dimension:'overworld',bounds:{minX:-513,minZ:-257,maxX:511,maxZ:767}};
@@ -16,6 +17,19 @@ test('disabled layers skip terrain work while hiding one TC layer preserves late
  const all=await surfaceStructures(q,()=>1,profile);
  const filtered=await surfaceStructures({...q,excludedKinds:['THAUMCRAFT_AURA_NODE']},()=>1,profile);
  assert.deepEqual(filtered,all.filter(d=>d.kind!=='THAUMCRAFT_AURA_NODE'));
+});
+
+test('hidden Rogue subtypes skip sampling only when every configured tower is hidden',async()=>{
+ const tc=['THAUMCRAFT_AURA_NODE','THAUMCRAFT_ELDRITCH_ALTAR'],keys=roguelikeTypes.map(t=>t.key);
+ assert.deepEqual(await surfaceStructures({...q,excludedKinds:[...tc,...keys]},()=>{throw Error('Unnecessary terrain');},profile),[]);
+ const p=structuredClone(profile);p.roguelike.builtin.push({...setting,tower:'DESERT'});
+ const all=await surfaceStructures({...q,excludedKinds:tc},()=>1,p);
+ const plains=markerTypeKey({kind:'ROGUELIKE_DUNGEON',subtype:'PLAINS'});
+ assert.ok(all.some(m=>m.subtype==='PLAINS'));assert.ok(all.some(m=>m.subtype==='DESERT'));
+ assert.deepEqual(await surfaceStructures({...q,excludedKinds:[...tc,plains]},()=>1,p),all.filter(m=>m.subtype!=='PLAINS'));
+ p.roguelike.custom=[{...setting,tower:'CUSTOM_UNKNOWN'}];
+ const custom=await surfaceStructures({...q,excludedKinds:[...tc,...keys]},()=>1,p);
+ assert.ok(custom.length);assert.ok(custom.every(m=>m.subtype==='CUSTOM_UNKNOWN'));
 });
 test('unknown biome and cancellation fail explicitly; configuration stays immutable',async()=>{
  const p=validateSurfaceProfile(profile),before=JSON.stringify(p),control=new AbortController();

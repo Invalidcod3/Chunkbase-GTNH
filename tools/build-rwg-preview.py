@@ -288,6 +288,9 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
     for p in packs:p['environmentId']=environment_id
     display_revision={'source':json.loads((ROOT/'tools/desktop-display/manifest.json').read_text('utf-8')),'paletteSha256':palette_hash,'namesSha256':digest(ROOT/'tools/dimension-names.json')}
     (out/'display-revision.json').write_text(json.dumps(display_revision,ensure_ascii=False,indent=2),'utf-8')
+    bundled=json.loads((ROOT/'dist/packs/registry.json').read_text('utf-8'))['packs']
+    bundled_ids={p['id'] for p in bundled}
+    packs=[p for p in packs if p['id'] not in bundled_ids]+bundled
     (out/'packs/registry.json').write_text(json.dumps({'schemaVersion':1,'packs':packs},ensure_ascii=False,indent=2),'utf-8')
     (out/'build-info.json').write_text(json.dumps({'schemaVersion':1,'type':'private-calibrated','environment':'GTNH 2.9.0-beta-3 / captured local instance','environmentId':environment_id,'options':{'resources':resources,'surface':surface,'endAsteroids':asteroids,'twilight':twilight,'dungeons':dungeons,'space':space}},indent=2),'utf-8')
     (out/'cpu-optimization.json').write_text(json.dumps({'schemaVersion':1,'engines':optimized},indent=2),'utf-8')

@@ -8,7 +8,7 @@
 - `private-packs/amidst-gtnh-rwg-local-preview.zip`：当前实例的本地校准包。包括 RWG、资源、暮色、刷怪笼、扩展维度、出生点等已通过校准的内容。当前环境为 GTNH 2.9.0-beta-3；不自动公开发布。
 - `artifacts/amidst-gtnh-web-source.zip`：可修改源码、测试和构建工具；不含私有采集数据、游戏文件或本机编译依赖。
 
-每个 ZIP 解压到独立目录。Windows 安装 Node.js 后双击 `Start.cmd`，它会启动只绑定本机的 HTTP 服务并打开浏览器；关闭启动窗口即停止服务。也可执行 `node start-local.mjs`，打开输出的地址。仍不支持双击 `index.html`，无需为 `file://` 改写生成器。
+每个 ZIP 解压到独立目录。Windows 安装符合 [Node.js 版本要求](../README.md#本地开发) 的版本后双击 `Start.cmd`，它会启动只绑定本机的 HTTP 服务并打开浏览器；关闭启动窗口即停止服务。也可执行 `node start-local.mjs`，打开输出的地址。仍不支持双击 `index.html`，无需为 `file://` 改写生成器。
 
 启动器优先使用固定端口 4177，已占用时使用系统分配的端口，也可通过 `PORT` 环境变量指定。浏览器偏好按来源保存；固定地址可以稳定保留偏好。现有开发预览仍是 4175。
 
