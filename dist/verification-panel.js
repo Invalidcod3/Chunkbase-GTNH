@@ -23,9 +23,10 @@ const descriptions={
   observedPartial:['按已确认的实机结果排序，部分顺序待核实','Ranked by confirmed in-game replays. Some orders remain unresolved.'],
 };
 
-export function createVerificationPanel(panel,view,{request,getWorld,getLanguage,markerName,markerIcon}) {
+export function createVerificationPanel(panel,view,{request,copy,getWorld,getLanguage,markerName,markerIcon}) {
   const closeButton=panel.querySelector('button.close'),list=panel.querySelector('ol');
   const status=panel.querySelector('.verification-status'),target=panel.querySelector('.verification-target');
+  const copyActions=panel.querySelector('template');
   const cache=new Map();
   let active,pending;
 
@@ -76,8 +77,10 @@ export function createVerificationPanel(panel,view,{request,getWorld,getLanguage
       for(const point of result.options) {
         const item=document.createElement('li');
         const row=document.createElement(point?'button':'span');
+        item.append(row);
         if(point) {
           row.type='button';
+          row.className='verification-locate';
           const src=markerIcon(point);
           if(src){const icon=document.createElement('img');icon.src=src;icon.alt='';row.append(icon);}
           const name=document.createElement('span'),coords=document.createElement('span');
@@ -87,10 +90,19 @@ export function createVerificationPanel(panel,view,{request,getWorld,getLanguage
           coords.className='verification-coordinates';row.append(name,coords);
           row.title=zh?'在地图上定位':'Locate on map';
           row.onclick=()=>{active.anchor=point;view.goto(point.x,point.z);};
+          const actions=copyActions.content.cloneNode(true);
+          for(const button of actions.querySelectorAll('button')) {
+            const teleport=button.dataset.copy==='tp';
+            const label=teleport?(zh?'复制 TP 指令':'Copy TP command'):(zh?'复制坐标':'Copy coordinates');
+            button.title=label;
+            button.setAttribute('aria-label',label+' · '+name.textContent+' · '+coords.textContent);
+            button.onclick=()=>copy(mapCoordinateText(point,teleport));
+          }
+          item.append(actions);
           if(active.mode==='STRUCTURE' && (point.x!==marker.x || point.z!==marker.z))displaced.push(point);
         } else if(hasCandidate)row.textContent=zh?'概率不刷新':'May not generate';
         else row.textContent=zh?'不刷新':'Does not generate';
-        item.append(row);list.append(item);
+        list.append(item);
       }
     }
     status.hidden=!status.textContent;

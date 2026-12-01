@@ -36,4 +36,7 @@ test('map copy actions use block coordinates and preserve Y when height is unkno
   assert.equal(mapCoordinateText(dungeon), '-8, 0, 12');
   assert.equal(mapCoordinateText(dungeon,true), '/tp -8 0 12');
   assert.equal(mapCoordinateText({kind:'WORLD_SPAWN',x:0,y:67,z:0},true), '/tp 0 67 0');
+  const puzzle={kind:'LOOTGAMES_DUNGEON',subtype:'',x:-72,y:60,z:-328};
+  assert.equal(mapCoordinateText(puzzle), '-72, 60, -328');
+  assert.equal(mapCoordinateText(puzzle,true), '/tp -72 60 -328');
 });

@@ -147,7 +147,7 @@ const view = new MapView($("map-canvas"), {
   },
 });
 view.verification=createVerificationPanel($('verification-panel'),view,{
-  request,getWorld:()=>({seed,dimension,config}),getLanguage:()=>language,markerName,markerIcon,
+  request,copy:copyMapText,getWorld:()=>({seed,dimension,config}),getLanguage:()=>language,markerName,markerIcon,
 });
 const mapMenu = createMapContextMenu($('map-context-menu'), view, {
   copy:copyMapText, reload:()=>loadWorld({reload:true}), getLanguage:()=>language,

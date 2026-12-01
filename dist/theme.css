@@ -44,7 +44,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .map-menu-heading strong {overflow-wrap:anywhere; font-weight:600}
 .map-menu-heading img, .map-menu-heading .ui-icon, .map-context-menu svg {width:18px; height:18px; flex:none}
 .map-menu-heading img {object-fit:contain; image-rendering:pixelated}
-.map-context-menu svg {fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.map-context-menu svg,.verification-panel [data-copy] svg {fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
 .map-context-menu button {width:100%; text-align:left; color:inherit; background:transparent; border:0; border-radius:3px}
 .map-context-menu button:enabled:hover, .map-context-menu button:focus-visible {background:#444e63; outline-offset:-2px}
 .map-context-menu hr {margin:4px 5px; border-top-color:var(--line); opacity:.65}
@@ -344,8 +344,11 @@ dialog{--border:#c9cec7;--accent:#426846;color:#263128;color-scheme:light}
 .verification-status{color:#c1c8d5;font-size:12px;margin:4px 0}
 .verification-panel ol{margin:8px 0 0;padding:0;list-style:none;border-top:1px solid #ffffff26}
 .verification-panel ol:empty{display:none}
-.verification-panel li>button,.verification-panel li>span{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 6px;text-align:left}
-.verification-panel li>button{border:0;background:transparent;color:inherit}
+.verification-panel li{display:flex;align-items:center;gap:2px;margin-top:4px}
+.verification-panel .verification-locate,.verification-panel li>span{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;flex:1;min-width:0;min-height:30px;padding:4px 6px;text-align:left;overflow-wrap:anywhere}
+.verification-panel li>button{margin:0;border:0;background:transparent;color:inherit}
 .verification-panel li>button:hover,.verification-panel li>button:focus-visible{background:#ffffff20}
+.verification-panel [data-copy]{display:grid;place-items:center;flex:none;width:26px;height:30px;padding:0}
+.verification-panel [data-copy] svg{width:16px;height:16px}
 .verification-panel li img{width:18px;height:18px;object-fit:contain;image-rendering:pixelated}
-.verification-panel .verification-coordinates{margin-left:auto;font-variant-numeric:tabular-nums;color:#d6deea;white-space:nowrap}
+.verification-panel .verification-coordinates{margin-left:auto;font-variant-numeric:tabular-nums;color:#d6deea;text-align:right}
