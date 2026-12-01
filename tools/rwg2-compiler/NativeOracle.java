@@ -41,6 +41,10 @@ public class NativeOracle {
                         target.methods.set(i,original);count++;break;
                     }
                 }
+                // javac numbers the river carver lambda differently after unrelated population methods are sliced out.
+                for(MethodNode original:nativeNode.methods)if(original.name.startsWith("lambda$hasOpenJunctionWater$")
+                        &&target.methods.stream().noneMatch(m->m.name.equals(original.name)&&m.desc.equals(original.desc)))
+                    target.methods.add(original);
                 ClassWriter writer=new ClassWriter(ClassWriter.COMPUTE_MAXS);target.accept(writer);
                 Path out=output.resolve(name);Files.createDirectories(out.getParent());Files.write(out,writer.toByteArray());
             }

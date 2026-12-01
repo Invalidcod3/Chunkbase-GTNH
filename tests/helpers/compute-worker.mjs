@@ -3,8 +3,9 @@
 import {parentPort,workerData} from 'node:worker_threads';
 import {readFile} from 'node:fs/promises';
 const queued=[];
-globalThis.self={postMessage:(data,transfer)=>parentPort.postMessage(data,transfer)};
+globalThis.self={name:workerData?.name,postMessage:(data,transfer)=>parentPort.postMessage(data,transfer)};
 globalThis.fetch=async url=>{
+  if(workerData?.traceFetch)parentPort.postMessage({fetch:new URL(url).pathname});
   try {const source=await readFile(url,'utf8');return {ok:true,json:async()=>JSON.parse(source)};}
   catch{return {ok:false,status:404};}
 };

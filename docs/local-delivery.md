@@ -16,6 +16,8 @@
 
 ## 在已有采集工作区重建
 
+统一入口为 `python tools/worldgen-workflow.py`，提供环境检查、执行计划、隔离采集/编译/校准、完整打包及中断恢复，见 [统一工作流](worldgen-workflow.md)。以下保留单步骤维护命令。
+
 基础包：`node tools/build.mjs`。
 
 完整本地包：

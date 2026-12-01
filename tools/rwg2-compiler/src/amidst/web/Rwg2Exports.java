@@ -15,6 +15,8 @@ import rwg2.biomes.realistic.ocean.RealisticBiomeIslandVolcano;
 
 public class Rwg2Exports {
     private static ChunkManagerRealistic manager;
+    private static ChunkManagerRealistic oreManager;
+    private static long oreSeed;
     private static ChunkGeneratorRealistic generator;
     private static boolean initialized;
     private static long seed;
@@ -133,6 +135,55 @@ public class Rwg2Exports {
             ((RealisticBiomeIslandVolcano)Support.volcanoIsland).generateMagmaChamber(generator.chunkBlocks,generator.chunkMetadata,cx,cz,manager);
         LavaCaveLandmark.generate(generator.chunkBlocks,generator.chunkMetadata,cx,cz,manager,generator.perlin,generator.cell);
     }
+    // Before population: retain block identities for structure-specific material checks.
+    @JSExport public static short[] structureBlocks(int cx,int cz){
+        underground(cx,cz);
+        short[] result=new short[65536];
+        for(int i=0;i<result.length;i++){
+            Block block=generator.chunkBlocks[i];
+            result[i]=(short)(block==null?Blocks.air.id:block.id);
+        }
+        return result;
+    }
+    // Thaumcraft's five ring probes, centre first so a water surface can exit early.
+    private static final int[][] altarProbes={{0,0},{-3,-3},{3,0},{3,3},{0,3}};
+    private static Block surfaceBlock(int x,int y,int z){
+        if(y<0 || y>255)return Blocks.air;
+        Block block=generator.chunkBlocks[(((x&15)*16+(z&15))*256)+y];
+        return block==null?Blocks.air:block;
+    }
+    // 0 leaves the candidate visible, 1 indicates water, 2 indicates missing support.
+    // Steep solid ground and other materials are left to the point verifier.
+    @JSExport public static int altarSurface(int x,int z){
+        boolean[] checked=new boolean[altarProbes.length];
+        int base=255;
+        for(int i=0;i<altarProbes.length;i++){
+            if(checked[i])continue;
+            int cx=(x+altarProbes[i][0])>>4,cz=(z+altarProbes[i][1])>>4;
+            replay(cx,cz,true); // Surface replacement only; no underground or population pass.
+            if(i==0){
+                while(base>=0){
+                    Block top=surfaceBlock(x,base,z);
+                    if(top!=Blocks.air && top!=Blocks.snow_layer)break;
+                    base--;
+                }
+                if(base<0)return 2;
+            }
+            for(int j=i;j<altarProbes.length;j++){
+                int xx=x+altarProbes[j][0],zz=z+altarProbes[j][1];
+                if((xx>>4)!=cx || (zz>>4)!=cz)continue;
+                checked[j]=true;
+                int y=base;
+                while(y<=base+2 && surfaceBlock(xx,y,zz)!=Blocks.air)y++;
+                if(y>base+2)continue;
+                Block support=surfaceBlock(xx,y-1,zz);
+                if(support==Blocks.snow_layer)support=surfaceBlock(xx,y-2,zz);
+                if(support==Blocks.water || support==Blocks.flowing_water)return 1;
+                if(support==Blocks.air)return 2;
+            }
+        }
+        return 0;
+    }
     @JSExport public static byte[] mask(int cx,int cz){
         underground(cx,cz);byte[] result=new byte[65536];
         for(int i=0;i<result.length;i++){Block b=generator.chunkBlocks[i];result[i]=(byte)(b==null||b==Blocks.air?1:b.getMaterial().isSolid()?0:2);}
@@ -142,6 +193,22 @@ public class Rwg2Exports {
         int cx=Math.floorDiv(x,16),cz=Math.floorDiv(z,16);long key=((long)cx<<32)^(cz&0xffffffffL);
         if(!heightCache.containsKey(key))replay(cx,cz,true);
         return heightCache.get(key)[(x&15)*16+(z&15)];
+    }
+    // Single-column, unblended RWG2 noise. Do not generate or replace any blocks.
+    @JSExport public static float oreTerrainHeight(String worldSeed,int x,int z){
+        long requested=Long.parseLong(worldSeed);
+        ChunkManagerRealistic terrain=manager;
+        if(terrain==null || requested!=seed){
+            if(oreManager==null || requested!=oreSeed){
+                if(!initialized){BaseBiomes.load();Support.init();initialized=true;}
+                oreManager=new ChunkManagerRealistic(requested,true);
+                oreSeed=requested;
+            }
+            terrain=oreManager;
+        }
+        // A volcano can rise above its underlying biome's noise surface.
+        if(terrain.getVolcanoVicinityCoordinates(x,z)!=Long.MIN_VALUE)return 255;
+        return terrain.getNoiseAt(x,z);
     }
     @JSExport public static int[] surfaces(int cx,int cz){
         underground(cx,cz);int[] result=new int[1024];
@@ -167,8 +234,8 @@ public class Rwg2Exports {
                 result[0]=1;result[1]=x;result[2]=z;
             }
         }
-        int[] river=(parts&2)!=0?rwg2.support.LandmarkDecorations.findJunctionCenter(manager,cx*16,cz*16):null;
-        if(river!=null&&Math.floorDiv(river[0],16)==cx&&Math.floorDiv(river[1],16)==cz){result[3]=1;result[4]=river[0];result[5]=river[1];}
+        int[] river=(parts&2)!=0?RiverLandmark.find(manager,cx*16,cz*16):null;
+        if(river!=null&&Math.floorDiv(river[0],16)==cx&&Math.floorDiv(river[1],16)==cz){result[3]=RiverLandmark.kind(manager,generator,seed,river[0],river[1]);result[4]=river[0];result[5]=river[1];}
         return result;
     }
     @JSExport public static int riverCandidateMask(int cx,int cz){return manager.mapRiverCandidates(cx*16,cz*16);}
@@ -220,6 +287,8 @@ public class Rwg2Exports {
         for(String s:new String[]{"0","-47","9007199254740993","-9223372036854775808","-863592958400900545"}){
             configure(s);
             List<int[]> points=new ArrayList<>(Arrays.asList(new int[][]{{0,0},{-1,2},{87,-143},{-192,75},{250,250},{-311,-223},{1001,-2049}}));
+            // Per-continent Tainted Land in 2.0.9, Jungle Canyon in 2.0.6.
+            if (seed==0 && args.length>1 && "2.0.9".equals(args[1])) points.add(new int[]{448,-904});
             rwg2.util.ContinentalNoise continents=new rwg2.util.ContinentalNoise(seed^0x6A09E667F3BCC909L);
             for(int type=0;type<2;type++){
                 long center=Long.MIN_VALUE;
@@ -232,7 +301,7 @@ public class Rwg2Exports {
             if(details){
                 int[] river=null;
                 for(int x=-12000;x<=12000&&river==null;x+=32)for(int z=-12000;z<=12000&&river==null;z+=32)
-                    if(manager.getRiverJunctionStrength(x,z)>.35f)river=rwg2.support.LandmarkDecorations.findJunctionCenter(manager,x,z);
+                    if(manager.getRiverJunctionStrength(x,z)>.35f)river=RiverLandmark.find(manager,x,z);
                 if(river==null)throw new IllegalStateException("No river junction fixture");
                 for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)points.add(new int[]{Math.floorDiv(river[0],16)+dx,Math.floorDiv(river[1],16)+dz});
             }

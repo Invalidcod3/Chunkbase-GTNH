@@ -10,7 +10,7 @@
 
 ## 模组与图标
 
-RWG2 Smooth 的浏览器地形函数来自 [GTNewHorizons/Realistic-World-Gen-2 2.0.6](https://github.com/GTNewHorizons/Realistic-World-Gen-2/tree/2.0.6) 的噪声、群系选择、地形与地表算法，保留原作者及 GTNH 维护者的权利。移植适配与重建脚本位于源码包的 `tools/rwg2-compiler/`、`tools/compile-rwg2.py`；固定输入和生成文件的 SHA-256 位于 `packs/rwg2/provenance.json`。不包含 Minecraft 或模组 JAR。
+RWG2 Smooth 的浏览器地形函数来自 [GTNewHorizons/Realistic-World-Gen-2 2.0.6](https://github.com/GTNewHorizons/Realistic-World-Gen-2/tree/2.0.6)  和 [2.0.9](https://github.com/GTNewHorizons/Realistic-World-Gen-2/tree/2.0.9) 的噪声、群系选择、地形与地表算法，保留原作者及 GTNH 维护者的权利。移植适配与重建脚本位于源码包的 `tools/rwg2-compiler/`、`tools/compile-rwg2.py`；固定输入和生成文件的 SHA-256 分别位于 `packs/rwg2/provenance.json` 与 `packs/rwg2-209/provenance.json`。不包含 Minecraft 或模组 JAR。
 
 RWG2 出生点使用种子估算；海底神殿、天然传送门、洞室 LootGames、Roguelike／Thaumcraft 与刷怪笼使用本地 Amidst-GTNH v0.4 系列的候选规则。新增海底神殿、下界门和暮色罂粟图标沿用该项目素材。地表、洞穴和地标计算通过固定原始 JAR 方法的离线重放对照，不代表运行中世界或已有存档实测。
 
@@ -44,7 +44,7 @@ Chunkbase NH 页面主题来自维护者提供的 Illustrator / PDF 设计。NH 
 
 ## 实际支持边界
 
-RWG2 Smooth：按 GTNH 2.9.0、RWG2 2.0.6 的默认大陆参数与 Perlin 噪声重放群系底图，含海岸、河流、火山和熔岩洞标记群系。首屏先显示原生群系选择预览，再细化为地形/地表结果；预览边界可能变化。已接入种子出生点估算、要塞、矿井、Village Names 村庄与海底神殿、天然传送门、洞室 LootGames、Roguelike／Thaumcraft 地表结构及刷怪笼候选。相关地形检查使用 RWG2 引擎，不回退到 Alpha 地形。固定样本通过 JVM 与原始 JAR 方法字节码对照；这不等同于完整游戏世界实测。
+RWG2 Smooth：按所选 GTNH 2.9.0（RWG2 2.0.6）或 2.9.1（RWG2 2.0.9）的默认大陆参数与 Perlin 噪声重放群系底图，含海岸、河流、火山和熔岩洞标记群系。首屏先显示原生群系选择预览，再细化为地形/地表结果；预览边界可能变化。已接入种子出生点估算、要塞、矿井、Village Names 村庄与海底神殿、天然传送门、洞室 LootGames、Roguelike／Thaumcraft 地表结构及刷怪笼候选。相关地形检查使用 RWG2 引擎，不回退到 Alpha 地形。固定样本通过 JVM 与原始 JAR 方法字节码对照；这不等同于完整游戏世界实测。
 
 已接入：末地圆形示意底图；月球及部分星球的单一生物群系；HEE 岛屿和塔、混沌岛、主世界要塞/矿井、月球村庄/地牢、火星洞穴及部分星球地牢预测。
 

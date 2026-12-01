@@ -4,12 +4,13 @@ import {refineBiomeTile} from '../dist/tile-refinement.js';
 import {createRwgProvider} from '../dist/engine/rwg-provider.js';
 
 test('compact refinement preserves an odd-sized clipped raster and publishes incremental exact blocks',async()=>{
-  const q={seed:'0',dimension:'overworld',x:-11,z:19,width:35,height:21,step:32},calls=[],progress=[];
+  const q={seed:'0',dimension:'overworld',x:-11,z:19,width:35,height:21,step:32},calls=[],progress=[],regions=[];
   const data=await refineBiomeTile(async(action,p)=>{
     calls.push(p);return Uint16Array.from({length:p.width*p.height},(_,i)=>(p.x+Math.floor(i%p.width)*p.step-p.z-Math.floor(i/p.width)*p.step)&65535);
-  },q,{}, {onProgress:d=>progress.push(d.slice())});
+  },q,{}, {onProgress:(d,region)=>{progress.push(d.slice());regions.push(region);}});
   assert.equal(calls.length,6);assert.ok(calls.every(p=>p.width*p.height<=256));
   assert.equal(progress.length,6);assert.notDeepEqual(progress[0],data);
+  assert.deepEqual(regions.at(-1),{x:32,y:16,width:3,height:5});
   assert.deepEqual(data,Uint16Array.from({length:q.width*q.height},(_,i)=>(q.x+i%q.width*q.step-q.z-Math.floor(i/q.width)*q.step)&65535));
 });
 

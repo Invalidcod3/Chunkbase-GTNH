@@ -11,6 +11,9 @@
     <link rel="icon" type="image/svg+xml" href="./assets/ui/nh-logo.svg" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./theme.css" />
+    <link rel="modulepreload" href="./page-language.js" />
+    <link rel="modulepreload" href="./notice-diagram.js" />
+    <script type="module" src="./startup-notices.js"></script>
   </head>
   <body>
     <header class="toolbar">
@@ -35,10 +38,21 @@
     </header>
     <div class="workspace">
       <main id="map" aria-label="地图预览">
-        <canvas id="map-canvas" tabindex="0" aria-label="地图，可用方向键移动，加减键缩放"></canvas>
+        <canvas id="map-canvas" tabindex="0" aria-haspopup="menu" aria-controls="map-context-menu" aria-label="地图，可用方向键移动，加减键缩放"></canvas>
+        <div id="map-loading" class="map-panel" role="status" aria-atomic="true">
+          <div class="loading-message">
+            <strong data-i18n="loadingMap">正在加载地图…</strong>
+            <span data-i18n="loadingMapHint">首次打开需要下载数据包，准备好后会自动出图。</span>
+          </div>
+          <div class="loading-error">
+            <strong data-i18n="mapLoadFailed">地图资源加载失败</strong>
+            <a href="" data-i18n="reloadMap">重新加载页面</a>
+          </div>
+        </div>
         <div class="map-top">
           <section class="map-panel map-heading" hidden><strong id="map-title">末地</strong><span id="mode-note">按全新末地预测</span></section>
           <div class="map-status">
+            <div id="render-frozen-status" role="status" class="map-panel" hidden>渲染已冻结</div>
             <div id="progress" role="status" class="map-panel" hidden>计算中…</div>
             <div id="map-quality" role="status" class="map-panel" hidden></div>
             <div id="marker-error" class="map-panel" role="status" hidden></div>
@@ -50,6 +64,13 @@
           <div class="detail-heading"><img id="detail-icon" alt="" hidden /><strong id="detail-title"></strong></div>
           <button id="copy-coordinates" title="复制坐标" aria-label="复制坐标">⧉</button>
           <details id="detail-extra"><summary title="更多信息" aria-label="更多信息">⋯</summary><div id="detail-content"></div></details>
+        </section>
+        <section id="verification-panel" class="map-panel detail verification-panel" aria-labelledby="verification-title" hidden>
+          <button type="button" class="close" aria-label="关闭核查结果">×</button>
+          <strong id="verification-title" data-i18n="verificationTitle">核查结果</strong>
+          <div class="verification-target"></div>
+          <div class="verification-status" role="status"></div>
+          <ol></ol>
         </section>
         <div class="zoom-controls map-panel">
           <button id="zoom-in" aria-label="放大" title="放大">+</button>
@@ -69,7 +90,7 @@
         </div>
       </main>
       <button id="sidebar-reopen" class="sidebar-reopen icon-button" aria-expanded="false" aria-controls="sidebar-content" aria-label="展开筛选面板" aria-hidden="true" tabindex="-1" inert><span class="ui-icon collapse" aria-hidden="true"></span></button>
-      <aside id="filter-panel" class="filter-panel" aria-label="筛选面板">
+      <aside id="filter-panel" class="filter-panel" data-initializing aria-label="筛选面板">
         <div class="sidebar-heading"><button id="sidebar-toggle" class="icon-button" aria-expanded="true" aria-controls="sidebar-content" title="收起筛选面板"><span class="ui-icon collapse" aria-hidden="true"></span></button><strong data-i18n="filterPanel">筛选面板</strong></div>
         <div id="sidebar-content" class="sidebar-content">
           <div class="filter-scroll">
@@ -100,7 +121,9 @@
                 <label class="filter-row"><input type="checkbox" id="show-biomes" checked /><span class="filter-symbol"><span class="ui-icon check" aria-hidden="true"></span></span><span data-i18n="showBiomeMap">显示生物群系底图</span></label>
                 <label class="filter-row"><input type="checkbox" id="biome-highlight" /><span class="filter-symbol"><span class="ui-icon check" aria-hidden="true"></span></span><span id="biome-highlight-label">启用生物群系筛选</span></label>
                 <div class="biome-controls">
-                  <input id="biome-search" type="search" placeholder="搜索生物群系…" aria-label="搜索生物群系" />
+                  <input id="biome-search" type="search" placeholder="搜索生物群系/植被..." aria-label="搜索生物群系或植被" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="biome-suggestions" autocomplete="off" spellcheck="false" />
+                  <div id="biome-suggestions" class="biome-suggestions" role="listbox" aria-label="生物群系与植被候选" hidden></div>
+                  <p id="biome-search-status" class="biome-search-status muted" role="status" hidden></p>
                   <div class="filter-actions"><button id="biomes-all" type="button" data-i18n="selectAll">全选</button><button id="biomes-none" type="button" data-i18n="selectNone">全不选</button></div>
                 </div>
                 <div id="biome-filters"></div>
@@ -110,11 +133,27 @@
           </div>
           <footer class="sidebar-tools">
             <span id="count">0 个结构</span>
-            <button id="spawn" data-i18n="spawn">世界出生点</button>
+            <div class="button-row map-actions"><button id="spawn" data-i18n="spawn">世界出生点</button><button id="freeze-render" type="button" aria-pressed="false" aria-describedby="render-frozen-status">冻结渲染</button></div>
             <div class="button-row" hidden><button id="export-open" data-i18n="export">导出</button><button id="screenshot" data-i18n="screenshot">保存地图 PNG</button></div>
           </footer>
         </div>
       </aside>
+    </div>
+    <div id="map-context-menu" class="select-popup map-context-menu" role="menu" aria-labelledby="map-menu-title" hidden>
+      <div class="map-menu-heading"><span class="ui-icon pin" aria-hidden="true"></span><img alt="" hidden /><strong id="map-menu-title"></strong></div>
+      <hr role="separator" />
+      <button type="button" role="menuitem" tabindex="-1" data-action="copy"><svg aria-hidden="true"><use href="./assets/ui/map-actions.svg#copy"></use></svg><span data-i18n="menuCopy">复制</span></button>
+      <button type="button" role="menuitem" tabindex="-1" data-action="tp"><svg aria-hidden="true"><use href="./assets/ui/map-actions.svg#terminal"></use></svg><span data-i18n="menuTeleport">复制 TP 指令</span></button>
+      <div data-verification role="group" hidden>
+        <hr role="separator" />
+        <button type="button" role="menuitem" tabindex="-1" data-action="verify"><svg aria-hidden="true"><use href="./assets/ui/map-actions.svg#inspect"></use></svg><span data-i18n="menuVerify">核查</span></button>
+      </div>
+      <hr role="separator" />
+      <button type="button" role="menuitem" tabindex="-1" data-action="in"><svg aria-hidden="true"><use href="./assets/ui/map-actions.svg#zoom-in"></use></svg><span data-i18n="menuZoomIn">放大</span></button>
+      <button type="button" role="menuitem" tabindex="-1" data-action="out"><svg aria-hidden="true"><use href="./assets/ui/map-actions.svg#zoom-out"></use></svg><span data-i18n="menuZoomOut">缩小</span></button>
+      <button type="button" role="menuitem" tabindex="-1" data-action="origin"><svg aria-hidden="true"><use href="./assets/ui/map-actions.svg#origin"></use></svg><span data-i18n="menuOrigin">跳转至原点</span></button>
+      <button type="button" role="menuitem" tabindex="-1" data-action="reload"><svg aria-hidden="true"><use href="./assets/ui/map-actions.svg#reload"></use></svg><span data-i18n="menuReload">重载地图</span></button>
+      <button type="button" role="menuitem" tabindex="-1" data-action="freeze"><svg aria-hidden="true"><use href="./assets/ui/map-actions.svg#pause"></use></svg><span>冻结渲染</span></button>
     </div>
     <div id="toast" role="status" hidden></div>
     <dialog id="notice-dialog" aria-labelledby="notice-title">
@@ -122,9 +161,11 @@
         <h2 id="notice-title" data-i18n="noticeTitle" tabindex="-1" autofocus>使用须知</h2>
       </div>
       <section class="generator-notice" aria-label="RWG2 Smooth">
-        <p data-i18n="noticeRwg2">注意：GTNH 2.9.0 及以上的版本默认使用 RWG2 Smooth 算法，你可以在下面或者在设置里修改。</p>
+        <p data-i18n="noticeRwg2">GTNH 2.9.1 与 2.9.0 的 RWG2 Smooth 生成规则不同。请按要查看的区块生成时使用的游戏版本选择。</p>
         <label class="setting-row generator-setting" for="notice-overworld-generator"><span data-i18n="overworldGenerator">主世界生成模式</span><select id="notice-overworld-generator">
-          <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0+ 默认）</option>
+          <option value="" disabled hidden selected data-i18n="loadingGenerator">正在读取设置…</option>
+          <option value="rwg2-smooth-291" data-i18n="rwg2Smooth291">RWG2 Smooth（2.9.1+ 修正版）</option>
+          <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0）</option>
           <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（2.3.0~2.8.4）</option>
         </select></label>
       </section>
@@ -139,7 +180,7 @@
         <ul>
           <li data-i18n="noticeVillage">村庄：已修正 Village Names 的间距、群系筛选和原点排除半径。图标表示候选起始区块；建筑组装可能失败，修改模组版本或生成配置也可能使预测不适用。</li>
           <li data-i18n="noticeRoguelike">冒险地牢（Roguelike）：地图会重放选址、群系和入口类型，但不预生成入口周围的方块。陡坡、洞穴或水体会使游戏改试其他位置或放弃生成。</li>
-          <li data-i18n="noticeOres">矿脉：普通矿脉只重放首次抽选；实际放置还受高度、地形、岩石种类及失败重试影响，图标不代表该处一定存在该矿脉。靠近地表时，尤其需要核对地形和矿脉高度。</li>
+          <li data-i18n="noticeOres">矿脉：普通矿脉从首次抽选开始。开启地形估算时，已校准的矿脉表会对部分候选检查高度并尝试重抽。实际矿种还取决于可替换方块和周围区块的首次加载顺序。</li>
           <li data-i18n="noticeDungeon">原版刷怪笼地牢：实际点位附近的环境不满足生成条件时，地牢可能不会生成。</li>
         </ul>
       </section>
@@ -153,22 +194,69 @@
       </section>
       <p data-i18n="noticeConclusion">网页预测多数情况下可用，仍需游戏内核验。仅凭种子难以还原已有世界的全部生成历史与方块状态。</p>
       <p><span data-i18n="noticeDesktopBefore">如需更深入的种子核验，可使用 </span><a href="https://github.com/Invalidcod3/Amidst-GTNH" target="_blank" rel="noreferrer">Amidst-GTNH</a><span data-i18n="noticeDesktopAfter">。它支持批量导出坐标至旅行地图；连接同种子的游戏世界时，还可读取 Visual Prospecting 的已记录矿脉和已加载区块的群系数据，辅助核验。其他结构仍可能是预测候选。</span></p>
+      <section aria-labelledby="notice-verification-title">
+        <h3 id="notice-verification-title" data-i18n="noticeVerificationTitle">坐标核查</h3>
+        <p data-i18n="noticeVerificationHow">对地图上的坐标有疑问时，可以右键点击结构或矿脉图标，在菜单中选择「核查」，查看该点位的预测结果。</p>
+        <p data-i18n="noticeVerificationLimits">核查结果是对理想生成条件下点位的推测。区块生成顺序和周围地物都可能使点位发生偏移，最终请以游戏内的实际坐标为准。</p>
+        <div class="verification-examples">
+          <a href="./assets/releases/v0.3.0/map-context-menu.png" target="_blank" rel="noreferrer"><img src="./assets/releases/v0.3.0/map-context-menu.png" width="396" height="583" loading="lazy" alt="磁铁矿 &amp; 金的右键菜单 / Context menu for a magnetite and gold vein"></a>
+          <a href="./assets/releases/v0.3.0/ore-verification.png" target="_blank" rel="noreferrer"><img src="./assets/releases/v0.3.0/ore-verification.png" width="633" height="290" loading="lazy" alt="坐标（-696, -72）的矿脉核查结果 / Ore verification result at (-696, -72)"></a>
+        </div>
+      </section>
       <form method="dialog" class="notice-actions"><button value="close" data-i18n="noticeContinue">知道了，进入地图</button></form>
     </dialog>
     <dialog id="update-dialog" aria-labelledby="update-title">
       <div class="dialog-heading">
         <h2 id="update-title" data-i18n="updateTitle" tabindex="-1" autofocus>更新日志</h2>
       </div>
-      <p data-i18n="updateRwg2">ChunkBaseNH 已更新，现已支持 GTNH 2.9.0 添加的 RWG2 Smooth 算法。RWG-Alpha 算法依旧支持，根据你自己的世界类型，你可以在下方或设置内修改。</p>
-      <label class="setting-row generator-setting" for="update-overworld-generator"><span data-i18n="overworldGenerator">主世界生成模式</span><select id="update-overworld-generator">
-        <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0+ 默认）</option>
+      <section aria-labelledby="update-v030-title">
+        <h3 id="update-v030-title">v0.3.0</h3>
+        <p data-i18n="updateV030Intro">ChunkbaseNH v0.3.0 已更新，本次新增了地图右键菜单和坐标核查功能。</p>
+        <h4 data-i18n="updateV030Changes">更新内容</h4>
+        <ul>
+          <li data-i18n="updateV030Menu">右键菜单。在地图任意位置右键，即可复制坐标或 TP 指令、放大或缩小地图、跳转至原点、重载地图或冻结渲染。</li>
+          <li data-i18n="updateV030Verification">坐标核查。右键结构或矿脉图标，选择「核查」即可查看候选位置。支持地形核查的点位还会结合当地地形，进一步确认结构落点或矿脉类型。</li>
+        </ul>
+        <div class="verification-examples">
+          <a href="./assets/releases/v0.3.0/map-context-menu.png" target="_blank" rel="noreferrer"><img src="./assets/releases/v0.3.0/map-context-menu.png" width="396" height="583" loading="lazy" alt="磁铁矿 &amp; 金的右键菜单 / Context menu for a magnetite and gold vein"></a>
+          <a href="./assets/releases/v0.3.0/ore-verification.png" target="_blank" rel="noreferrer"><img src="./assets/releases/v0.3.0/ore-verification.png" width="633" height="290" loading="lazy" alt="坐标（-696, -72）的矿脉核查结果 / Ore verification result at (-696, -72)"></a>
+        </div>
+        <p><strong data-i18n="updateV030Ranking">如果核查结果不唯一，会按置信度从高到低排序。</strong></p>
+        <h4 data-i18n="updateV030Fixes">修复</h4>
+        <ul>
+          <li data-i18n="updateV030Cache">优化了渲染和缓存逻辑，缩放时可复用已加载的地图区域，避免重复加载。</li>
+          <li data-i18n="updateV030Screening">优化了部分结构的初筛算法。例如，邪术祭坛会提前排除水面和悬空的候选位置。</li>
+          <li data-i18n="updateV030Gpu">回退了部分会降低性能的 GPU 调度改动，保留现有 GPU 加速功能。后续版本会继续修复调度问题。</li>
+          <li data-i18n="updateV030Architecture">整理了部分底层模块，便于后续维护和功能开发。</li>
+        </ul>
+      </section>
+      <section id="update-v022" class="update-history" aria-labelledby="update-v022-title" hidden>
+        <h3 id="update-v022-title">v0.2.2</h3>
+        <p data-i18n="updateV022Intro">ChunkbaseNH v0.2.2 已更新，世界生成有较大改动，你可以在下方更换主世界生成模式：</p>
+        <p data-i18n="updateChangesTitle">更新内容：</p>
+        <ul><li data-i18n="updateV022Worldgen">已支持2.9.1的世界生成。</li></ul>
+      </section>
+      <section id="update-v021" class="update-history" aria-labelledby="update-v021-title" hidden>
+        <h3 id="update-v021-title">v0.2.1</h3>
+        <p data-i18n="updateV021Intro">ChunkbaseNH v0.2.1 已更新，现已添加如下功能：</p>
+        <ul>
+          <li data-i18n="updateFreeze">冻结渲染：暂停当前所有的渲染任务，按钮放置筛选面板的世界出生点旁。</li>
+          <li data-i18n="updateBiomeSearch">智能底图筛选：现在，你可以直接在生物群系筛选的搜索框内输入花朵/树木/Pam's作物，筛种器会自动匹配。</li>
+        </ul>
+      </section>
+      <section id="update-v020" class="update-history" aria-labelledby="update-v020-title" hidden>
+        <h3 id="update-v020-title">v0.2.0</h3>
+        <p data-i18n="updateRwg2">ChunkbaseNH v0.2.0 已更新，现已支持 GTNH 2.9.0 添加的 RWG2 Smooth 算法。RWG-Alpha 算法依旧支持，你可以在设置内选择与自己世界匹配的生成模式。</p>
+        <p data-i18n="updateOtherTitle">其余更新内容：</p>
+        <ul><li data-i18n="updateRwg2Features">支持预测新的生物群系、洞穴小游戏、自然地狱门和自然暮色门的预测。</li></ul>
+        <p data-i18n="updateRwg2Closing">这次更新花了很长的时间来调优算法，所以更新有点慢了，如有问题可以咨询我。</p>
+      </section>
+      <label class="setting-row generator-setting" for="update-overworld-generator"><span data-i18n="updateGeneratorLabel">主世界生成模式：</span><select id="update-overworld-generator">
+        <option value="" disabled hidden selected data-i18n="loadingGenerator">正在读取设置…</option>
+        <option value="rwg2-smooth-291" data-i18n="rwg2Smooth291">RWG2 Smooth（2.9.1+ 修正版）</option>
+        <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0）</option>
         <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（2.3.0~2.8.4）</option>
       </select></label>
-      <section aria-labelledby="update-other-title">
-        <h3 id="update-other-title" data-i18n="updateOtherTitle">其余更新内容：</h3>
-        <ul><li data-i18n="updateRwg2Features">支持预测新的生物群系、洞穴小游戏、自然地狱门和自然暮色门的预测。</li></ul>
-      </section>
-      <p data-i18n="updateRwg2Closing">这次更新花了很长的时间来调优算法，所以更新有点慢了，如有问题可以咨询我。</p>
       <form method="dialog" class="notice-actions"><button value="close" data-i18n="noticeContinue">知道了，进入地图</button></form>
     </dialog>
     <dialog id="settings-dialog" aria-labelledby="settings-title">
@@ -182,10 +270,12 @@
       </div>
       <section class="settings-section">
         <label class="setting-row generator-setting" for="overworld-generator"><span data-i18n="overworldGenerator">主世界生成模式</span><select id="overworld-generator">
-          <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0+ 默认）</option>
+          <option value="rwg2-smooth-291" data-i18n="rwg2Smooth291">RWG2 Smooth（2.9.1+ 修正版）</option>
+          <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0）</option>
           <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（2.3.0~2.8.4）</option>
         </select></label>
       </section>
+      <label id="ore-terrain-setting" class="setting-row" for="ore-terrain-check"><span data-i18n="oreTerrainCheck">按地形估算矿脉（试用）</span><input id="ore-terrain-check" type="checkbox" checked /></label>
       <section class="settings-section" aria-labelledby="gpu-setting-title">
       <label class="setting-row" for="gpu-rendering"><span id="gpu-setting-title" data-i18n="gpuRendering">GPU 加速</span><output id="gpu-level-label" for="gpu-rendering">0 / 4 · 关闭</output></label>
       <input id="gpu-rendering" type="range" min="0" max="4" step="1" value="0" aria-describedby="gpu-level-detail">
@@ -339,6 +429,6 @@
       </section>
       <p id="package-info" class="muted">基础静态包</p>
     </dialog>
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./app.js" onerror="document.getElementById('map-loading').setAttribute('data-failed', '')"></script>
   </body>
 </html>

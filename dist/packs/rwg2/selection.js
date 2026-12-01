@@ -98,6 +98,8 @@ $rt_bytecls = $rt_createPrimitiveCls("byte", "B", 2, meta => {
         meta.valueToObject = o => jl_Byte_valueOf(o);
     }
 }),
+$rt_shortcls = $rt_createPrimitiveCls("short", "S", 3, meta => {
+}),
 $rt_charcls = $rt_createPrimitiveCls("char", "C", 4, meta => {
 }),
 $rt_intcls = $rt_createPrimitiveCls("int", "I", 5, meta => {
@@ -159,13 +161,13 @@ Long_ge = (a, b) => a >= b,
 Long_lt = (a, b) => a < b,
 Long_le = (a, b) => a <= b,
 Long_add = (a, b) => BigInt.asIntN(64, a + b),
-Long_neg = a => BigInt.asIntN(64,  -a),
-Long_ucompare = (a, b) => {
+Long_neg = a => BigInt.asIntN(64,  -a);
+let Long_ucompare = (a, b) => {
     a = BigInt.asUintN(64, a);
     b = BigInt.asUintN(64, b);
     return a < b ?  -1 : a > b ? 1 : 0;
-};
-let Long_mul = (a, b) => BigInt.asIntN(64, a * b),
+},
+Long_mul = (a, b) => BigInt.asIntN(64, a * b),
 Long_div = (a, b) => BigInt.asIntN(64, a / b),
 Long_udiv = (a, b) => BigInt.asIntN(64, BigInt.asUintN(64, a) / BigInt.asUintN(64, b)),
 Long_urem = (a, b) => BigInt.asIntN(64, BigInt.asUintN(64, a) % BigInt.asUintN(64, b)),
@@ -184,6 +186,7 @@ $rt_wrapArray = (cls, data) => new ($rt_arraycls(cls))(data),
 $rt_createUnfilledArray = (cls, sz) => new ($rt_arraycls(cls))(new Array(sz)),
 $rt_createCharArray = sz => new $rt_charArrayCls(new Uint16Array(sz)),
 $rt_createByteArray = sz => new $rt_byteArrayCls(new Int8Array(sz)),
+$rt_createShortArray = sz => new $rt_shortArrayCls(new Int16Array(sz)),
 $rt_createIntArray = sz => new $rt_intArrayCls(new Int32Array(sz)),
 $rt_createIntArrayFromData = data => {
     let buffer = new Int32Array(data.length);
@@ -1489,6 +1492,8 @@ otrr_ClassInfo_newArrayInstance = (var$0, var$1) => {
 otr_StringInfo = $rt_classWithoutFields(otrr_ReflectionInfo),
 aw_Rwg2Exports = $rt_classWithoutFields(),
 aw_Rwg2Exports_manager = null,
+aw_Rwg2Exports_oreManager = null,
+aw_Rwg2Exports_oreSeed = Long_ZERO,
 aw_Rwg2Exports_generator = null,
 aw_Rwg2Exports_initialized = 0,
 aw_Rwg2Exports_seed = Long_ZERO,
@@ -1496,6 +1501,7 @@ aw_Rwg2Exports_optimized = 0,
 aw_Rwg2Exports_caves = null,
 aw_Rwg2Exports_biomeCache = null,
 aw_Rwg2Exports_heightCache = null,
+aw_Rwg2Exports_altarProbes = null,
 aw_Rwg2Exports_$callClinit = () => {
     aw_Rwg2Exports_$callClinit = $rt_eraseClinit(aw_Rwg2Exports);
     aw_Rwg2Exports__clinit_();
@@ -1505,7 +1511,7 @@ aw_Rwg2Exports_configure = var$1 => {
     aw_Rwg2Exports_$callClinit();
     if (!aw_Rwg2Exports_initialized) {
         rbb_BaseBiomes_load();
-        rs_Support_init(1);
+        rs_Support_init();
         aw_Rwg2Exports_initialized = 1;
     }
     aw_Rwg2Exports_seed = jl_Long_parseLong(var$1);
@@ -1522,7 +1528,7 @@ aw_Rwg2Exports_configure = var$1 => {
     ju_Arrays_fill(aw_OceanCache_biomes, null);
     ju_LinkedHashMap_clear(aw_Rwg2Exports_heightCache);
     ju_LinkedHashMap_clear(aw_Rwg2Exports_biomeCache);
-    var$1 = rw_ChunkManagerRealistic__init_1(aw_Rwg2Exports_seed, 1, 1400.0, 500.0);
+    var$1 = rw_ChunkManagerRealistic__init_(aw_Rwg2Exports_seed, 1);
     aw_Rwg2Exports_manager = var$1;
     var$2 = new rw_ChunkGeneratorRealistic;
     var$3 = aw_Rwg2Exports_seed;
@@ -1795,6 +1801,92 @@ aw_Rwg2Exports_underground = ($cx, $cz) => {
         var$10 = var$10 + 1 | 0;
     }
 },
+aw_Rwg2Exports_surfaceBlock = ($x, $y, $z) => {
+    let $block;
+    aw_Rwg2Exports_$callClinit();
+    if ($y >= 0 && $y <= 255) {
+        $block = aw_Rwg2Exports_generator.$chunkBlocks.data[(((($x & 15) * 16 | 0) + ($z & 15) | 0) * 256 | 0) + $y | 0];
+        if ($block === null) {
+            nmi_Blocks_$callClinit();
+            $block = nmi_Blocks_air;
+        }
+        return $block;
+    }
+    nmi_Blocks_$callClinit();
+    return nmi_Blocks_air;
+},
+aw_Rwg2Exports_altarSurface = ($x, $z) => {
+    let var$3, $base, $i, $checked, $cx, $cz, $top, $j, $xx, $zz, $y, var$14, $support;
+    aw_Rwg2Exports_$callClinit();
+    var$3 = $rt_createBooleanArray(aw_Rwg2Exports_altarProbes.data.length).data;
+    $base = 255;
+    $i = 0;
+    a: {
+        while (true) {
+            $checked = aw_Rwg2Exports_altarProbes.data;
+            if ($i >= $checked.length)
+                break;
+            if (!var$3[$i]) {
+                $cx = ($x + $checked[$i].data[0] | 0) >> 4;
+                $cz = ($z + $checked[$i].data[1] | 0) >> 4;
+                aw_Rwg2Exports_replay($cx, $cz, 1);
+                if (!$i) {
+                    b: {
+                        while (true) {
+                            if ($base < 0)
+                                break b;
+                            $top = aw_Rwg2Exports_surfaceBlock($x, $base, $z);
+                            nmi_Blocks_$callClinit();
+                            if ($top !== nmi_Blocks_air && $top !== nmi_Blocks_snow_layer)
+                                break;
+                            $base = $base + (-1) | 0;
+                        }
+                    }
+                    if ($base < 0)
+                        return 2;
+                }
+                $j = $i;
+                while (true) {
+                    $checked = aw_Rwg2Exports_altarProbes.data;
+                    if ($j >= $checked.length)
+                        break;
+                    $xx = $x + $checked[$j].data[0] | 0;
+                    $zz = $z + $checked[$j].data[1] | 0;
+                    if ($xx >> 4 == $cx && $zz >> 4 == $cz) {
+                        var$3[$j] = 1;
+                        $y = $base;
+                        while (true) {
+                            var$14 = $rt_compare($y, $base + 2 | 0);
+                            if (var$14 > 0)
+                                break;
+                            $top = aw_Rwg2Exports_surfaceBlock($xx, $y, $zz);
+                            nmi_Blocks_$callClinit();
+                            if ($top === nmi_Blocks_air)
+                                break;
+                            $y = $y + 1 | 0;
+                        }
+                        if (var$14 <= 0) {
+                            $support = aw_Rwg2Exports_surfaceBlock($xx, $y - 1 | 0, $zz);
+                            nmi_Blocks_$callClinit();
+                            if ($support === nmi_Blocks_snow_layer)
+                                $support = aw_Rwg2Exports_surfaceBlock($xx, $y - 2 | 0, $zz);
+                            if ($support === nmi_Blocks_water)
+                                break a;
+                            if ($support === nmi_Blocks_flowing_water)
+                                break a;
+                            if ($support === nmi_Blocks_air)
+                                return 2;
+                        }
+                    }
+                    $j = $j + 1 | 0;
+                }
+            }
+            $i = $i + 1 | 0;
+        }
+        return 0;
+    }
+    return 1;
+},
 aw_Rwg2Exports_mask = ($cx, $cz) => {
     let $result, var$4, $i, $b, var$7;
     aw_Rwg2Exports_$callClinit();
@@ -1921,7 +2013,7 @@ aw_Rwg2Exports_landmarkChunkParts = ($cx, $cz, $parts) => {
             var$5[2] = $z;
         }
     }
-    $river = !($parts & 2) ? null : rs_LandmarkDecorations_findJunctionCenter(aw_Rwg2Exports_manager, $cx * 16 | 0, $cz * 16 | 0);
+    $river = !($parts & 2) ? null : aw_RiverLandmark_find(aw_Rwg2Exports_manager, $cx * 16 | 0, $cz * 16 | 0);
     if ($river !== null) {
         $river = $river.data;
         if (jl_Math_floorDiv($river[0], 16) == $cx && jl_Math_floorDiv($river[1], 16) == $cz) {
@@ -1945,69 +2037,70 @@ aw_Rwg2Exports_ids = () => {
     return $result;
 },
 aw_Rwg2Exports_main = $args => {
-    let $type, $continents, $river, $ids, $i, $b, $details, $first, $x, $z, $x_0, $s, $random, $cached, $moves, $viable, $cx, $cz, $key, $p, $id, $points, var$24, $center, $z_0, $dx, $dx_0, $dz, var$30, var$31;
+    let $dx, $river, $continents, $ids, $i, $b, $details, $first, var$10, $moves, $viable, $z, $s, $random, $cached, $x, $cx, $cz, $key, $p, $id, $s_0, $points, $type, $center, $x_0, $z_0, $dx_0, var$30, $dz, var$32;
     aw_Rwg2Exports_$callClinit();
     $args = $args.data;
     aw_Rwg2Exports_optimized = 0;
-    $type = $args.length;
-    if ($type > 0 && jl_String_equals($args[0], $rt_s(12))) {
+    $dx = $args.length;
+    if ($dx > 0 && jl_String_equals($args[0], $rt_s(12))) {
         aw_Rwg2Exports_configure($rt_s(1));
-        $continents = jl_System_out();
-        $river = jl_StringBuilder_toString(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(13)), jl_String_join($rt_s(14), nmb_Block_names())), $rt_s(15)));
-        otcic_JsConsolePrintStream_println($continents, $river);
+        $river = jl_System_out();
+        $continents = jl_StringBuilder_toString(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(13)), jl_String_join($rt_s(14), nmb_Block_names())), $rt_s(15)));
+        otcic_JsConsolePrintStream_println($river, $continents);
         return;
     }
-    if ($type > 0 && jl_String_equals($args[0], $rt_s(16))) {
+    if ($dx > 0 && jl_String_equals($args[0], $rt_s(16))) {
         aw_Rwg2Exports_configure($rt_s(1));
         $ids = ju_TreeSet__init_0();
         $i = 0;
         while ($i < 256) {
             $b = rbr_RealisticBiomeBase_getBiome($i);
             if ($b !== null) {
-                $continents = jl_Integer_valueOf($b.$baseBiome.$biomeID);
-                $river = $ids;
-                ju_TreeSet_add($river, $continents);
-                ju_TreeSet_add($river, jl_Integer_valueOf($b.$riverBiome.$biomeID));
+                $river = jl_Integer_valueOf($b.$baseBiome.$biomeID);
+                $continents = $ids;
+                ju_TreeSet_add($continents, $river);
+                ju_TreeSet_add($continents, jl_Integer_valueOf($b.$riverBiome.$biomeID));
             }
             $i = $i + 1 | 0;
         }
-        $continents = rs_Support_lavaCaveMarkerBiome;
-        if ($continents !== null) {
-            $continents = jl_Integer_valueOf($continents.$biomeID);
-            ju_TreeSet_add($ids, $continents);
+        $river = rs_Support_lavaCaveMarkerBiome;
+        if ($river !== null) {
+            $river = jl_Integer_valueOf($river.$biomeID);
+            ju_TreeSet_add($ids, $river);
         }
         otcic_JsConsolePrintStream_println0(jl_System_out(), $ids);
         return;
     }
-    $details = $type > 0 && jl_String_equals($args[0], $rt_s(17)) ? 1 : 0;
-    $continents = jl_System_out();
-    $river = !$details ? $rt_s(18) : $rt_s(19);
-    otcic_JSStdoutPrintStream_print($continents, $river);
+    $details = $dx > 0 && jl_String_equals($args[0], $rt_s(17)) ? 1 : 0;
+    $river = jl_System_out();
+    $continents = !$details ? $rt_s(18) : $rt_s(19);
+    otcic_JSStdoutPrintStream_print($river, $continents);
     $first = 1;
-    $args = $rt_createArray(jl_String, 5).data;
-    $args[0] = $rt_s(1);
-    $args[1] = $rt_s(20);
-    $args[2] = $rt_s(21);
-    $args[3] = $rt_s(22);
-    $args[4] = $rt_s(23);
-    $x = $args.length;
-    $z = 0;
+    var$10 = $rt_createArray(jl_String, 5).data;
+    var$10[0] = $rt_s(1);
+    var$10[1] = $rt_s(20);
+    var$10[2] = $rt_s(21);
+    var$10[3] = $rt_s(22);
+    var$10[4] = $rt_s(23);
+    $moves = var$10.length;
+    $viable = 0;
+    $z = $rt_compare($dx, 1);
     a: while (true) {
-        if ($z >= $x) {
+        if ($viable >= $moves) {
             otcic_JSStdoutPrintStream_print(jl_System_out(), $rt_s(24));
             if ($details) {
                 otcic_JSStdoutPrintStream_print(jl_System_out(), $rt_s(25));
-                $details = 1;
+                $dx = 1;
                 $args = $rt_createArray(jl_String, 5).data;
                 $args[0] = $rt_s(1);
                 $args[1] = $rt_s(20);
                 $args[2] = $rt_s(21);
                 $args[3] = $rt_s(22);
                 $args[4] = $rt_s(23);
-                $first = $args.length;
-                $x_0 = 0;
-                while ($x_0 < $first) {
-                    $s = $args[$x_0];
+                $details = $args.length;
+                $first = 0;
+                while ($first < $details) {
+                    $s = $args[$first];
                     aw_Rwg2Exports_configure($s);
                     $random = ju_Random__init_(jl_Long_parseLong($s));
                     $cached = aw_Rwg2Exports$3__init_0(64, 0.75, 1);
@@ -2021,46 +2114,50 @@ aw_Rwg2Exports_main = $args => {
                                 $cx = jl_Math_floorDiv($x, 16);
                                 $cz = jl_Math_floorDiv($z, 16);
                                 $key = Long_xor(Long_shl(Long_fromInt($cx), 32), Long_and(Long_fromInt($cz), (4294967295n)));
-                                $continents = jl_Long_valueOf($key);
-                                if (!ju_HashMap_containsKey($cached, $continents)) {
-                                    $continents = jl_Long_valueOf($key);
+                                $river = jl_Long_valueOf($key);
+                                if (!ju_HashMap_containsKey($cached, $river)) {
+                                    $river = jl_Long_valueOf($key);
                                     $p = aw_Rwg2Exports_surfaces($cx, $cz);
-                                    ju_LinkedHashMap_put($cached, $continents, $p);
+                                    ju_LinkedHashMap_put($cached, $river, $p);
                                 }
-                                $continents = jl_Long_valueOf($key);
-                                $id = (ju_LinkedHashMap_get($cached, $continents)).data[((($z & 15) * 16 | 0) + ($x & 15) | 0) * 4 | 0];
+                                $river = jl_Long_valueOf($key);
+                                $id = (ju_LinkedHashMap_get($cached, $river)).data[((($z & 15) * 16 | 0) + ($x & 15) | 0) * 4 | 0];
                                 nmi_Blocks_$callClinit();
                                 if ($id == nmi_Blocks_sand.$id)
                                     break c;
                                 if ($id == nmi_Blocks_stone.$id)
                                     break c;
-                                $continents = $random;
-                                $x = $x + (jur_RandomGenerator_nextInt($continents, 64) - jur_RandomGenerator_nextInt($continents, 64) | 0) | 0;
-                                $z = $z + (jur_RandomGenerator_nextInt($continents, 64) - jur_RandomGenerator_nextInt($continents, 64) | 0) | 0;
+                                $river = $random;
+                                $x = $x + (jur_RandomGenerator_nextInt($river, 64) - jur_RandomGenerator_nextInt($river, 64) | 0) | 0;
+                                $z = $z + (jur_RandomGenerator_nextInt($river, 64) - jur_RandomGenerator_nextInt($river, 64) | 0) | 0;
                                 $moves = $moves + 1 | 0;
                             }
                             break b;
                         }
                         $viable = 1;
                     }
-                    if (!$details)
+                    if (!$dx)
                         otcic_JSStdoutPrintStream_print(jl_System_out(), $rt_s(26));
-                    $details = 0;
-                    $continents = jl_System_out();
-                    $river = jl_StringBuilder_toString(jl_StringBuilder_append(jl_StringBuilder_append3(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(27)), $s), $rt_s(28)), $x), $rt_s(29)), $z), $rt_s(30)), $moves), $rt_s(31)), $viable), $rt_s(32)));
-                    otcic_JSStdoutPrintStream_print($continents, $river);
-                    $x_0 = $x_0 + 1 | 0;
+                    $dx = 0;
+                    $river = jl_System_out();
+                    $continents = jl_StringBuilder_toString(jl_StringBuilder_append(jl_StringBuilder_append3(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(27)), $s), $rt_s(28)), $x), $rt_s(29)), $z), $rt_s(30)), $moves), $rt_s(31)), $viable), $rt_s(32)));
+                    otcic_JSStdoutPrintStream_print($river, $continents);
+                    $first = $first + 1 | 0;
                 }
                 otcic_JSStdoutPrintStream_print(jl_System_out(), $rt_s(33));
             }
             otcic_JsConsolePrintStream_println1(jl_System_out());
             return;
         }
-        $s = $args[$z];
-        aw_Rwg2Exports_configure($s);
+        $s_0 = var$10[$viable];
+        aw_Rwg2Exports_configure($s_0);
         $points = new ju_ArrayList;
-        var$24 = $rt_wrapArray($rt_arraycls($rt_intcls), [$rt_createIntArrayFromData([0, 0]), $rt_createIntArrayFromData([(-1), 2]), $rt_createIntArrayFromData([87, (-143)]), $rt_createIntArrayFromData([(-192), 75]), $rt_createIntArrayFromData([250, 250]), $rt_createIntArrayFromData([(-311), (-223)]), $rt_createIntArrayFromData([1001, (-2049)])]);
-        ju_ArrayList__init_1($points, ju_Arrays_asList(var$24));
+        $p = $rt_wrapArray($rt_arraycls($rt_intcls), [$rt_createIntArrayFromData([0, 0]), $rt_createIntArrayFromData([(-1), 2]), $rt_createIntArrayFromData([87, (-143)]), $rt_createIntArrayFromData([(-192), 75]), $rt_createIntArrayFromData([250, 250]), $rt_createIntArrayFromData([(-311), (-223)]), $rt_createIntArrayFromData([1001, (-2049)])]);
+        ju_ArrayList__init_1($points, ju_Arrays_asList($p));
+        if (Long_eq(aw_Rwg2Exports_seed, Long_ZERO) && $z > 0 && jl_String_equals($rt_s(34), $args[1])) {
+            $p = $rt_createIntArrayFromData([448, (-904)]);
+            ju_ArrayList_add($points, $p);
+        }
         $continents = ru_ContinentalNoise__init_(Long_xor(aw_Rwg2Exports_seed, (7640891576956012809n)));
         $type = 0;
         while ($type < 2) {
@@ -2075,27 +2172,27 @@ aw_Rwg2Exports_main = $args => {
                 $x_0 = $x_0 + 192 | 0;
             }
             if (Long_eq($center, (-9223372036854775808n)))
-                $rt_throw(jl_IllegalStateException__init_($rt_s(34)));
+                $rt_throw(jl_IllegalStateException__init_($rt_s(35)));
             $cx = jl_Math_floorDiv(Long_hi($center), 16);
             $cz = jl_Math_floorDiv(Long_lo($center), 16);
             $p = $rt_createIntArray(3).data;
             $p[0] = (-3);
             $p[1] = 0;
             $p[2] = 3;
-            $x_0 = $p.length;
+            $x = $p.length;
             $dx = 0;
-            while ($dx < $x_0) {
+            while ($dx < $x) {
                 $dx_0 = $p[$dx];
-                var$24 = $rt_createIntArray(3).data;
-                var$24[0] = (-3);
-                var$24[1] = 0;
-                var$24[2] = 3;
-                $dz = var$24.length;
+                var$30 = $rt_createIntArray(3).data;
+                var$30[0] = (-3);
+                var$30[1] = 0;
+                var$30[2] = 3;
+                $dz = var$30.length;
                 $z_0 = 0;
-                $moves = $cx + $dx_0 | 0;
+                $dx_0 = $cx + $dx_0 | 0;
                 while ($z_0 < $dz) {
-                    var$30 = $rt_createIntArrayFromData([$moves, $cz + var$24[$z_0] | 0]);
-                    ju_ArrayList_add($points, var$30);
+                    var$32 = $rt_createIntArrayFromData([$dx_0, $cz + var$30[$z_0] | 0]);
+                    ju_ArrayList_add($points, var$32);
                     $z_0 = $z_0 + 1 | 0;
                 }
                 $dx = $dx + 1 | 0;
@@ -2105,16 +2202,16 @@ aw_Rwg2Exports_main = $args => {
         d: {
             if ($details) {
                 $river = null;
-                $x_0 = (-12000);
+                $x = (-12000);
                 $p = $river;
-                while ($x_0 <= 12000 && $p === null) {
+                while ($x <= 12000 && $p === null) {
                     $z_0 = (-12000);
                     while ($z_0 <= 12000 && $p === null) {
-                        if (rw_ChunkManagerRealistic_getRiverJunctionStrength(aw_Rwg2Exports_manager, $x_0, $z_0) > 0.3499999940395355)
-                            $p = rs_LandmarkDecorations_findJunctionCenter(aw_Rwg2Exports_manager, $x_0, $z_0);
+                        if (rw_ChunkManagerRealistic_getRiverJunctionStrength(aw_Rwg2Exports_manager, $x, $z_0) > 0.3499999940395355)
+                            $p = aw_RiverLandmark_find(aw_Rwg2Exports_manager, $x, $z_0);
                         $z_0 = $z_0 + 32 | 0;
                     }
-                    $x_0 = $x_0 + 32 | 0;
+                    $x = $x + 32 | 0;
                 }
                 if ($p === null)
                     break a;
@@ -2124,52 +2221,52 @@ aw_Rwg2Exports_main = $args => {
                         break d;
                     $dz = (-1);
                     while ($dz <= 1) {
-                        var$31 = $p.data;
-                        var$24 = $rt_createIntArrayFromData([jl_Math_floorDiv(var$31[0], 16) + $dx | 0, jl_Math_floorDiv(var$31[1], 16) + $dz | 0]);
-                        ju_ArrayList_add($points, var$24);
+                        var$32 = $p.data;
+                        var$30 = $rt_createIntArrayFromData([jl_Math_floorDiv(var$32[0], 16) + $dx | 0, jl_Math_floorDiv(var$32[1], 16) + $dz | 0]);
+                        ju_ArrayList_add($points, var$30);
                         $dz = $dz + 1 | 0;
                     }
                     $dx = $dx + 1 | 0;
                 }
             }
         }
-        $random = ju_AbstractList_iterator($points);
-        while (ju_AbstractList$1_hasNext($random)) {
-            $p = ju_AbstractList$1_next($random);
+        $continents = ju_AbstractList_iterator($points);
+        while (ju_AbstractList$1_hasNext($continents)) {
+            $p = ju_AbstractList$1_next($continents);
             if (!$first)
                 otcic_JSStdoutPrintStream_print(jl_System_out(), $rt_s(26));
             $first = 0;
-            $continents = jl_System_out();
-            $river = jl_StringBuilder_toString(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(27)), $s), $rt_s(35)), ju_Arrays_toString($p)));
-            otcic_JSStdoutPrintStream_print($continents, $river);
+            $river = jl_System_out();
+            $points = jl_StringBuilder_toString(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(27)), $s_0), $rt_s(36)), ju_Arrays_toString($p)));
+            otcic_JSStdoutPrintStream_print($river, $points);
             if (!$details) {
                 $p = $p.data;
-                $continents = jl_System_out();
-                $river = jl_StringBuilder_toString(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(36)), ju_Arrays_toString(aw_Rwg2Exports_finalChunk($p[0], $p[1]))));
-                otcic_JSStdoutPrintStream_print($continents, $river);
+                $river = jl_System_out();
+                $points = jl_StringBuilder_toString(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(37)), ju_Arrays_toString(aw_Rwg2Exports_finalChunk($p[0], $p[1]))));
+                otcic_JSStdoutPrintStream_print($river, $points);
             } else {
-                $p = $p.data;
-                $continents = jl_System_out();
-                $river = jl_StringBuilder_toString(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(37)), ju_Arrays_toString(aw_Rwg2Exports_surfaces($p[0], $p[1]))));
-                otcic_JSStdoutPrintStream_print($continents, $river);
-                $continents = jl_System_out();
-                $river = jl_StringBuilder_toString(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(38)), ju_Arrays_hashCode(aw_Rwg2Exports_mask($p[0], $p[1]))));
-                otcic_JSStdoutPrintStream_print($continents, $river);
-                $continents = jl_System_out();
-                $river = jl_StringBuilder_toString(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(39)), jl_Float_floatToIntBits(aw_Rwg2Exports_rawHeight(($p[0] * 16 | 0) + 8 | 0, ($p[1] * 16 | 0) + 8 | 0))));
-                otcic_JSStdoutPrintStream_print($continents, $river);
-                $continents = jl_System_out();
-                $river = jl_StringBuilder_toString(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(40)), ju_Arrays_toString(aw_Rwg2Exports_landmarkChunk($p[0], $p[1]))));
-                otcic_JSStdoutPrintStream_print($continents, $river);
+                var$30 = $p.data;
+                $river = jl_System_out();
+                $points = jl_StringBuilder_toString(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(38)), ju_Arrays_toString(aw_Rwg2Exports_surfaces(var$30[0], var$30[1]))));
+                otcic_JSStdoutPrintStream_print($river, $points);
+                $s = jl_System_out();
+                $points = jl_StringBuilder_toString(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(39)), ju_Arrays_hashCode(aw_Rwg2Exports_mask(var$30[0], var$30[1]))));
+                otcic_JSStdoutPrintStream_print($s, $points);
+                $river = jl_System_out();
+                $points = jl_StringBuilder_toString(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(40)), jl_Float_floatToIntBits(aw_Rwg2Exports_rawHeight((var$30[0] * 16 | 0) + 8 | 0, (var$30[1] * 16 | 0) + 8 | 0))));
+                otcic_JSStdoutPrintStream_print($river, $points);
+                $river = jl_System_out();
+                $points = jl_StringBuilder_toString(jl_StringBuilder_append(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(41)), ju_Arrays_toString(aw_Rwg2Exports_landmarkChunk(var$30[0], var$30[1]))));
+                otcic_JSStdoutPrintStream_print($river, $points);
             }
             otcic_JSStdoutPrintStream_print(jl_System_out(), $rt_s(32));
         }
-        $z = $z + 1 | 0;
+        $viable = $viable + 1 | 0;
     }
-    $rt_throw(jl_IllegalStateException__init_($rt_s(41)));
+    $rt_throw(jl_IllegalStateException__init_($rt_s(42)));
 },
 aw_Rwg2Exports__clinit_ = () => {
-    let var$1;
+    let var$1, var$2, var$3;
     aw_Rwg2Exports_optimized = 1;
     var$1 = new aw_Rwg2Exports$1;
     ju_LinkedHashMap__init_(var$1, 1024, 0.75, 1);
@@ -2177,6 +2274,14 @@ aw_Rwg2Exports__clinit_ = () => {
     var$1 = new aw_Rwg2Exports$2;
     ju_LinkedHashMap__init_(var$1, 128, 0.75, 1);
     aw_Rwg2Exports_heightCache = var$1;
+    var$2 = $rt_createArray($rt_arraycls($rt_intcls), 5);
+    var$3 = var$2.data;
+    var$3[0] = $rt_createIntArrayFromData([0, 0]);
+    var$3[1] = $rt_createIntArrayFromData([(-3), (-3)]);
+    var$3[2] = $rt_createIntArrayFromData([3, 0]);
+    var$3[3] = $rt_createIntArrayFromData([3, 3]);
+    var$3[4] = $rt_createIntArrayFromData([0, 3]);
+    aw_Rwg2Exports_altarProbes = var$2;
 },
 aw_Rwg2Exports_configure$exported$0 = var$1 => {
     aw_Rwg2Exports_$callClinit();
@@ -2226,7 +2331,7 @@ aw_Rwg2Exports_finalSamples$exported$2 = (var$1, var$2, var$3, var$4, var$5) => 
         return otji_JS_wrap(var$14);
     }
     var$2 = new jl_IllegalArgumentException;
-    jl_RuntimeException__init_(var$2, $rt_s(42));
+    jl_RuntimeException__init_(var$2, $rt_s(43));
     $rt_throw(var$2);
 },
 aw_Rwg2Exports_prepareGpuBlend$exported$3 = (var$1, var$2, var$3, var$4, var$5) => {
@@ -2340,7 +2445,38 @@ aw_Rwg2Exports_cancelGpuBlend$exported$6 = () => {
     aw_Rwg2Exports_$callClinit();
     aw_GpuBlendBatch_clear();
 },
-aw_Rwg2Exports_mask$exported$7 = (var$1, var$2) => {
+aw_Rwg2Exports_structureBlocks$exported$7 = (var$1, var$2) => {
+    let var$3, var$4, var$5, var$6;
+    aw_Rwg2Exports_$callClinit();
+    aw_Rwg2Exports_underground(var$1, var$2);
+    var$3 = $rt_createShortArray(65536).data;
+    var$4 = 0;
+    var$5 = var$3.length;
+    while (var$4 < var$5) {
+        var$1 = aw_Rwg2Exports_generator.$chunkBlocks.data[var$4];
+        if (var$1 !== null)
+            var$6 = var$1.$id;
+        else {
+            nmi_Blocks_$callClinit();
+            var$6 = nmi_Blocks_air.$id;
+        }
+        var$3[var$4] = var$6 << 16 >> 16;
+        var$4 = var$4 + 1 | 0;
+    }
+    var$1 = new Int16Array(var$5);
+    var$4 = 0;
+    while (var$4 < var$5) {
+        var$6 = var$3[var$4];
+        var$1[var$4] = var$6;
+        var$4 = var$4 + 1 | 0;
+    }
+    return var$1;
+};
+let aw_Rwg2Exports_altarSurface$exported$8 = (var$1, var$2) => {
+    aw_Rwg2Exports_$callClinit();
+    return aw_Rwg2Exports_altarSurface(var$1, var$2);
+},
+aw_Rwg2Exports_mask$exported$9 = (var$1, var$2) => {
     let var$3, var$4, var$5;
     aw_Rwg2Exports_$callClinit();
     var$3 = aw_Rwg2Exports_mask(var$1, var$2);
@@ -2358,30 +2494,52 @@ aw_Rwg2Exports_mask$exported$7 = (var$1, var$2) => {
     }
     return var$1;
 },
-aw_Rwg2Exports_rawHeight$exported$8 = (var$1, var$2) => {
+aw_Rwg2Exports_rawHeight$exported$10 = (var$1, var$2) => {
     aw_Rwg2Exports_$callClinit();
     return aw_Rwg2Exports_rawHeight(var$1, var$2);
 },
-aw_Rwg2Exports_surfaces$exported$9 = (var$1, var$2) => {
+aw_Rwg2Exports_oreTerrainHeight$exported$11 = (var$1, var$2, var$3) => {
+    let var$4, var$5, var$6;
+    aw_Rwg2Exports_$callClinit();
+    var$1 = $rt_str(var$1);
+    var$4 = var$2;
+    var$5 = var$3;
+    var$6 = jl_Long_parseLong(var$1);
+    var$1 = aw_Rwg2Exports_manager;
+    if (!(var$1 !== null && Long_eq(var$6, aw_Rwg2Exports_seed))) {
+        if (!(aw_Rwg2Exports_oreManager !== null && Long_eq(var$6, aw_Rwg2Exports_oreSeed))) {
+            if (!aw_Rwg2Exports_initialized) {
+                rbb_BaseBiomes_load();
+                rs_Support_init();
+                aw_Rwg2Exports_initialized = 1;
+            }
+            aw_Rwg2Exports_oreManager = rw_ChunkManagerRealistic__init_(var$6, 1);
+            aw_Rwg2Exports_oreSeed = var$6;
+        }
+        var$1 = aw_Rwg2Exports_oreManager;
+    }
+    return Long_eq(rw_ChunkManagerRealistic_getVolcanoVicinityCoordinates(var$1, var$4, var$5), (-9223372036854775808n)) ? rw_ChunkManagerRealistic_getNoiseAt(var$1, var$4, var$5) : 255.0;
+},
+aw_Rwg2Exports_surfaces$exported$12 = (var$1, var$2) => {
     aw_Rwg2Exports_$callClinit();
     return otji_JS_wrap(aw_Rwg2Exports_surfaces(var$1, var$2));
 },
-aw_Rwg2Exports_landmarkChunk$exported$10 = (var$1, var$2) => {
+aw_Rwg2Exports_landmarkChunk$exported$13 = (var$1, var$2) => {
     aw_Rwg2Exports_$callClinit();
     return otji_JS_wrap(aw_Rwg2Exports_landmarkChunk(var$1, var$2));
 },
-aw_Rwg2Exports_landmarkChunkParts$exported$11 = (var$1, var$2, var$3) => {
+aw_Rwg2Exports_landmarkChunkParts$exported$14 = (var$1, var$2, var$3) => {
     aw_Rwg2Exports_$callClinit();
     return otji_JS_wrap(aw_Rwg2Exports_landmarkChunkParts(var$1, var$2, var$3));
 },
-aw_Rwg2Exports_riverCandidateMask$exported$12 = (var$1, var$2) => {
+aw_Rwg2Exports_riverCandidateMask$exported$15 = (var$1, var$2) => {
     let var$3, var$4;
     aw_Rwg2Exports_$callClinit();
     var$3 = var$1;
     var$4 = var$2;
     return rw_ChunkManagerRealistic_mapRiverCandidates(aw_Rwg2Exports_manager, var$3 * 16 | 0, var$4 * 16 | 0);
-};
-let aw_Rwg2Exports_riverJunctionMaximum$exported$13 = (var$1, var$2) => {
+},
+aw_Rwg2Exports_riverJunctionMaximum$exported$16 = (var$1, var$2) => {
     let var$3, var$4, var$5, var$6, var$7;
     aw_Rwg2Exports_$callClinit();
     var$3 = var$1;
@@ -2400,7 +2558,7 @@ let aw_Rwg2Exports_riverJunctionMaximum$exported$13 = (var$1, var$2) => {
     }
     return var$5;
 },
-aw_Rwg2Exports_villageViable$exported$14 = (var$1, var$2) => {
+aw_Rwg2Exports_villageViable$exported$17 = (var$1, var$2) => {
     let var$3, var$4, var$5, var$6, var$7, var$8, var$9, var$10;
     aw_Rwg2Exports_$callClinit();
     var$3 = var$1;
@@ -2434,7 +2592,7 @@ aw_Rwg2Exports_villageViable$exported$14 = (var$1, var$2) => {
     }
     return !!var$3;
 },
-aw_Rwg2Exports_previewSamples$exported$15 = (var$1, var$2, var$3, var$4, var$5) => {
+aw_Rwg2Exports_previewSamples$exported$18 = (var$1, var$2, var$3, var$4, var$5) => {
     let var$6, var$7, var$8, var$9, var$10, var$11, var$12, var$13, var$14;
     aw_Rwg2Exports_$callClinit();
     var$6 = var$1;
@@ -2725,7 +2883,10 @@ rs_Support_oceanDeepSnow = null,
 rs_Support_oceanDeepCold = null,
 rs_Support_oceanDeepHot = null,
 rs_Support_oceanDeepWet = null,
-rs_Support_init = $loadModBiomes => {
+rs_Support_init = () => {
+    rs_Support_init0(1);
+},
+rs_Support_init0 = $loadModBiomes => {
     let $icePlainsSpikes, $sunflowerPlains, var$4, var$5, var$6, var$7, var$8, var$9, var$10, var$11, var$12;
     rs_Support_snow = rs_Support$BiomeLists__init_();
     rs_Support_cold = rs_Support$BiomeLists__init_();
@@ -2740,7 +2901,7 @@ rs_Support_init = $loadModBiomes => {
     rs_Support_biomes_test = ju_ArrayList__init_();
     rbr_RealisticBiomeBase_$callClinit();
     $sunflowerPlains = rbr_RealisticBiomeBase_hotPlainsCanyonIsland;
-    $sunflowerPlains.$displayName = $rt_s(43);
+    $sunflowerPlains.$displayName = $rt_s(44);
     rs_Support$BiomeCategory_$callClinit();
     var$4 = rs_Support$BiomeCategory_HOT;
     rs_Support$BiomePlacement_$callClinit();
@@ -2764,30 +2925,30 @@ rs_Support_init = $loadModBiomes => {
     rs_Support_volcanoIsland = null;
     rs_Support_lavaCaveMarkerBiome = null;
     rs_Support_lavaCaveSmolderingGrass = null;
-    rs_Support_oceanShallowSnow = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanCold, 1, 0, $rt_s(44));
-    $icePlainsSpikes = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanCold, 1, 0, $rt_s(45));
+    rs_Support_oceanShallowSnow = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanCold, 1, 0, $rt_s(45));
+    $icePlainsSpikes = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanCold, 1, 0, $rt_s(46));
     rs_Support_oceanShallowCold = $icePlainsSpikes;
     rs_Support_oceanShallowKelp = $icePlainsSpikes;
     rs_Support_oceanShallowTemperate = $icePlainsSpikes;
     rs_Support_oceanShallowCoral = $icePlainsSpikes;
-    rs_Support_oceanShallowHot = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanHot, 1, 0, $rt_s(46));
-    rs_Support_oceanShallowWet = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanWet, 1, 0, $rt_s(47));
-    rs_Support_oceanDeepSnow = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanCold, 0, 0, $rt_s(48));
-    rs_Support_oceanDeepCold = rbro_RealisticBiomeOcean__init_(nmwb_BiomeGenBase_deepOcean, 0, 0, $rt_s(49));
-    rs_Support_oceanDeepHot = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanHot, 0, 0, $rt_s(50));
-    rs_Support_oceanDeepWet = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanWet, 0, 0, $rt_s(51));
+    rs_Support_oceanShallowHot = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanHot, 1, 0, $rt_s(47));
+    rs_Support_oceanShallowWet = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanWet, 1, 0, $rt_s(48));
+    rs_Support_oceanDeepSnow = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanCold, 0, 0, $rt_s(49));
+    rs_Support_oceanDeepCold = rbro_RealisticBiomeOcean__init_(nmwb_BiomeGenBase_deepOcean, 0, 0, $rt_s(50));
+    rs_Support_oceanDeepHot = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanHot, 0, 0, $rt_s(51));
+    rs_Support_oceanDeepWet = rbro_RealisticBiomeOcean__init_(ra_RWGBiomes_baseOceanWet, 0, 0, $rt_s(52));
     rs_Support_oceanDeep = rs_Support_oceanDeepCold;
-    if ($loadModBiomes && cmfc_Loader_isModLoaded($rt_s(52)))
+    if ($loadModBiomes && cmfc_Loader_isModLoaded($rt_s(53)))
         rs_SupportBOP_init();
-    if ($loadModBiomes && cmfc_Loader_isModLoaded($rt_s(53))) {
+    if ($loadModBiomes && cmfc_Loader_isModLoaded($rt_s(54))) {
         var$10 = nmwb_BiomeGenBase_registry;
         var$11 = 0;
         while (var$11 < 256) {
             var$12 = var$10.data;
             if (var$12[var$11] !== null) {
-                if (jl_String_equals($rt_s(54), var$12[var$11].$biomeName))
+                if (jl_String_equals($rt_s(55), var$12[var$11].$biomeName))
                     rs_Support_addBiome0(rs_RealisticBiomeSupport__init_0(var$12[var$11], ra_RWGBiomes_baseRiverTemperate, new rt_TerrainSmallSupport, rs_SurfaceGrassland__init_0(var$12[var$11].$topBlock, var$12[var$11].$fillerBlock, nmi_Blocks_stone, nmi_Blocks_cobblestone)), rs_Support$BiomeCategory_SMALL);
-                if (jl_String_equals($rt_s(55), var$12[var$11].$biomeName)) {
+                if (jl_String_equals($rt_s(56), var$12[var$11].$biomeName)) {
                     rs_Support_addBiome(rs_RealisticBiomeSupport__init_0(var$12[var$11], ra_RWGBiomes_baseRiverCold, rt_TerrainSwampMountain__init_(135.0, 300.0), rs_SurfaceGrassland__init_0(var$12[var$11].$topBlock, var$12[var$11].$fillerBlock, nmi_Blocks_stone, nmi_Blocks_cobblestone)), rs_Support$BiomeCategory_SNOW, rs_Support$BiomePlacement_SMALL_ISLAND);
                     rs_Support_addBiome(rs_RealisticBiomeSupport__init_0(var$12[var$11], ra_RWGBiomes_baseRiverCold, rt_TerrainSwampMountain__init_(135.0, 300.0), rs_SurfaceGrassland__init_0(var$12[var$11].$topBlock, var$12[var$11].$fillerBlock, nmi_Blocks_stone, nmi_Blocks_cobblestone)), rs_Support$BiomeCategory_COLD, rs_Support$BiomePlacement_SMALL_ISLAND);
                 }
@@ -2916,7 +3077,7 @@ rs_Support_addBiome = ($b, $cat, $placement) => {
             }
             break a;
         }
-        otcic_JsConsolePrintStream_println(jl_System_out(), $rt_s(56));
+        otcic_JsConsolePrintStream_println(jl_System_out(), $rt_s(57));
     }
 },
 rs_Support_listFor = ($category, $placement) => {
@@ -3194,7 +3355,7 @@ rbr_RealisticBiomeBase__clinit_ = () => {
     rbr_RealisticBiomeBase_canyon = rbrr_RealisticBiomeCanyon__init_();
     rbr_RealisticBiomeBase_mesa = rbrr_RealisticBiomeMesa__init_0();
     var$1 = rbrr_RealisticBiomeCanyon__init_();
-    var$1.$displayName = $rt_s(57);
+    var$1.$displayName = $rt_s(58);
     rbr_RealisticBiomeBase_hotPlainsCanyonIsland = var$1;
     rbr_RealisticBiomeBase_rainForestHigh = rbrl_RealisticBiomeHighRainforest__init_();
     rbr_RealisticBiomeBase_jungleHills = rbrl_RealisticBiomeJungleHills__init_0();
@@ -3259,24 +3420,24 @@ nmwb_BiomeGenBase_getBiome = $id => {
 },
 nmwb_BiomeGenBase__clinit_ = () => {
     nmwb_BiomeGenBase_registry = $rt_createArray(nmwb_BiomeGenBase, 65536);
-    nmwb_BiomeGenBase_ocean = nmwb_BiomeGenBase__init_(0, $rt_s(58));
-    nmwb_BiomeGenBase_plains = nmwb_BiomeGenBase__init_(1, $rt_s(59));
-    nmwb_BiomeGenBase_desert = nmwb_BiomeGenBase__init_(2, $rt_s(60));
-    nmwb_BiomeGenBase_forest = nmwb_BiomeGenBase__init_(4, $rt_s(61));
-    nmwb_BiomeGenBase_taiga = nmwb_BiomeGenBase__init_(5, $rt_s(62));
-    nmwb_BiomeGenBase_swampland = nmwb_BiomeGenBase__init_(6, $rt_s(63));
-    nmwb_BiomeGenBase_river = nmwb_BiomeGenBase__init_(7, $rt_s(64));
-    nmwb_BiomeGenBase_icePlains = nmwb_BiomeGenBase__init_(12, $rt_s(65));
-    nmwb_BiomeGenBase_mushroomIsland = nmwb_BiomeGenBase__init_(14, $rt_s(66));
-    nmwb_BiomeGenBase_mushroomIslandShore = nmwb_BiomeGenBase__init_(15, $rt_s(67));
-    nmwb_BiomeGenBase_beach = nmwb_BiomeGenBase__init_(16, $rt_s(68));
-    nmwb_BiomeGenBase_deepOcean = nmwb_BiomeGenBase__init_(24, $rt_s(69));
-    nmwb_BiomeGenBase_sunflower = nmwb_BiomeGenBase__init_(129, $rt_s(70));
-    nmwb_BiomeGenBase_spikes = nmwb_BiomeGenBase__init_(140, $rt_s(71));
-    nmwb_BiomeGenBase_eerie = nmwb_BiomeGenBase__init_(190, $rt_s(72));
-    nmwb_BiomeGenBase_eldritch = nmwb_BiomeGenBase__init_(191, $rt_s(73));
-    nmwb_BiomeGenBase_magical = nmwb_BiomeGenBase__init_(192, $rt_s(55));
-    nmwb_BiomeGenBase_tainted = nmwb_BiomeGenBase__init_(193, $rt_s(54));
+    nmwb_BiomeGenBase_ocean = nmwb_BiomeGenBase__init_(0, $rt_s(59));
+    nmwb_BiomeGenBase_plains = nmwb_BiomeGenBase__init_(1, $rt_s(60));
+    nmwb_BiomeGenBase_desert = nmwb_BiomeGenBase__init_(2, $rt_s(61));
+    nmwb_BiomeGenBase_forest = nmwb_BiomeGenBase__init_(4, $rt_s(62));
+    nmwb_BiomeGenBase_taiga = nmwb_BiomeGenBase__init_(5, $rt_s(63));
+    nmwb_BiomeGenBase_swampland = nmwb_BiomeGenBase__init_(6, $rt_s(64));
+    nmwb_BiomeGenBase_river = nmwb_BiomeGenBase__init_(7, $rt_s(65));
+    nmwb_BiomeGenBase_icePlains = nmwb_BiomeGenBase__init_(12, $rt_s(66));
+    nmwb_BiomeGenBase_mushroomIsland = nmwb_BiomeGenBase__init_(14, $rt_s(67));
+    nmwb_BiomeGenBase_mushroomIslandShore = nmwb_BiomeGenBase__init_(15, $rt_s(68));
+    nmwb_BiomeGenBase_beach = nmwb_BiomeGenBase__init_(16, $rt_s(69));
+    nmwb_BiomeGenBase_deepOcean = nmwb_BiomeGenBase__init_(24, $rt_s(70));
+    nmwb_BiomeGenBase_sunflower = nmwb_BiomeGenBase__init_(129, $rt_s(71));
+    nmwb_BiomeGenBase_spikes = nmwb_BiomeGenBase__init_(140, $rt_s(72));
+    nmwb_BiomeGenBase_eerie = nmwb_BiomeGenBase__init_(190, $rt_s(73));
+    nmwb_BiomeGenBase_eldritch = nmwb_BiomeGenBase__init_(191, $rt_s(74));
+    nmwb_BiomeGenBase_magical = nmwb_BiomeGenBase__init_(192, $rt_s(56));
+    nmwb_BiomeGenBase_tainted = nmwb_BiomeGenBase__init_(193, $rt_s(55));
 },
 ju_List = $rt_classWithoutFields(0);
 function ju_AbstractList() {
@@ -3397,7 +3558,7 @@ ju_Arrays_toString = $a => {
         if ($i >= var$4.length)
             break;
         if ($i > 0)
-            jl_StringBuilder_append($sb, $rt_s(74));
+            jl_StringBuilder_append($sb, $rt_s(75));
         jl_StringBuilder_append0($sb, var$4[$i]);
         $i = $i + 1 | 0;
     }
@@ -3993,78 +4154,87 @@ jl_IllegalStateException__init_ = var_0 => {
     jl_IllegalStateException__init_0(var_1, var_0);
     return var_1;
 },
-rs_LandmarkDecorations = $rt_classWithoutFields();
-let rs_LandmarkDecorations_findJunctionCenter = ($manager, $x, $chunkZ) => {
-    let $bestX, $bestZ, $best, $moved, $dx, $z, $strength, $step, $dz, $x_0;
-    if (!(rw_ChunkManagerRealistic_mapRiverCandidates($manager, $x, $chunkZ) & 2))
-        return null;
-    $bestX = $x + 8 | 0;
-    $bestZ = $chunkZ + 8 | 0;
-    $best = (-1.0);
-    $moved = $x + 16 | 0;
-    $dx = $chunkZ + 16 | 0;
-    while ($x < $moved) {
-        $z = $chunkZ;
-        while ($z < $dx) {
-            $strength = rw_ChunkManagerRealistic_getRiverJunctionStrength($manager, $x, $z);
-            if ($strength > $best) {
-                $bestX = $x;
-                $bestZ = $z;
-                $best = $strength;
-            }
-            $z = $z + 2 | 0;
-        }
-        $x = $x + 2 | 0;
-    }
-    if ($best < 0.3499999940395355)
-        return null;
-    $step = 4;
-    while ($step >= 1) {
-        while (true) {
-            $moved = 0;
-            $x =  -$step | 0;
-            $dx = $x;
-            while ($dx <= $step) {
-                $dz = $x;
-                while ($dz <= $step) {
-                    $x_0 = $bestX + $dx | 0;
-                    $z = $bestZ + $dz | 0;
-                    $strength = rw_ChunkManagerRealistic_getRiverJunctionStrength($manager, $x_0, $z);
-                    if ($strength > $best) {
-                        $moved = 1;
-                        $best = $strength;
-                        $bestX = $x_0;
-                        $bestZ = $z;
+aw_RiverLandmark = $rt_classWithoutFields();
+let aw_RiverLandmark_find = ($manager, $x, $z) => {
+    let var$4, var$5, var$6, var$7, var$8, var$9, var$10, var$11, var$12, var$13;
+    a: {
+        if (!(rw_ChunkManagerRealistic_mapRiverCandidates($manager, $x, $z) & 2))
+            var$4 = null;
+        else {
+            var$5 = $x + 8 | 0;
+            var$6 = $z + 8 | 0;
+            var$7 = (-1.0);
+            var$8 = $x + 16 | 0;
+            var$9 = $z + 16 | 0;
+            while ($x < var$8) {
+                var$10 = $z;
+                while (var$10 < var$9) {
+                    var$11 = rw_ChunkManagerRealistic_getRiverJunctionStrength($manager, $x, var$10);
+                    if (var$11 > var$7) {
+                        var$5 = $x;
+                        var$6 = var$10;
+                        var$7 = var$11;
                     }
-                    $dz = $dz + $step | 0;
+                    var$10 = var$10 + 2 | 0;
                 }
-                $dx = $dx + $step | 0;
+                $x = $x + 2 | 0;
             }
-            if (!$moved)
-                break;
-        }
-        $step = $step / 2 | 0;
-    }
-    if (!($best < 0.8199999928474426)) {
-        $step = (-24);
-        a: {
-            while ($step <= 24) {
-                $moved = (-24);
-                while ($moved <= 24) {
-                    if (rw_ChunkManagerRealistic_getBiomeDataAt($manager, $bestX + $step | 0, $bestZ + $moved | 0) instanceof rbrl_RealisticBiomeMountainChain) {
-                        $x = 1;
+            if (var$7 < 0.3499999940395355)
+                var$4 = null;
+            else {
+                $x = 4;
+                while ($x >= 1) {
+                    while (true) {
+                        $z = 0;
+                        var$10 =  -$x | 0;
+                        var$8 = var$10;
+                        while (var$8 <= $x) {
+                            var$9 = var$10;
+                            while (var$9 <= $x) {
+                                var$12 = var$5 + var$8 | 0;
+                                var$13 = var$6 + var$9 | 0;
+                                var$11 = rw_ChunkManagerRealistic_getRiverJunctionStrength($manager, var$12, var$13);
+                                if (var$11 > var$7) {
+                                    $z = 1;
+                                    var$7 = var$11;
+                                    var$5 = var$12;
+                                    var$6 = var$13;
+                                }
+                                var$9 = var$9 + $x | 0;
+                            }
+                            var$8 = var$8 + $x | 0;
+                        }
+                        if (!$z)
+                            break;
+                    }
+                    $x = $x / 2 | 0;
+                }
+                if (!(var$7 < 0.8199999928474426)) {
+                    var$10 = (-24);
+                    b: {
+                        while (var$10 <= 24) {
+                            var$8 = (-24);
+                            while (var$8 <= 24) {
+                                if (rw_ChunkManagerRealistic_getBiomeDataAt($manager, var$5 + var$10 | 0, var$6 + var$8 | 0) instanceof rbrl_RealisticBiomeMountainChain) {
+                                    $x = 1;
+                                    break b;
+                                }
+                                var$8 = var$8 + 12 | 0;
+                            }
+                            var$10 = var$10 + 12 | 0;
+                        }
+                        $x = 0;
+                    }
+                    if ($x && Long_eq(rw_ChunkManagerRealistic_getLavaCaveCoordinates($manager, var$5, var$6), (-9223372036854775808n))) {
+                        var$4 = $rt_createIntArrayFromData([var$5, var$6]);
                         break a;
                     }
-                    $moved = $moved + 12 | 0;
                 }
-                $step = $step + 12 | 0;
+                var$4 = null;
             }
-            $x = 0;
         }
-        if ($x && Long_eq(rw_ChunkManagerRealistic_getLavaCaveCoordinates($manager, $bestX, $bestZ), (-9223372036854775808n)))
-            return $rt_createIntArrayFromData([$bestX, $bestZ]);
     }
-    return null;
+    return var$4;
 };
 function jl_Float() {
     jl_Number.call(this);
@@ -4145,7 +4315,7 @@ jl_Long_parseLongImpl = ($s, $beginIndex, $endIndex, $radix) => {
     if ($radix >= 2 && $radix <= 36) {
         if ($beginIndex == $endIndex) {
             $s = new jl_NumberFormatException;
-            jl_RuntimeException__init_($s, $rt_s(75));
+            jl_RuntimeException__init_($s, $rt_s(76));
             $rt_throw($s);
         }
         a: {
@@ -4179,7 +4349,7 @@ jl_Long_parseLongImpl = ($s, $beginIndex, $endIndex, $radix) => {
                 var$11 = new jl_NumberFormatException;
                 $s = jl_String_valueOf(jl_String_subSequence($s, $beginIndex, $endIndex));
                 var$12 = jl_StringBuilder__init_();
-                jl_StringBuilder_append1(jl_StringBuilder_append1(var$12, $rt_s(76)), $s);
+                jl_StringBuilder_append1(jl_StringBuilder_append1(var$12, $rt_s(77)), $s);
                 jl_RuntimeException__init_(var$11, jl_AbstractStringBuilder_toString(var$12));
                 $rt_throw(var$11);
             }
@@ -4187,13 +4357,13 @@ jl_Long_parseLongImpl = ($s, $beginIndex, $endIndex, $radix) => {
                 var$11 = new jl_NumberFormatException;
                 $s = jl_String_valueOf(jl_String_subSequence($s, $beginIndex, $endIndex));
                 var$12 = jl_StringBuilder__init_();
-                jl_StringBuilder_append1(jl_StringBuilder_append1(jl_StringBuilder_append0(jl_StringBuilder_append1(var$12, $rt_s(77)), $radix), $rt_s(78)), $s);
+                jl_StringBuilder_append1(jl_StringBuilder_append1(jl_StringBuilder_append0(jl_StringBuilder_append1(var$12, $rt_s(78)), $radix), $rt_s(79)), $s);
                 jl_RuntimeException__init_(var$11, jl_AbstractStringBuilder_toString(var$12));
                 $rt_throw(var$11);
             }
             if (Long_gt($value, $maxValue)) {
                 $s = new jl_NumberFormatException;
-                jl_RuntimeException__init_($s, $rt_s(79));
+                jl_RuntimeException__init_($s, $rt_s(80));
                 $rt_throw($s);
             }
             $value = Long_add(Long_mul(var$8, $value), Long_fromInt($digit));
@@ -4203,7 +4373,7 @@ jl_Long_parseLongImpl = ($s, $beginIndex, $endIndex, $radix) => {
                 var$11 = new jl_NumberFormatException;
                 $s = jl_String_valueOf(jl_String_subSequence($s, $beginIndex, $endIndex));
                 var$12 = jl_StringBuilder__init_();
-                jl_StringBuilder_append1(jl_StringBuilder_append1(var$12, $rt_s(80)), $s);
+                jl_StringBuilder_append1(jl_StringBuilder_append1(var$12, $rt_s(81)), $s);
                 jl_RuntimeException__init_(var$11, jl_AbstractStringBuilder_toString(var$12));
                 $rt_throw(var$11);
             }
@@ -4215,7 +4385,7 @@ jl_Long_parseLongImpl = ($s, $beginIndex, $endIndex, $radix) => {
     }
     $s = new jl_NumberFormatException;
     var$11 = jl_StringBuilder__init_();
-    jl_StringBuilder_append0(jl_StringBuilder_append1(var$11, $rt_s(81)), $radix);
+    jl_StringBuilder_append0(jl_StringBuilder_append1(var$11, $rt_s(82)), $radix);
     jl_RuntimeException__init_($s, jl_AbstractStringBuilder_toString(var$11));
     $rt_throw($s);
 },
@@ -4224,7 +4394,7 @@ jl_Long_parseLong = $s => {
     if ($s !== null)
         return jl_Long_parseLongImpl($s, 0, $s.$nativeString.length, 10);
     $s = new jl_NumberFormatException;
-    jl_RuntimeException__init_($s, $rt_s(82));
+    jl_RuntimeException__init_($s, $rt_s(83));
     $rt_throw($s);
 },
 jl_Long_toString = $this => {
@@ -4706,25 +4876,25 @@ nmi_Blocks_$callClinit = () => {
 },
 nmi_Blocks__clinit_ = () => {
     nmi_Blocks_air = nmb_Block_named($rt_s(10));
-    nmi_Blocks_bedrock = nmb_Block_named($rt_s(83));
-    nmi_Blocks_cobblestone = nmb_Block_named($rt_s(84));
-    nmi_Blocks_dirt = nmb_Block_named($rt_s(85));
-    nmi_Blocks_flowing_lava = nmb_Block_named($rt_s(86));
-    nmi_Blocks_flowing_water = nmb_Block_named($rt_s(87));
-    nmi_Blocks_glowstone = nmb_Block_named($rt_s(88));
-    nmi_Blocks_grass = nmb_Block_named($rt_s(89));
-    nmi_Blocks_gravel = nmb_Block_named($rt_s(90));
-    nmi_Blocks_ice = nmb_Block_named($rt_s(91));
-    nmi_Blocks_lava = nmb_Block_named($rt_s(92));
-    nmi_Blocks_obsidian = nmb_Block_named($rt_s(93));
-    nmi_Blocks_packed_ice = nmb_Block_named($rt_s(94));
-    nmi_Blocks_sand = nmb_Block_named($rt_s(95));
-    nmi_Blocks_sandstone = nmb_Block_named($rt_s(96));
-    nmi_Blocks_snow = nmb_Block_named($rt_s(97));
+    nmi_Blocks_bedrock = nmb_Block_named($rt_s(84));
+    nmi_Blocks_cobblestone = nmb_Block_named($rt_s(85));
+    nmi_Blocks_dirt = nmb_Block_named($rt_s(86));
+    nmi_Blocks_flowing_lava = nmb_Block_named($rt_s(87));
+    nmi_Blocks_flowing_water = nmb_Block_named($rt_s(88));
+    nmi_Blocks_glowstone = nmb_Block_named($rt_s(89));
+    nmi_Blocks_grass = nmb_Block_named($rt_s(90));
+    nmi_Blocks_gravel = nmb_Block_named($rt_s(91));
+    nmi_Blocks_ice = nmb_Block_named($rt_s(92));
+    nmi_Blocks_lava = nmb_Block_named($rt_s(93));
+    nmi_Blocks_obsidian = nmb_Block_named($rt_s(94));
+    nmi_Blocks_packed_ice = nmb_Block_named($rt_s(95));
+    nmi_Blocks_sand = nmb_Block_named($rt_s(96));
+    nmi_Blocks_sandstone = nmb_Block_named($rt_s(97));
+    nmi_Blocks_snow = nmb_Block_named($rt_s(98));
     nmi_Blocks_snow_layer = nmb_Block_named($rt_s(11));
-    nmi_Blocks_stained_hardened_clay = nmb_Block_named($rt_s(98));
-    nmi_Blocks_stone = nmb_Block_named($rt_s(99));
-    nmi_Blocks_water = nmb_Block_named($rt_s(100));
+    nmi_Blocks_stained_hardened_clay = nmb_Block_named($rt_s(99));
+    nmi_Blocks_stone = nmb_Block_named($rt_s(100));
+    nmi_Blocks_water = nmb_Block_named($rt_s(101));
 },
 ju_Comparator = $rt_classWithoutFields(0),
 jl_String$_clinit_$lambda$_118_0 = $rt_classWithoutFields(),
@@ -5236,7 +5406,7 @@ function rw_ChunkManagerRealistic() {
     a.$volcanoEligibilityMap = null;
     a.$lavaCaveEligibilityMap = null;
 }
-let rw_ChunkManagerRealistic__init_ = $this => {
+let rw_ChunkManagerRealistic__init_1 = $this => {
     let var$1;
     var$1 = new rw_ChunkManagerRealistic$1;
     var$1.$this$09 = $this;
@@ -5262,14 +5432,22 @@ let rw_ChunkManagerRealistic__init_ = $this => {
     $this.$biomesToSpawnIn = ju_ArrayList__init_();
     $this.$borderNoise = $rt_createFloatArray(256);
 },
-rw_ChunkManagerRealistic__init_2 = () => {
+rw_ChunkManagerRealistic__init_3 = () => {
     let var_0 = new rw_ChunkManagerRealistic();
-    rw_ChunkManagerRealistic__init_(var_0);
+    rw_ChunkManagerRealistic__init_1(var_0);
     return var_0;
+},
+rw_ChunkManagerRealistic__init_2 = ($this, $seed, $continental) => {
+    rw_ChunkManagerRealistic__init_0($this, $seed, $continental, 1400.0, 500.0);
+},
+rw_ChunkManagerRealistic__init_ = (var_0, var_1) => {
+    let var_2 = new rw_ChunkManagerRealistic();
+    rw_ChunkManagerRealistic__init_2(var_2, var_0, var_1);
+    return var_2;
 },
 rw_ChunkManagerRealistic__init_0 = ($this, $seed, $continental, $climateWidth, $biomeWidth) => {
     let var$5, var$6;
-    rw_ChunkManagerRealistic__init_($this);
+    rw_ChunkManagerRealistic__init_1($this);
     $this.$continental = $continental;
     $this.$climateWidth = $climateWidth;
     $this.$biomeWidth = $biomeWidth;
@@ -5369,7 +5547,7 @@ rw_ChunkManagerRealistic__init_0 = ($this, $seed, $continental, $climateWidth, $
     if ($this.$biomes_smallLength > 1)
         $this.$smallEnabled = 1;
 },
-rw_ChunkManagerRealistic__init_1 = (var_0, var_1, var_2, var_3) => {
+rw_ChunkManagerRealistic__init_4 = (var_0, var_1, var_2, var_3) => {
     let var_4 = new rw_ChunkManagerRealistic();
     rw_ChunkManagerRealistic__init_0(var_4, var_0, var_1, var_2, var_3);
     return var_4;
@@ -6578,7 +6756,7 @@ rw_ChunkGeneratorRealistic_getNewNoise = ($this, $cmr, $x, $y, $biomes, $stride)
         }
         return $this.$testHeight;
     }
-    $rt_throw(jl_IllegalArgumentException__init_($rt_s(101)));
+    $rt_throw(jl_IllegalArgumentException__init_($rt_s(102)));
 },
 rw_ChunkGeneratorRealistic_carveMountainChainRivers = ($this, $chunkX, $chunkZ, $blocks, $metadata) => {
     let $localZ, var$6, $localX, $terrainIndex, $mountainWeight, $worldX, $worldZ, $tunnel, $junction, $surface, $mountainHost, $tunnelStrength, $tunnelCurve, $tunnelFloor, $tunnelCeiling, $overheadHost, $chamberStrength, $chamberCurve, $openingBottom, $blockY;
@@ -7507,36 +7685,36 @@ nmwg_MapGenCaves_wrapOperation$cjj000$hodgepodge$angelica$fastrand = ($this, $se
 },
 rbb_BaseBiomes = $rt_classWithoutFields(),
 rbb_BaseBiomes_load = () => {
-    ra_RWGBiomes_baseRiverIce = nmwb_BiomeGenBase__init_(300, $rt_s(102));
-    ra_RWGBiomes_baseRiverCold = nmwb_BiomeGenBase__init_(301, $rt_s(103));
-    ra_RWGBiomes_baseRiverTemperate = nmwb_BiomeGenBase__init_(302, $rt_s(104));
-    ra_RWGBiomes_baseRiverHot = nmwb_BiomeGenBase__init_(303, $rt_s(105));
-    ra_RWGBiomes_baseRiverWet = nmwb_BiomeGenBase__init_(304, $rt_s(106));
-    ra_RWGBiomes_baseRiverOasis = nmwb_BiomeGenBase__init_(305, $rt_s(107));
-    ra_RWGBiomes_baseOceanIce = nmwb_BiomeGenBase__init_(306, $rt_s(108));
-    ra_RWGBiomes_baseOceanCold = nmwb_BiomeGenBase__init_(307, $rt_s(109));
-    ra_RWGBiomes_baseOceanTemperate = nmwb_BiomeGenBase__init_(308, $rt_s(110));
-    ra_RWGBiomes_baseOceanHot = nmwb_BiomeGenBase__init_(309, $rt_s(111));
-    ra_RWGBiomes_baseOceanWet = nmwb_BiomeGenBase__init_(310, $rt_s(112));
-    ra_RWGBiomes_baseOceanOasis = nmwb_BiomeGenBase__init_(311, $rt_s(113));
-    ra_RWGBiomes_baseSnowDesert = nmwb_BiomeGenBase__init_(312, $rt_s(114));
-    ra_RWGBiomes_baseSnowForest = nmwb_BiomeGenBase__init_(313, $rt_s(115));
-    ra_RWGBiomes_baseColdPlains = nmwb_BiomeGenBase__init_(314, $rt_s(116));
-    ra_RWGBiomes_baseColdForest = nmwb_BiomeGenBase__init_(315, $rt_s(117));
-    ra_RWGBiomes_baseHotPlains = nmwb_BiomeGenBase__init_(316, $rt_s(118));
-    ra_RWGBiomes_baseHotForest = nmwb_BiomeGenBase__init_(317, $rt_s(119));
-    ra_RWGBiomes_baseHotDesert = nmwb_BiomeGenBase__init_(318, $rt_s(120));
-    ra_RWGBiomes_basePlains = nmwb_BiomeGenBase__init_(319, $rt_s(121));
-    ra_RWGBiomes_baseTropicalIsland = nmwb_BiomeGenBase__init_(320, $rt_s(122));
-    ra_RWGBiomes_baseRedwood = nmwb_BiomeGenBase__init_(321, $rt_s(123));
-    ra_RWGBiomes_baseJungle = nmwb_BiomeGenBase__init_(322, $rt_s(124));
-    ra_RWGBiomes_baseOasis = nmwb_BiomeGenBase__init_(323, $rt_s(125));
-    ra_RWGBiomes_baseTemperateForest = nmwb_BiomeGenBase__init_(324, $rt_s(126));
-    ra_RWGBiomes_baseJungleMesa = nmwb_BiomeGenBase__init_(325, $rt_s(127));
-    ra_RWGBiomes_baseHighRainforest = nmwb_BiomeGenBase__init_(326, $rt_s(128));
-    ra_RWGBiomes_baseJungleHills = nmwb_BiomeGenBase__init_(327, $rt_s(129));
-    ra_RWGBiomes_baseJungleCanyon = nmwb_BiomeGenBase__init_(328, $rt_s(130));
-    ra_RWGBiomes_baseRedwoodJungle = nmwb_BiomeGenBase__init_(329, $rt_s(131));
+    ra_RWGBiomes_baseRiverIce = nmwb_BiomeGenBase__init_(300, $rt_s(103));
+    ra_RWGBiomes_baseRiverCold = nmwb_BiomeGenBase__init_(301, $rt_s(104));
+    ra_RWGBiomes_baseRiverTemperate = nmwb_BiomeGenBase__init_(302, $rt_s(105));
+    ra_RWGBiomes_baseRiverHot = nmwb_BiomeGenBase__init_(303, $rt_s(106));
+    ra_RWGBiomes_baseRiverWet = nmwb_BiomeGenBase__init_(304, $rt_s(107));
+    ra_RWGBiomes_baseRiverOasis = nmwb_BiomeGenBase__init_(305, $rt_s(108));
+    ra_RWGBiomes_baseOceanIce = nmwb_BiomeGenBase__init_(306, $rt_s(109));
+    ra_RWGBiomes_baseOceanCold = nmwb_BiomeGenBase__init_(307, $rt_s(110));
+    ra_RWGBiomes_baseOceanTemperate = nmwb_BiomeGenBase__init_(308, $rt_s(111));
+    ra_RWGBiomes_baseOceanHot = nmwb_BiomeGenBase__init_(309, $rt_s(112));
+    ra_RWGBiomes_baseOceanWet = nmwb_BiomeGenBase__init_(310, $rt_s(113));
+    ra_RWGBiomes_baseOceanOasis = nmwb_BiomeGenBase__init_(311, $rt_s(114));
+    ra_RWGBiomes_baseSnowDesert = nmwb_BiomeGenBase__init_(312, $rt_s(115));
+    ra_RWGBiomes_baseSnowForest = nmwb_BiomeGenBase__init_(313, $rt_s(116));
+    ra_RWGBiomes_baseColdPlains = nmwb_BiomeGenBase__init_(314, $rt_s(117));
+    ra_RWGBiomes_baseColdForest = nmwb_BiomeGenBase__init_(315, $rt_s(118));
+    ra_RWGBiomes_baseHotPlains = nmwb_BiomeGenBase__init_(316, $rt_s(119));
+    ra_RWGBiomes_baseHotForest = nmwb_BiomeGenBase__init_(317, $rt_s(120));
+    ra_RWGBiomes_baseHotDesert = nmwb_BiomeGenBase__init_(318, $rt_s(121));
+    ra_RWGBiomes_basePlains = nmwb_BiomeGenBase__init_(319, $rt_s(122));
+    ra_RWGBiomes_baseTropicalIsland = nmwb_BiomeGenBase__init_(320, $rt_s(123));
+    ra_RWGBiomes_baseRedwood = nmwb_BiomeGenBase__init_(321, $rt_s(124));
+    ra_RWGBiomes_baseJungle = nmwb_BiomeGenBase__init_(322, $rt_s(125));
+    ra_RWGBiomes_baseOasis = nmwb_BiomeGenBase__init_(323, $rt_s(126));
+    ra_RWGBiomes_baseTemperateForest = nmwb_BiomeGenBase__init_(324, $rt_s(127));
+    ra_RWGBiomes_baseJungleMesa = nmwb_BiomeGenBase__init_(325, $rt_s(128));
+    ra_RWGBiomes_baseHighRainforest = nmwb_BiomeGenBase__init_(326, $rt_s(129));
+    ra_RWGBiomes_baseJungleHills = nmwb_BiomeGenBase__init_(327, $rt_s(130));
+    ra_RWGBiomes_baseJungleCanyon = nmwb_BiomeGenBase__init_(328, $rt_s(131));
+    ra_RWGBiomes_baseRedwoodJungle = nmwb_BiomeGenBase__init_(329, $rt_s(132));
 },
 jl_AutoCloseable = $rt_classWithoutFields(0),
 ji_Closeable = $rt_classWithoutFields(0),
@@ -7558,10 +7736,10 @@ otcic_JsConsolePrintStream_println = ($this, $s) => {
     let var$2;
     var$2 = $this;
     otcic_JSStdoutPrintStream_print(var$2, $s);
-    otcic_JSStdoutPrintStream_print(var$2, $rt_s(132));
+    otcic_JSStdoutPrintStream_print(var$2, $rt_s(133));
 },
 otcic_JsConsolePrintStream_println1 = $this => {
-    otcic_JSStdoutPrintStream_print($this, $rt_s(132));
+    otcic_JSStdoutPrintStream_print($this, $rt_s(133));
 },
 otcic_JsConsolePrintStream_println0 = ($this, $s) => {
     let var$2, var$3, var$4, var$5;
@@ -7581,14 +7759,14 @@ otcic_JsConsolePrintStream_println0 = ($this, $s) => {
         if (var$3.$hasNext()) {
             var$4 = var$3.$next();
             if (var$4 === $s)
-                var$4 = $rt_s(133);
+                var$4 = $rt_s(134);
             jl_StringBuilder_append1(var$2, var$4);
         }
         while (var$3.$hasNext()) {
             var$4 = var$3.$next();
-            var$5 = jl_StringBuilder_append(var$2, $rt_s(74));
+            var$5 = jl_StringBuilder_append(var$2, $rt_s(75));
             if (var$4 === $s)
-                var$4 = $rt_s(133);
+                var$4 = $rt_s(134);
             jl_StringBuilder_append1(var$5, var$4);
         }
         jl_StringBuilder_append2(var$2, 93);
@@ -7723,7 +7901,7 @@ ju_Objects_requireNonNull = $obj => {
     if ($obj !== null)
         return $obj;
     $obj = new jl_NullPointerException;
-    jl_RuntimeException__init_($obj, $rt_s(134));
+    jl_RuntimeException__init_($obj, $rt_s(135));
     $rt_throw($obj);
 };
 function ju_Arrays$ArrayAsList() {
@@ -8382,7 +8560,7 @@ let ru_PoissonPointNoise__init_0 = ($this, $seed, $minimumDistance, $rounds) => 
         return;
     }
     var$4 = new jl_IllegalArgumentException;
-    jl_RuntimeException__init_(var$4, $rt_s(135));
+    jl_RuntimeException__init_(var$4, $rt_s(136));
     $rt_throw(var$4);
 },
 ru_PoissonPointNoise__init_ = (var_0, var_1, var_2) => {
@@ -8948,7 +9126,8 @@ ru_ContinentLandmarkNoise_floor = $value => {
     if ($value < $integer)
         $integer = $integer - 1 | 0;
     return $integer;
-};
+},
+rs_LandmarkDecorations = $rt_classWithoutFields();
 function jl_Byte() {
     jl_Number.call(this);
     this.$value3 = 0;
@@ -9046,7 +9225,7 @@ aw_JavaRandom_nextInt = ($this, $bound) => {
     let var$2, $bits, $value;
     if ($bound <= 0) {
         var$2 = new jl_IllegalArgumentException;
-        jl_RuntimeException__init_(var$2, $rt_s(136));
+        jl_RuntimeException__init_(var$2, $rt_s(137));
         $rt_throw(var$2);
     }
     if (($bound & ( -$bound | 0)) == $bound)
@@ -10818,27 +10997,6 @@ function ru_PoissonPointNoise$1() {
 }
 let ru_PoissonPointNoise$1_removeEldestEntry = ($this, $eldest) => {
     return $this.$elementCount <= 128 ? 0 : 1;
-};
-function rbrl_RealisticBiomeMountainChain() {
-    let a = this; rbr_RealisticBiomeBase.call(a);
-    a.$backingBiome = null;
-    a.$terrain10 = null;
-    a.$surface13 = null;
-}
-let rbrl_RealisticBiomeMountainChain_VARIANTS = null,
-rbrl_RealisticBiomeMountainChain_$callClinit = () => {
-    rbrl_RealisticBiomeMountainChain_$callClinit = $rt_eraseClinit(rbrl_RealisticBiomeMountainChain);
-    rbrl_RealisticBiomeMountainChain__clinit_();
-},
-rbrl_RealisticBiomeMountainChain_rNoise = ($this, $perlin, $cell, $x, $y, $ocean, $border, $river) => {
-    return rt_TerrainHilly_generateNoise($this.$terrain10, $perlin, $cell, $x, $y, $ocean, $border, $river);
-},
-rbrl_RealisticBiomeMountainChain_rReplace = ($this, $blocks, $metadata, $i, $j, $x, $y, $depth, $world, $rand, $perlin, $cell, $noise, $river, $base) => {
-    $base.data[($x * 16 | 0) + $y | 0] = $this.$backingBiome.$baseBiome;
-    rs_SurfaceMountainStoneMix1_paintTerrain($this.$surface13, $blocks, $metadata, $i, $j, $x, $y, $depth, $world, $rand, $perlin, $cell, $noise, $river, $base);
-},
-rbrl_RealisticBiomeMountainChain__clinit_ = () => {
-    rbrl_RealisticBiomeMountainChain_VARIANTS = $rt_createArray(rbrl_RealisticBiomeMountainChain, 256);
 },
 jl_CloneNotSupportedException = $rt_classWithoutFields(jl_Exception);
 function rbro_RealisticBiomeIslandVolcano() {
@@ -12323,7 +12481,7 @@ aw_BiomeTemperatures_get = $id => {
         return 0.5;
     }
     var$2 = new jl_IllegalArgumentException;
-    jl_RuntimeException__init_(var$2, jl_AbstractStringBuilder_toString(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(137)), $id)));
+    jl_RuntimeException__init_(var$2, jl_AbstractStringBuilder_toString(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(138)), $id)));
     $rt_throw(var$2);
 },
 aw_BiomeSurfaces = $rt_classWithoutFields(),
@@ -12333,95 +12491,95 @@ aw_BiomeSurfaces_top = $id => {
             case 0:
                 break;
             case 1:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 2:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 3:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 4:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 5:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 6:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 7:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 8:
-                return nmb_Block_named($rt_s(138));
+                return nmb_Block_named($rt_s(139));
             case 9:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 10:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 11:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 12:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 13:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 14:
-                return nmb_Block_named($rt_s(139));
+                return nmb_Block_named($rt_s(140));
             case 15:
-                return nmb_Block_named($rt_s(139));
+                return nmb_Block_named($rt_s(140));
             case 16:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 17:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 18:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 19:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 20:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 21:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 22:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 23:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 24:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 25:
-                return nmb_Block_named($rt_s(99));
+                return nmb_Block_named($rt_s(100));
             case 26:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 27:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 28:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 29:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 30:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 31:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 32:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 33:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 34:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 35:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 36:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 37:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 38:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 39:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 40:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 41:
-                return nmb_Block_named($rt_s(97));
+                return nmb_Block_named($rt_s(98));
             case 42:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 43:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 44:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 45:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 46:
             case 55:
             case 93:
@@ -12509,409 +12667,409 @@ aw_BiomeSurfaces_top = $id => {
             case 299:
                 break a;
             case 47:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 48:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 49:
-                return nmb_Block_named($rt_s(140));
-            case 50:
-                return nmb_Block_named($rt_s(140));
-            case 51:
-                return nmb_Block_named($rt_s(89));
-            case 52:
-                return nmb_Block_named($rt_s(89));
-            case 53:
-                return nmb_Block_named($rt_s(89));
-            case 54:
-                return nmb_Block_named($rt_s(89));
-            case 56:
                 return nmb_Block_named($rt_s(141));
-            case 57:
-                return nmb_Block_named($rt_s(89));
-            case 58:
-                return nmb_Block_named($rt_s(89));
-            case 59:
-                return nmb_Block_named($rt_s(89));
-            case 60:
-                return nmb_Block_named($rt_s(95));
-            case 61:
-                return nmb_Block_named($rt_s(89));
-            case 62:
-                return nmb_Block_named($rt_s(89));
-            case 63:
-                return nmb_Block_named($rt_s(89));
-            case 64:
-                return nmb_Block_named($rt_s(89));
-            case 65:
-                return nmb_Block_named($rt_s(89));
-            case 66:
+            case 50:
+                return nmb_Block_named($rt_s(141));
+            case 51:
+                return nmb_Block_named($rt_s(90));
+            case 52:
+                return nmb_Block_named($rt_s(90));
+            case 53:
+                return nmb_Block_named($rt_s(90));
+            case 54:
+                return nmb_Block_named($rt_s(90));
+            case 56:
                 return nmb_Block_named($rt_s(142));
+            case 57:
+                return nmb_Block_named($rt_s(90));
+            case 58:
+                return nmb_Block_named($rt_s(90));
+            case 59:
+                return nmb_Block_named($rt_s(90));
+            case 60:
+                return nmb_Block_named($rt_s(96));
+            case 61:
+                return nmb_Block_named($rt_s(90));
+            case 62:
+                return nmb_Block_named($rt_s(90));
+            case 63:
+                return nmb_Block_named($rt_s(90));
+            case 64:
+                return nmb_Block_named($rt_s(90));
+            case 65:
+                return nmb_Block_named($rt_s(90));
+            case 66:
+                return nmb_Block_named($rt_s(143));
             case 67:
-                return nmb_Block_named($rt_s(143));
-            case 68:
-                return nmb_Block_named($rt_s(89));
-            case 69:
-                return nmb_Block_named($rt_s(89));
-            case 70:
-                return nmb_Block_named($rt_s(89));
-            case 71:
-                return nmb_Block_named($rt_s(89));
-            case 72:
-                return nmb_Block_named($rt_s(89));
-            case 73:
-                return nmb_Block_named($rt_s(89));
-            case 74:
-                return nmb_Block_named($rt_s(89));
-            case 75:
-                return nmb_Block_named($rt_s(89));
-            case 76:
-                return nmb_Block_named($rt_s(89));
-            case 77:
                 return nmb_Block_named($rt_s(144));
-            case 78:
-                return nmb_Block_named($rt_s(89));
-            case 79:
-                return nmb_Block_named($rt_s(89));
-            case 80:
-                return nmb_Block_named($rt_s(95));
-            case 81:
-                return nmb_Block_named($rt_s(89));
-            case 82:
-                return nmb_Block_named($rt_s(89));
-            case 83:
-                return nmb_Block_named($rt_s(89));
-            case 84:
-                return nmb_Block_named($rt_s(89));
-            case 85:
-                return nmb_Block_named($rt_s(89));
-            case 86:
-                return nmb_Block_named($rt_s(89));
-            case 87:
-                return nmb_Block_named($rt_s(89));
-            case 88:
-                return nmb_Block_named($rt_s(89));
-            case 89:
-                return nmb_Block_named($rt_s(89));
-            case 90:
-                return nmb_Block_named($rt_s(89));
-            case 91:
+            case 68:
+                return nmb_Block_named($rt_s(90));
+            case 69:
+                return nmb_Block_named($rt_s(90));
+            case 70:
+                return nmb_Block_named($rt_s(90));
+            case 71:
+                return nmb_Block_named($rt_s(90));
+            case 72:
+                return nmb_Block_named($rt_s(90));
+            case 73:
+                return nmb_Block_named($rt_s(90));
+            case 74:
+                return nmb_Block_named($rt_s(90));
+            case 75:
+                return nmb_Block_named($rt_s(90));
+            case 76:
+                return nmb_Block_named($rt_s(90));
+            case 77:
                 return nmb_Block_named($rt_s(145));
-            case 92:
+            case 78:
+                return nmb_Block_named($rt_s(90));
+            case 79:
+                return nmb_Block_named($rt_s(90));
+            case 80:
+                return nmb_Block_named($rt_s(96));
+            case 81:
+                return nmb_Block_named($rt_s(90));
+            case 82:
+                return nmb_Block_named($rt_s(90));
+            case 83:
+                return nmb_Block_named($rt_s(90));
+            case 84:
+                return nmb_Block_named($rt_s(90));
+            case 85:
+                return nmb_Block_named($rt_s(90));
+            case 86:
+                return nmb_Block_named($rt_s(90));
+            case 87:
+                return nmb_Block_named($rt_s(90));
+            case 88:
+                return nmb_Block_named($rt_s(90));
+            case 89:
+                return nmb_Block_named($rt_s(90));
+            case 90:
+                return nmb_Block_named($rt_s(90));
+            case 91:
                 return nmb_Block_named($rt_s(146));
-            case 94:
-                return nmb_Block_named($rt_s(143));
-            case 95:
-                return nmb_Block_named($rt_s(89));
-            case 96:
+            case 92:
                 return nmb_Block_named($rt_s(147));
-            case 97:
-                return nmb_Block_named($rt_s(89));
-            case 98:
-                return nmb_Block_named($rt_s(89));
-            case 99:
-                return nmb_Block_named($rt_s(89));
-            case 100:
-                return nmb_Block_named($rt_s(89));
-            case 101:
-                return nmb_Block_named($rt_s(89));
-            case 102:
-                return nmb_Block_named($rt_s(89));
-            case 103:
-                return nmb_Block_named($rt_s(89));
-            case 104:
-                return nmb_Block_named($rt_s(89));
-            case 105:
-                return nmb_Block_named($rt_s(89));
-            case 106:
-                return nmb_Block_named($rt_s(89));
-            case 107:
-                return nmb_Block_named($rt_s(89));
-            case 108:
+            case 94:
+                return nmb_Block_named($rt_s(144));
+            case 95:
+                return nmb_Block_named($rt_s(90));
+            case 96:
                 return nmb_Block_named($rt_s(148));
-            case 109:
-                return nmb_Block_named($rt_s(89));
-            case 110:
-                return nmb_Block_named($rt_s(89));
-            case 111:
-                return nmb_Block_named($rt_s(89));
-            case 112:
-                return nmb_Block_named($rt_s(89));
-            case 113:
-                return nmb_Block_named($rt_s(89));
-            case 114:
-                return nmb_Block_named($rt_s(89));
-            case 115:
-                return nmb_Block_named($rt_s(89));
-            case 117:
+            case 97:
+                return nmb_Block_named($rt_s(90));
+            case 98:
+                return nmb_Block_named($rt_s(90));
+            case 99:
+                return nmb_Block_named($rt_s(90));
+            case 100:
+                return nmb_Block_named($rt_s(90));
+            case 101:
+                return nmb_Block_named($rt_s(90));
+            case 102:
+                return nmb_Block_named($rt_s(90));
+            case 103:
+                return nmb_Block_named($rt_s(90));
+            case 104:
+                return nmb_Block_named($rt_s(90));
+            case 105:
+                return nmb_Block_named($rt_s(90));
+            case 106:
+                return nmb_Block_named($rt_s(90));
+            case 107:
+                return nmb_Block_named($rt_s(90));
+            case 108:
                 return nmb_Block_named($rt_s(149));
-            case 118:
+            case 109:
+                return nmb_Block_named($rt_s(90));
+            case 110:
+                return nmb_Block_named($rt_s(90));
+            case 111:
+                return nmb_Block_named($rt_s(90));
+            case 112:
+                return nmb_Block_named($rt_s(90));
+            case 113:
+                return nmb_Block_named($rt_s(90));
+            case 114:
+                return nmb_Block_named($rt_s(90));
+            case 115:
+                return nmb_Block_named($rt_s(90));
+            case 117:
                 return nmb_Block_named($rt_s(150));
-            case 119:
+            case 118:
                 return nmb_Block_named($rt_s(151));
-            case 120:
-                return nmb_Block_named($rt_s(89));
-            case 121:
-                return nmb_Block_named($rt_s(89));
-            case 122:
-                return nmb_Block_named($rt_s(95));
-            case 123:
-                return nmb_Block_named($rt_s(89));
-            case 126:
-                return nmb_Block_named($rt_s(89));
-            case 127:
-                return nmb_Block_named($rt_s(95));
-            case 128:
-                return nmb_Block_named($rt_s(138));
-            case 129:
-                return nmb_Block_named($rt_s(89));
-            case 130:
-                return nmb_Block_named($rt_s(95));
-            case 131:
-                return nmb_Block_named($rt_s(89));
-            case 132:
-                return nmb_Block_named($rt_s(89));
-            case 133:
-                return nmb_Block_named($rt_s(89));
-            case 134:
-                return nmb_Block_named($rt_s(89));
-            case 135:
-                return nmb_Block_named($rt_s(89));
-            case 136:
+            case 119:
                 return nmb_Block_named($rt_s(152));
-            case 137:
+            case 120:
+                return nmb_Block_named($rt_s(90));
+            case 121:
+                return nmb_Block_named($rt_s(90));
+            case 122:
+                return nmb_Block_named($rt_s(96));
+            case 123:
+                return nmb_Block_named($rt_s(90));
+            case 126:
+                return nmb_Block_named($rt_s(90));
+            case 127:
+                return nmb_Block_named($rt_s(96));
+            case 128:
+                return nmb_Block_named($rt_s(139));
+            case 129:
+                return nmb_Block_named($rt_s(90));
+            case 130:
+                return nmb_Block_named($rt_s(96));
+            case 131:
+                return nmb_Block_named($rt_s(90));
+            case 132:
+                return nmb_Block_named($rt_s(90));
+            case 133:
+                return nmb_Block_named($rt_s(90));
+            case 134:
+                return nmb_Block_named($rt_s(90));
+            case 135:
+                return nmb_Block_named($rt_s(90));
+            case 136:
                 return nmb_Block_named($rt_s(153));
-            case 138:
+            case 137:
                 return nmb_Block_named($rt_s(154));
+            case 138:
+                return nmb_Block_named($rt_s(155));
             case 140:
-                return nmb_Block_named($rt_s(97));
+                return nmb_Block_named($rt_s(98));
             case 141:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 142:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 143:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 144:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 149:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 151:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 155:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 156:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 157:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 158:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 160:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 162:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 163:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 164:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 165:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 166:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 167:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 170:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 171:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 172:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 173:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 175:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 176:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 177:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 178:
-                return nmb_Block_named($rt_s(155));
-            case 179:
-                return nmb_Block_named($rt_s(89));
-            case 180:
-                return nmb_Block_named($rt_s(89));
-            case 181:
-                return nmb_Block_named($rt_s(89));
-            case 182:
-                return nmb_Block_named($rt_s(89));
-            case 184:
-                return nmb_Block_named($rt_s(89));
-            case 185:
-                return nmb_Block_named($rt_s(89));
-            case 186:
-                return nmb_Block_named($rt_s(155));
-            case 187:
-                return nmb_Block_named($rt_s(89));
-            case 188:
-                return nmb_Block_named($rt_s(89));
-            case 189:
-                return nmb_Block_named($rt_s(89));
-            case 190:
-                return nmb_Block_named($rt_s(89));
-            case 191:
-                return nmb_Block_named($rt_s(85));
-            case 192:
-                return nmb_Block_named($rt_s(89));
-            case 193:
-                return nmb_Block_named($rt_s(89));
-            case 196:
-                return nmb_Block_named($rt_s(89));
-            case 199:
                 return nmb_Block_named($rt_s(156));
-            case 200:
-                return nmb_Block_named($rt_s(89));
-            case 201:
-                return nmb_Block_named($rt_s(89));
-            case 202:
-                return nmb_Block_named($rt_s(89));
-            case 203:
+            case 179:
+                return nmb_Block_named($rt_s(90));
+            case 180:
+                return nmb_Block_named($rt_s(90));
+            case 181:
+                return nmb_Block_named($rt_s(90));
+            case 182:
+                return nmb_Block_named($rt_s(90));
+            case 184:
+                return nmb_Block_named($rt_s(90));
+            case 185:
+                return nmb_Block_named($rt_s(90));
+            case 186:
+                return nmb_Block_named($rt_s(156));
+            case 187:
+                return nmb_Block_named($rt_s(90));
+            case 188:
+                return nmb_Block_named($rt_s(90));
+            case 189:
+                return nmb_Block_named($rt_s(90));
+            case 190:
+                return nmb_Block_named($rt_s(90));
+            case 191:
+                return nmb_Block_named($rt_s(86));
+            case 192:
+                return nmb_Block_named($rt_s(90));
+            case 193:
+                return nmb_Block_named($rt_s(90));
+            case 196:
+                return nmb_Block_named($rt_s(90));
+            case 199:
                 return nmb_Block_named($rt_s(157));
+            case 200:
+                return nmb_Block_named($rt_s(90));
+            case 201:
+                return nmb_Block_named($rt_s(90));
+            case 202:
+                return nmb_Block_named($rt_s(90));
+            case 203:
+                return nmb_Block_named($rt_s(158));
             case 204:
-                return nmb_Block_named($rt_s(158));
+                return nmb_Block_named($rt_s(159));
             case 205:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 206:
-                return nmb_Block_named($rt_s(158));
+                return nmb_Block_named($rt_s(159));
             case 207:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 208:
-                return nmb_Block_named($rt_s(158));
+                return nmb_Block_named($rt_s(159));
             case 209:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 210:
-                return nmb_Block_named($rt_s(158));
+                return nmb_Block_named($rt_s(159));
             case 211:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 212:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 213:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 214:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 215:
-                return nmb_Block_named($rt_s(159));
-            case 216:
-                return nmb_Block_named($rt_s(89));
-            case 217:
-                return nmb_Block_named($rt_s(159));
-            case 218:
-                return nmb_Block_named($rt_s(89));
-            case 219:
                 return nmb_Block_named($rt_s(160));
+            case 216:
+                return nmb_Block_named($rt_s(90));
+            case 217:
+                return nmb_Block_named($rt_s(160));
+            case 218:
+                return nmb_Block_named($rt_s(90));
+            case 219:
+                return nmb_Block_named($rt_s(161));
             case 220:
-                return nmb_Block_named($rt_s(161));
+                return nmb_Block_named($rt_s(162));
             case 221:
-                return nmb_Block_named($rt_s(161));
+                return nmb_Block_named($rt_s(162));
             case 222:
-                return nmb_Block_named($rt_s(161));
+                return nmb_Block_named($rt_s(162));
             case 223:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 224:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 225:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 226:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 227:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 228:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 229:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 230:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 231:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 232:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 233:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 234:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 235:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 236:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 237:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 238:
-                return nmb_Block_named($rt_s(161));
+                return nmb_Block_named($rt_s(162));
             case 239:
-                return nmb_Block_named($rt_s(161));
+                return nmb_Block_named($rt_s(162));
             case 300:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 301:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 302:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 303:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 304:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 305:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 306:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 307:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 308:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 309:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 310:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 311:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 312:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 313:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 314:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 315:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 316:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 317:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 318:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 319:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 320:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 321:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 322:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 323:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 324:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 325:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 326:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 327:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 328:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             case 329:
-                return nmb_Block_named($rt_s(89));
+                return nmb_Block_named($rt_s(90));
             default:
                 break a;
         }
-        return nmb_Block_named($rt_s(89));
+        return nmb_Block_named($rt_s(90));
     }
-    $rt_throw(jl_IllegalArgumentException__init_(jl_StringBuilder_toString(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(162)), $id))));
+    $rt_throw(jl_IllegalArgumentException__init_(jl_StringBuilder_toString(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(163)), $id))));
 },
 aw_BiomeSurfaces_filler = $id => {
     a: {
@@ -12919,95 +13077,95 @@ aw_BiomeSurfaces_filler = $id => {
             case 0:
                 break;
             case 1:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 2:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 3:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 4:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 5:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 6:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 7:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 8:
-                return nmb_Block_named($rt_s(138));
+                return nmb_Block_named($rt_s(139));
             case 9:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 10:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 11:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 12:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 13:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 14:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 15:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 16:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 17:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 18:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 19:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 20:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 21:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 22:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 23:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 24:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 25:
-                return nmb_Block_named($rt_s(99));
+                return nmb_Block_named($rt_s(100));
             case 26:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 27:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 28:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 29:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 30:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 31:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 32:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 33:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 34:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 35:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 36:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 37:
-                return nmb_Block_named($rt_s(98));
+                return nmb_Block_named($rt_s(99));
             case 38:
-                return nmb_Block_named($rt_s(98));
+                return nmb_Block_named($rt_s(99));
             case 39:
-                return nmb_Block_named($rt_s(98));
+                return nmb_Block_named($rt_s(99));
             case 40:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 41:
-                return nmb_Block_named($rt_s(97));
+                return nmb_Block_named($rt_s(98));
             case 42:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 43:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 44:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 45:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 46:
             case 55:
             case 93:
@@ -13095,409 +13253,409 @@ aw_BiomeSurfaces_filler = $id => {
             case 299:
                 break a;
             case 47:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 48:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 49:
-                return nmb_Block_named($rt_s(140));
-            case 50:
-                return nmb_Block_named($rt_s(140));
-            case 51:
-                return nmb_Block_named($rt_s(85));
-            case 52:
-                return nmb_Block_named($rt_s(85));
-            case 53:
-                return nmb_Block_named($rt_s(85));
-            case 54:
-                return nmb_Block_named($rt_s(85));
-            case 56:
                 return nmb_Block_named($rt_s(141));
+            case 50:
+                return nmb_Block_named($rt_s(141));
+            case 51:
+                return nmb_Block_named($rt_s(86));
+            case 52:
+                return nmb_Block_named($rt_s(86));
+            case 53:
+                return nmb_Block_named($rt_s(86));
+            case 54:
+                return nmb_Block_named($rt_s(86));
+            case 56:
+                return nmb_Block_named($rt_s(142));
             case 57:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 58:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 59:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 60:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 61:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 62:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 63:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 64:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 65:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 66:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 67:
-                return nmb_Block_named($rt_s(143));
-            case 68:
-                return nmb_Block_named($rt_s(85));
-            case 69:
-                return nmb_Block_named($rt_s(85));
-            case 70:
-                return nmb_Block_named($rt_s(85));
-            case 71:
-                return nmb_Block_named($rt_s(85));
-            case 72:
-                return nmb_Block_named($rt_s(85));
-            case 73:
-                return nmb_Block_named($rt_s(85));
-            case 74:
-                return nmb_Block_named($rt_s(85));
-            case 75:
-                return nmb_Block_named($rt_s(85));
-            case 76:
-                return nmb_Block_named($rt_s(85));
-            case 77:
                 return nmb_Block_named($rt_s(144));
+            case 68:
+                return nmb_Block_named($rt_s(86));
+            case 69:
+                return nmb_Block_named($rt_s(86));
+            case 70:
+                return nmb_Block_named($rt_s(86));
+            case 71:
+                return nmb_Block_named($rt_s(86));
+            case 72:
+                return nmb_Block_named($rt_s(86));
+            case 73:
+                return nmb_Block_named($rt_s(86));
+            case 74:
+                return nmb_Block_named($rt_s(86));
+            case 75:
+                return nmb_Block_named($rt_s(86));
+            case 76:
+                return nmb_Block_named($rt_s(86));
+            case 77:
+                return nmb_Block_named($rt_s(145));
             case 78:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 79:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 80:
-                return nmb_Block_named($rt_s(95));
+                return nmb_Block_named($rt_s(96));
             case 81:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 82:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 83:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 84:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 85:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 86:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 87:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 88:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 89:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 90:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 91:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 92:
-                return nmb_Block_named($rt_s(146));
-            case 94:
-                return nmb_Block_named($rt_s(143));
-            case 95:
-                return nmb_Block_named($rt_s(85));
-            case 96:
                 return nmb_Block_named($rt_s(147));
+            case 94:
+                return nmb_Block_named($rt_s(144));
+            case 95:
+                return nmb_Block_named($rt_s(86));
+            case 96:
+                return nmb_Block_named($rt_s(148));
             case 97:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 98:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 99:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 100:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 101:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 102:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 103:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 104:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 105:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 106:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 107:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 108:
-                return nmb_Block_named($rt_s(163));
-            case 109:
-                return nmb_Block_named($rt_s(85));
-            case 110:
-                return nmb_Block_named($rt_s(85));
-            case 111:
-                return nmb_Block_named($rt_s(85));
-            case 112:
-                return nmb_Block_named($rt_s(85));
-            case 113:
-                return nmb_Block_named($rt_s(85));
-            case 114:
-                return nmb_Block_named($rt_s(85));
-            case 115:
-                return nmb_Block_named($rt_s(85));
-            case 117:
-                return nmb_Block_named($rt_s(149));
-            case 118:
-                return nmb_Block_named($rt_s(150));
-            case 119:
-                return nmb_Block_named($rt_s(151));
-            case 120:
-                return nmb_Block_named($rt_s(85));
-            case 121:
-                return nmb_Block_named($rt_s(85));
-            case 122:
-                return nmb_Block_named($rt_s(95));
-            case 123:
-                return nmb_Block_named($rt_s(85));
-            case 126:
-                return nmb_Block_named($rt_s(85));
-            case 127:
-                return nmb_Block_named($rt_s(95));
-            case 128:
-                return nmb_Block_named($rt_s(138));
-            case 129:
-                return nmb_Block_named($rt_s(85));
-            case 130:
-                return nmb_Block_named($rt_s(95));
-            case 131:
-                return nmb_Block_named($rt_s(85));
-            case 132:
-                return nmb_Block_named($rt_s(85));
-            case 133:
-                return nmb_Block_named($rt_s(85));
-            case 134:
-                return nmb_Block_named($rt_s(85));
-            case 135:
-                return nmb_Block_named($rt_s(85));
-            case 136:
-                return nmb_Block_named($rt_s(152));
-            case 137:
-                return nmb_Block_named($rt_s(153));
-            case 138:
-                return nmb_Block_named($rt_s(138));
-            case 140:
-                return nmb_Block_named($rt_s(85));
-            case 141:
-                return nmb_Block_named($rt_s(85));
-            case 142:
-                return nmb_Block_named($rt_s(85));
-            case 143:
-                return nmb_Block_named($rt_s(85));
-            case 144:
-                return nmb_Block_named($rt_s(85));
-            case 149:
-                return nmb_Block_named($rt_s(85));
-            case 151:
-                return nmb_Block_named($rt_s(85));
-            case 155:
-                return nmb_Block_named($rt_s(85));
-            case 156:
-                return nmb_Block_named($rt_s(85));
-            case 157:
-                return nmb_Block_named($rt_s(85));
-            case 158:
-                return nmb_Block_named($rt_s(85));
-            case 160:
-                return nmb_Block_named($rt_s(85));
-            case 162:
-                return nmb_Block_named($rt_s(85));
-            case 163:
-                return nmb_Block_named($rt_s(85));
-            case 164:
-                return nmb_Block_named($rt_s(85));
-            case 165:
-                return nmb_Block_named($rt_s(98));
-            case 166:
-                return nmb_Block_named($rt_s(98));
-            case 167:
-                return nmb_Block_named($rt_s(98));
-            case 170:
-                return nmb_Block_named($rt_s(85));
-            case 171:
-                return nmb_Block_named($rt_s(85));
-            case 172:
-                return nmb_Block_named($rt_s(85));
-            case 173:
-                return nmb_Block_named($rt_s(85));
-            case 175:
-                return nmb_Block_named($rt_s(85));
-            case 176:
-                return nmb_Block_named($rt_s(85));
-            case 177:
-                return nmb_Block_named($rt_s(85));
-            case 178:
-                return nmb_Block_named($rt_s(155));
-            case 179:
-                return nmb_Block_named($rt_s(85));
-            case 180:
-                return nmb_Block_named($rt_s(85));
-            case 181:
-                return nmb_Block_named($rt_s(85));
-            case 182:
-                return nmb_Block_named($rt_s(85));
-            case 184:
-                return nmb_Block_named($rt_s(85));
-            case 185:
-                return nmb_Block_named($rt_s(85));
-            case 186:
-                return nmb_Block_named($rt_s(155));
-            case 187:
-                return nmb_Block_named($rt_s(85));
-            case 188:
-                return nmb_Block_named($rt_s(85));
-            case 189:
-                return nmb_Block_named($rt_s(85));
-            case 190:
-                return nmb_Block_named($rt_s(85));
-            case 191:
-                return nmb_Block_named($rt_s(85));
-            case 192:
-                return nmb_Block_named($rt_s(85));
-            case 193:
-                return nmb_Block_named($rt_s(85));
-            case 196:
-                return nmb_Block_named($rt_s(85));
-            case 199:
                 return nmb_Block_named($rt_s(164));
+            case 109:
+                return nmb_Block_named($rt_s(86));
+            case 110:
+                return nmb_Block_named($rt_s(86));
+            case 111:
+                return nmb_Block_named($rt_s(86));
+            case 112:
+                return nmb_Block_named($rt_s(86));
+            case 113:
+                return nmb_Block_named($rt_s(86));
+            case 114:
+                return nmb_Block_named($rt_s(86));
+            case 115:
+                return nmb_Block_named($rt_s(86));
+            case 117:
+                return nmb_Block_named($rt_s(150));
+            case 118:
+                return nmb_Block_named($rt_s(151));
+            case 119:
+                return nmb_Block_named($rt_s(152));
+            case 120:
+                return nmb_Block_named($rt_s(86));
+            case 121:
+                return nmb_Block_named($rt_s(86));
+            case 122:
+                return nmb_Block_named($rt_s(96));
+            case 123:
+                return nmb_Block_named($rt_s(86));
+            case 126:
+                return nmb_Block_named($rt_s(86));
+            case 127:
+                return nmb_Block_named($rt_s(96));
+            case 128:
+                return nmb_Block_named($rt_s(139));
+            case 129:
+                return nmb_Block_named($rt_s(86));
+            case 130:
+                return nmb_Block_named($rt_s(96));
+            case 131:
+                return nmb_Block_named($rt_s(86));
+            case 132:
+                return nmb_Block_named($rt_s(86));
+            case 133:
+                return nmb_Block_named($rt_s(86));
+            case 134:
+                return nmb_Block_named($rt_s(86));
+            case 135:
+                return nmb_Block_named($rt_s(86));
+            case 136:
+                return nmb_Block_named($rt_s(153));
+            case 137:
+                return nmb_Block_named($rt_s(154));
+            case 138:
+                return nmb_Block_named($rt_s(139));
+            case 140:
+                return nmb_Block_named($rt_s(86));
+            case 141:
+                return nmb_Block_named($rt_s(86));
+            case 142:
+                return nmb_Block_named($rt_s(86));
+            case 143:
+                return nmb_Block_named($rt_s(86));
+            case 144:
+                return nmb_Block_named($rt_s(86));
+            case 149:
+                return nmb_Block_named($rt_s(86));
+            case 151:
+                return nmb_Block_named($rt_s(86));
+            case 155:
+                return nmb_Block_named($rt_s(86));
+            case 156:
+                return nmb_Block_named($rt_s(86));
+            case 157:
+                return nmb_Block_named($rt_s(86));
+            case 158:
+                return nmb_Block_named($rt_s(86));
+            case 160:
+                return nmb_Block_named($rt_s(86));
+            case 162:
+                return nmb_Block_named($rt_s(86));
+            case 163:
+                return nmb_Block_named($rt_s(86));
+            case 164:
+                return nmb_Block_named($rt_s(86));
+            case 165:
+                return nmb_Block_named($rt_s(99));
+            case 166:
+                return nmb_Block_named($rt_s(99));
+            case 167:
+                return nmb_Block_named($rt_s(99));
+            case 170:
+                return nmb_Block_named($rt_s(86));
+            case 171:
+                return nmb_Block_named($rt_s(86));
+            case 172:
+                return nmb_Block_named($rt_s(86));
+            case 173:
+                return nmb_Block_named($rt_s(86));
+            case 175:
+                return nmb_Block_named($rt_s(86));
+            case 176:
+                return nmb_Block_named($rt_s(86));
+            case 177:
+                return nmb_Block_named($rt_s(86));
+            case 178:
+                return nmb_Block_named($rt_s(156));
+            case 179:
+                return nmb_Block_named($rt_s(86));
+            case 180:
+                return nmb_Block_named($rt_s(86));
+            case 181:
+                return nmb_Block_named($rt_s(86));
+            case 182:
+                return nmb_Block_named($rt_s(86));
+            case 184:
+                return nmb_Block_named($rt_s(86));
+            case 185:
+                return nmb_Block_named($rt_s(86));
+            case 186:
+                return nmb_Block_named($rt_s(156));
+            case 187:
+                return nmb_Block_named($rt_s(86));
+            case 188:
+                return nmb_Block_named($rt_s(86));
+            case 189:
+                return nmb_Block_named($rt_s(86));
+            case 190:
+                return nmb_Block_named($rt_s(86));
+            case 191:
+                return nmb_Block_named($rt_s(86));
+            case 192:
+                return nmb_Block_named($rt_s(86));
+            case 193:
+                return nmb_Block_named($rt_s(86));
+            case 196:
+                return nmb_Block_named($rt_s(86));
+            case 199:
+                return nmb_Block_named($rt_s(165));
             case 200:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 201:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 202:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 203:
-                return nmb_Block_named($rt_s(157));
+                return nmb_Block_named($rt_s(158));
             case 204:
-                return nmb_Block_named($rt_s(158));
+                return nmb_Block_named($rt_s(159));
             case 205:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 206:
-                return nmb_Block_named($rt_s(158));
+                return nmb_Block_named($rt_s(159));
             case 207:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 208:
-                return nmb_Block_named($rt_s(158));
+                return nmb_Block_named($rt_s(159));
             case 209:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 210:
-                return nmb_Block_named($rt_s(158));
+                return nmb_Block_named($rt_s(159));
             case 211:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 212:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 213:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 214:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 215:
-                return nmb_Block_named($rt_s(159));
-            case 216:
-                return nmb_Block_named($rt_s(85));
-            case 217:
-                return nmb_Block_named($rt_s(159));
-            case 218:
-                return nmb_Block_named($rt_s(85));
-            case 219:
                 return nmb_Block_named($rt_s(160));
+            case 216:
+                return nmb_Block_named($rt_s(86));
+            case 217:
+                return nmb_Block_named($rt_s(160));
+            case 218:
+                return nmb_Block_named($rt_s(86));
+            case 219:
+                return nmb_Block_named($rt_s(161));
             case 220:
-                return nmb_Block_named($rt_s(165));
+                return nmb_Block_named($rt_s(166));
             case 221:
-                return nmb_Block_named($rt_s(165));
+                return nmb_Block_named($rt_s(166));
             case 222:
-                return nmb_Block_named($rt_s(165));
+                return nmb_Block_named($rt_s(166));
             case 223:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 224:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 225:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 226:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 227:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 228:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 229:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 230:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 231:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 232:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 233:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 234:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 235:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 236:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 237:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 238:
-                return nmb_Block_named($rt_s(165));
+                return nmb_Block_named($rt_s(166));
             case 239:
-                return nmb_Block_named($rt_s(165));
+                return nmb_Block_named($rt_s(166));
             case 300:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 301:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 302:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 303:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 304:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 305:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 306:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 307:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 308:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 309:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 310:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 311:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 312:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 313:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 314:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 315:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 316:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 317:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 318:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 319:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 320:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 321:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 322:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 323:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 324:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 325:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 326:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 327:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 328:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             case 329:
-                return nmb_Block_named($rt_s(85));
+                return nmb_Block_named($rt_s(86));
             default:
                 break a;
         }
-        return nmb_Block_named($rt_s(85));
+        return nmb_Block_named($rt_s(86));
     }
-    $rt_throw(jl_IllegalArgumentException__init_(jl_StringBuilder_toString(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(162)), $id))));
+    $rt_throw(jl_IllegalArgumentException__init_(jl_StringBuilder_toString(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder__init_(), $rt_s(163)), $id))));
 };
 function jl_Enum() {
     let a = this; jl_Object.call(a);
@@ -13534,12 +13692,12 @@ rs_Support$BiomeCategory__init_ = (var_0, var_1) => {
 },
 rs_Support$BiomeCategory__clinit_ = () => {
     let var$1, var$2, var$3;
-    rs_Support$BiomeCategory_SNOW = rs_Support$BiomeCategory__init_($rt_s(166), 0);
-    rs_Support$BiomeCategory_COLD = rs_Support$BiomeCategory__init_($rt_s(167), 1);
-    rs_Support$BiomeCategory_HOT = rs_Support$BiomeCategory__init_($rt_s(168), 2);
-    rs_Support$BiomeCategory_WET = rs_Support$BiomeCategory__init_($rt_s(169), 3);
-    rs_Support$BiomeCategory_SMALL = rs_Support$BiomeCategory__init_($rt_s(170), 4);
-    var$1 = rs_Support$BiomeCategory__init_($rt_s(171), 5);
+    rs_Support$BiomeCategory_SNOW = rs_Support$BiomeCategory__init_($rt_s(167), 0);
+    rs_Support$BiomeCategory_COLD = rs_Support$BiomeCategory__init_($rt_s(168), 1);
+    rs_Support$BiomeCategory_HOT = rs_Support$BiomeCategory__init_($rt_s(169), 2);
+    rs_Support$BiomeCategory_WET = rs_Support$BiomeCategory__init_($rt_s(170), 3);
+    rs_Support$BiomeCategory_SMALL = rs_Support$BiomeCategory__init_($rt_s(171), 4);
+    var$1 = rs_Support$BiomeCategory__init_($rt_s(172), 5);
     rs_Support$BiomeCategory_TEST = var$1;
     var$2 = $rt_createArray(rs_Support$BiomeCategory, 6);
     var$3 = var$2.data;
@@ -13579,17 +13737,17 @@ rs_Support$BiomePlacement__init_ = (var_0, var_1) => {
 },
 rs_Support$BiomePlacement__clinit_ = () => {
     let var$1, var$2, var$3;
-    rs_Support$BiomePlacement_CORE = rs_Support$BiomePlacement__init_($rt_s(172), 0);
-    rs_Support$BiomePlacement_BORDER = rs_Support$BiomePlacement__init_($rt_s(173), 1);
-    rs_Support$BiomePlacement_COLD_BORDER = rs_Support$BiomePlacement__init_($rt_s(174), 2);
-    rs_Support$BiomePlacement_HOT_BORDER = rs_Support$BiomePlacement__init_($rt_s(175), 3);
-    rs_Support$BiomePlacement_VERY_COLD_BORDER = rs_Support$BiomePlacement__init_($rt_s(176), 4);
-    rs_Support$BiomePlacement_VERY_HOT_BORDER = rs_Support$BiomePlacement__init_($rt_s(177), 5);
-    rs_Support$BiomePlacement_LITTORAL = rs_Support$BiomePlacement__init_($rt_s(178), 6);
-    rs_Support$BiomePlacement_SMALL = rs_Support$BiomePlacement__init_($rt_s(170), 7);
-    rs_Support$BiomePlacement_ISLAND = rs_Support$BiomePlacement__init_($rt_s(179), 8);
-    rs_Support$BiomePlacement_SMALL_ISLAND = rs_Support$BiomePlacement__init_($rt_s(180), 9);
-    var$1 = rs_Support$BiomePlacement__init_($rt_s(181), 10);
+    rs_Support$BiomePlacement_CORE = rs_Support$BiomePlacement__init_($rt_s(173), 0);
+    rs_Support$BiomePlacement_BORDER = rs_Support$BiomePlacement__init_($rt_s(174), 1);
+    rs_Support$BiomePlacement_COLD_BORDER = rs_Support$BiomePlacement__init_($rt_s(175), 2);
+    rs_Support$BiomePlacement_HOT_BORDER = rs_Support$BiomePlacement__init_($rt_s(176), 3);
+    rs_Support$BiomePlacement_VERY_COLD_BORDER = rs_Support$BiomePlacement__init_($rt_s(177), 4);
+    rs_Support$BiomePlacement_VERY_HOT_BORDER = rs_Support$BiomePlacement__init_($rt_s(178), 5);
+    rs_Support$BiomePlacement_LITTORAL = rs_Support$BiomePlacement__init_($rt_s(179), 6);
+    rs_Support$BiomePlacement_SMALL = rs_Support$BiomePlacement__init_($rt_s(171), 7);
+    rs_Support$BiomePlacement_ISLAND = rs_Support$BiomePlacement__init_($rt_s(180), 8);
+    rs_Support$BiomePlacement_SMALL_ISLAND = rs_Support$BiomePlacement__init_($rt_s(181), 9);
+    var$1 = rs_Support$BiomePlacement__init_($rt_s(182), 10);
     rs_Support$BiomePlacement_LARGE_ISLAND = var$1;
     var$2 = $rt_createArray(rs_Support$BiomePlacement, 11);
     var$3 = var$2.data;
@@ -13868,7 +14026,7 @@ rbro_RealisticBiomeOcean_rReplace = ($this, $blocks, $metadata, $i, $j, $x, $y, 
 },
 cmfc_Loader = $rt_classWithoutFields(),
 cmfc_Loader_isModLoaded = $name => {
-    return !jl_String_equals($name, $rt_s(52)) && !jl_String_equals($name, $rt_s(53)) ? 0 : 1;
+    return !jl_String_equals($name, $rt_s(53)) && !jl_String_equals($name, $rt_s(54)) ? 0 : 1;
 },
 rs_SupportBOP = $rt_classWithoutFields(),
 rs_SupportBOP_init = () => {
@@ -13879,10 +14037,10 @@ rs_SupportBOP_init = () => {
     rs_Support_lavaCaveSmolderingGrass = bac_BOPCBlocks_bopGrass;
     $borealForest = bac_BOPCBiomes_kelpForest;
     if ($borealForest !== null)
-        rs_Support_oceanShallowKelp = rbro_RealisticBiomeBOPOcean__init_($borealForest, $rt_s(182));
+        rs_Support_oceanShallowKelp = rbro_RealisticBiomeBOPOcean__init_($borealForest, $rt_s(183));
     $borealForest = bac_BOPCBiomes_coralReef;
     if ($borealForest !== null)
-        rs_Support_oceanShallowCoral = rbro_RealisticBiomeBOPOcean__init_($borealForest, $rt_s(183));
+        rs_Support_oceanShallowCoral = rbro_RealisticBiomeBOPOcean__init_($borealForest, $rt_s(184));
     rs_Support_volcanoIsland = rbro_RealisticBiomeIslandVolcano__init_(bac_BOPCBiomes_volcano, bac_BOPCBlocks_ash, bac_BOPCBlocks_ashStone);
     $borealForest = new rs_RealisticBiomeSupport;
     $tundra = bac_BOPCBiomes_bambooForest;
@@ -14033,7 +14191,7 @@ rs_SupportBOP_init = () => {
     var$5 = bac_BOPCBiomes_flowerField;
     rs_SurfaceGrassland__init_(var$6, var$5.$topBlock, var$5.$fillerBlock, nmi_Blocks_stone, nmi_Blocks_cobblestone);
     rs_RealisticBiomeSupport__init_($borealForest, $tundra, var$3, var$4, var$6);
-    rs_Support_addBiome(rbr_RealisticBiomeBase_setDisplayName($borealForest, $rt_s(184)), rs_Support$BiomeCategory_COLD, rs_Support$BiomePlacement_SMALL);
+    rs_Support_addBiome(rbr_RealisticBiomeBase_setDisplayName($borealForest, $rt_s(185)), rs_Support$BiomeCategory_COLD, rs_Support$BiomePlacement_SMALL);
     $borealForest = new rs_RealisticBiomeSupport;
     $tundra = bac_BOPCBiomes_frostForest;
     var$3 = ra_RWGBiomes_baseRiverIce;
@@ -14052,8 +14210,8 @@ rs_SupportBOP_init = () => {
     rs_SurfaceMountainStone__init_(var$6, var$5.$topBlock, var$5.$fillerBlock, 0, null, 0.949999988079071);
     rs_RealisticBiomeSupport__init_($borealForest, $tundra, var$3, var$4, var$6);
     rs_Support_addBiome0($borealForest, rs_Support$BiomeCategory_WET);
-    rs_Support_addBiome(rbr_RealisticBiomeBase_setDisplayName(rbrs_RealisticBiomeFungiCanyonIsland__init_(bac_BOPCBiomes_fungiForest, bac_BOPCBiomes_marsh), $rt_s(185)), rs_Support$BiomeCategory_WET, rs_Support$BiomePlacement_LARGE_ISLAND);
-    rs_Support_addBiome0(rbr_RealisticBiomeBase_setDisplayName(rbrs_RealisticBiomeFungiCanyonIsland__init_(bac_BOPCBiomes_fungiForest, bac_BOPCBiomes_marsh), $rt_s(127)), rs_Support$BiomeCategory_WET);
+    rs_Support_addBiome(rbr_RealisticBiomeBase_setDisplayName(rbrs_RealisticBiomeFungiCanyonIsland__init_(bac_BOPCBiomes_fungiForest, bac_BOPCBiomes_marsh), $rt_s(186)), rs_Support$BiomeCategory_WET, rs_Support$BiomePlacement_LARGE_ISLAND);
+    rs_Support_addBiome0(rbr_RealisticBiomeBase_setDisplayName(rbrs_RealisticBiomeFungiCanyonIsland__init_(bac_BOPCBiomes_fungiForest, bac_BOPCBiomes_marsh), $rt_s(128)), rs_Support$BiomeCategory_WET);
     $borealForest = new rs_RealisticBiomeSupport;
     $tundra = bac_BOPCBiomes_garden;
     var$3 = ra_RWGBiomes_baseRiverTemperate;
@@ -14113,7 +14271,7 @@ rs_SupportBOP_init = () => {
     var$5 = bac_BOPCBiomes_jadeCliffs;
     rs_SurfaceMountainStone__init_(var$6, var$5.$topBlock, var$5.$fillerBlock, 0, null, 0.949999988079071);
     rs_RealisticBiomeSupport__init_($borealForest, $tundra, var$3, var$4, var$6);
-    rs_Support_addBiome0(rbr_RealisticBiomeBase_setDisplayName($borealForest, $rt_s(186)), rs_Support$BiomeCategory_COLD);
+    rs_Support_addBiome0(rbr_RealisticBiomeBase_setDisplayName($borealForest, $rt_s(187)), rs_Support$BiomeCategory_COLD);
     $borealForest = new rs_RealisticBiomeSupport;
     $tundra = bac_BOPCBiomes_landOfLakesMarsh;
     var$3 = ra_RWGBiomes_baseRiverWet;
@@ -16018,7 +16176,28 @@ let rs_SurfaceIslandMountainStone_paintTerrain = ($this, $blocks, $metadata, $i,
         $k = $k + (-1) | 0;
     }
 },
-jl_NullPointerException = $rt_classWithoutFields(jl_RuntimeException),
+jl_NullPointerException = $rt_classWithoutFields(jl_RuntimeException);
+function rbrl_RealisticBiomeMountainChain() {
+    let a = this; rbr_RealisticBiomeBase.call(a);
+    a.$backingBiome = null;
+    a.$terrain10 = null;
+    a.$surface13 = null;
+}
+let rbrl_RealisticBiomeMountainChain_VARIANTS = null,
+rbrl_RealisticBiomeMountainChain_$callClinit = () => {
+    rbrl_RealisticBiomeMountainChain_$callClinit = $rt_eraseClinit(rbrl_RealisticBiomeMountainChain);
+    rbrl_RealisticBiomeMountainChain__clinit_();
+},
+rbrl_RealisticBiomeMountainChain_rNoise = ($this, $perlin, $cell, $x, $y, $ocean, $border, $river) => {
+    return rt_TerrainHilly_generateNoise($this.$terrain10, $perlin, $cell, $x, $y, $ocean, $border, $river);
+},
+rbrl_RealisticBiomeMountainChain_rReplace = ($this, $blocks, $metadata, $i, $j, $x, $y, $depth, $world, $rand, $perlin, $cell, $noise, $river, $base) => {
+    $base.data[($x * 16 | 0) + $y | 0] = $this.$backingBiome.$baseBiome;
+    rs_SurfaceMountainStoneMix1_paintTerrain($this.$surface13, $blocks, $metadata, $i, $j, $x, $y, $depth, $world, $rand, $perlin, $cell, $noise, $river, $base);
+},
+rbrl_RealisticBiomeMountainChain__clinit_ = () => {
+    rbrl_RealisticBiomeMountainChain_VARIANTS = $rt_createArray(rbrl_RealisticBiomeMountainChain, 256);
+},
 ju_TemplateCollections$AbstractImmutableSet = $rt_classWithoutFields(ju_AbstractSet),
 ju_Collections$1 = $rt_classWithoutFields(ju_TemplateCollections$AbstractImmutableSet),
 ju_TemplateCollections$AbstractImmutableMap = $rt_classWithoutFields(ju_AbstractMap),
@@ -16149,60 +16328,60 @@ bac_BOPCBiomes_$callClinit = () => {
     bac_BOPCBiomes__clinit_();
 },
 bac_BOPCBiomes__clinit_ = () => {
-    bac_BOPCBiomes_bambooForest = nmwb_BiomeGenBase__init_(43, $rt_s(187));
-    bac_BOPCBiomes_bayou = nmwb_BiomeGenBase__init_(44, $rt_s(188));
-    bac_BOPCBiomes_bog = nmwb_BiomeGenBase__init_(45, $rt_s(189));
-    bac_BOPCBiomes_borealForest = nmwb_BiomeGenBase__init_(47, $rt_s(190));
-    bac_BOPCBiomes_brushland = nmwb_BiomeGenBase__init_(48, $rt_s(191));
-    bac_BOPCBiomes_canyon = nmwb_BiomeGenBase__init_(49, $rt_s(192));
-    bac_BOPCBiomes_chaparral = nmwb_BiomeGenBase__init_(51, $rt_s(193));
-    bac_BOPCBiomes_cherryBlossomGrove = nmwb_BiomeGenBase__init_(52, $rt_s(194));
-    bac_BOPCBiomes_coniferousForest = nmwb_BiomeGenBase__init_(53, $rt_s(195));
-    bac_BOPCBiomes_coralReef = nmwb_BiomeGenBase__init_(54, $rt_s(196));
-    bac_BOPCBiomes_deadForest = nmwb_BiomeGenBase__init_(57, $rt_s(197));
-    bac_BOPCBiomes_deadSwamp = nmwb_BiomeGenBase__init_(58, $rt_s(198));
-    bac_BOPCBiomes_deciduousForest = nmwb_BiomeGenBase__init_(59, $rt_s(199));
-    bac_BOPCBiomes_eucalyptusForest = nmwb_BiomeGenBase__init_(61, $rt_s(200));
-    bac_BOPCBiomes_fen = nmwb_BiomeGenBase__init_(62, $rt_s(201));
-    bac_BOPCBiomes_flowerField = nmwb_BiomeGenBase__init_(63, $rt_s(184));
-    bac_BOPCBiomes_frostForest = nmwb_BiomeGenBase__init_(64, $rt_s(202));
-    bac_BOPCBiomes_fungiForest = nmwb_BiomeGenBase__init_(65, $rt_s(203));
-    bac_BOPCBiomes_garden = nmwb_BiomeGenBase__init_(66, $rt_s(204));
-    bac_BOPCBiomes_grove = nmwb_BiomeGenBase__init_(69, $rt_s(205));
-    bac_BOPCBiomes_heathland = nmwb_BiomeGenBase__init_(70, $rt_s(206));
-    bac_BOPCBiomes_highland = nmwb_BiomeGenBase__init_(71, $rt_s(207));
-    bac_BOPCBiomes_jadeCliffs = nmwb_BiomeGenBase__init_(72, $rt_s(186));
-    bac_BOPCBiomes_kelpForest = nmwb_BiomeGenBase__init_(73, $rt_s(208));
-    bac_BOPCBiomes_landOfLakesMarsh = nmwb_BiomeGenBase__init_(75, $rt_s(209));
-    bac_BOPCBiomes_lavenderFields = nmwb_BiomeGenBase__init_(76, $rt_s(210));
-    bac_BOPCBiomes_lushDesert = nmwb_BiomeGenBase__init_(77, $rt_s(211));
-    bac_BOPCBiomes_lushSwamp = nmwb_BiomeGenBase__init_(79, $rt_s(212));
-    bac_BOPCBiomes_mangrove = nmwb_BiomeGenBase__init_(80, $rt_s(213));
-    bac_BOPCBiomes_mapleWoods = nmwb_BiomeGenBase__init_(81, $rt_s(214));
-    bac_BOPCBiomes_marsh = nmwb_BiomeGenBase__init_(82, $rt_s(215));
-    bac_BOPCBiomes_meadow = nmwb_BiomeGenBase__init_(84, $rt_s(216));
-    bac_BOPCBiomes_mountain = nmwb_BiomeGenBase__init_(86, $rt_s(217));
-    bac_BOPCBiomes_oasis = nmwb_BiomeGenBase__init_(323, $rt_s(125));
-    bac_BOPCBiomes_ominousWoods = nmwb_BiomeGenBase__init_(89, $rt_s(218));
-    bac_BOPCBiomes_outback = nmwb_BiomeGenBase__init_(92, $rt_s(219));
-    bac_BOPCBiomes_phantasmagoricInferno = nmwb_BiomeGenBase__init_(137, $rt_s(220));
-    bac_BOPCBiomes_prairie = nmwb_BiomeGenBase__init_(95, $rt_s(221));
-    bac_BOPCBiomes_quagmire = nmwb_BiomeGenBase__init_(96, $rt_s(222));
-    bac_BOPCBiomes_rainforest = nmwb_BiomeGenBase__init_(97, $rt_s(223));
-    bac_BOPCBiomes_redwoodForest = nmwb_BiomeGenBase__init_(98, $rt_s(224));
-    bac_BOPCBiomes_sacredSprings = nmwb_BiomeGenBase__init_(99, $rt_s(225));
-    bac_BOPCBiomes_seasonalForest = nmwb_BiomeGenBase__init_(102, $rt_s(226));
-    bac_BOPCBiomes_shield = nmwb_BiomeGenBase__init_(103, $rt_s(227));
-    bac_BOPCBiomes_shrubland = nmwb_BiomeGenBase__init_(104, $rt_s(228));
-    bac_BOPCBiomes_sludgepit = nmwb_BiomeGenBase__init_(106, $rt_s(229));
-    bac_BOPCBiomes_snowyConiferousForest = nmwb_BiomeGenBase__init_(107, $rt_s(230));
-    bac_BOPCBiomes_temperateRainforest = nmwb_BiomeGenBase__init_(111, $rt_s(231));
-    bac_BOPCBiomes_tropicalRainforest = nmwb_BiomeGenBase__init_(113, $rt_s(232));
-    bac_BOPCBiomes_tropics = nmwb_BiomeGenBase__init_(114, $rt_s(233));
-    bac_BOPCBiomes_tundra = nmwb_BiomeGenBase__init_(115, $rt_s(234));
-    bac_BOPCBiomes_volcano = nmwb_BiomeGenBase__init_(118, $rt_s(235));
-    bac_BOPCBiomes_wetland = nmwb_BiomeGenBase__init_(120, $rt_s(236));
-    bac_BOPCBiomes_woodland = nmwb_BiomeGenBase__init_(121, $rt_s(237));
+    bac_BOPCBiomes_bambooForest = nmwb_BiomeGenBase__init_(43, $rt_s(188));
+    bac_BOPCBiomes_bayou = nmwb_BiomeGenBase__init_(44, $rt_s(189));
+    bac_BOPCBiomes_bog = nmwb_BiomeGenBase__init_(45, $rt_s(190));
+    bac_BOPCBiomes_borealForest = nmwb_BiomeGenBase__init_(47, $rt_s(191));
+    bac_BOPCBiomes_brushland = nmwb_BiomeGenBase__init_(48, $rt_s(192));
+    bac_BOPCBiomes_canyon = nmwb_BiomeGenBase__init_(49, $rt_s(193));
+    bac_BOPCBiomes_chaparral = nmwb_BiomeGenBase__init_(51, $rt_s(194));
+    bac_BOPCBiomes_cherryBlossomGrove = nmwb_BiomeGenBase__init_(52, $rt_s(195));
+    bac_BOPCBiomes_coniferousForest = nmwb_BiomeGenBase__init_(53, $rt_s(196));
+    bac_BOPCBiomes_coralReef = nmwb_BiomeGenBase__init_(54, $rt_s(197));
+    bac_BOPCBiomes_deadForest = nmwb_BiomeGenBase__init_(57, $rt_s(198));
+    bac_BOPCBiomes_deadSwamp = nmwb_BiomeGenBase__init_(58, $rt_s(199));
+    bac_BOPCBiomes_deciduousForest = nmwb_BiomeGenBase__init_(59, $rt_s(200));
+    bac_BOPCBiomes_eucalyptusForest = nmwb_BiomeGenBase__init_(61, $rt_s(201));
+    bac_BOPCBiomes_fen = nmwb_BiomeGenBase__init_(62, $rt_s(202));
+    bac_BOPCBiomes_flowerField = nmwb_BiomeGenBase__init_(63, $rt_s(185));
+    bac_BOPCBiomes_frostForest = nmwb_BiomeGenBase__init_(64, $rt_s(203));
+    bac_BOPCBiomes_fungiForest = nmwb_BiomeGenBase__init_(65, $rt_s(204));
+    bac_BOPCBiomes_garden = nmwb_BiomeGenBase__init_(66, $rt_s(205));
+    bac_BOPCBiomes_grove = nmwb_BiomeGenBase__init_(69, $rt_s(206));
+    bac_BOPCBiomes_heathland = nmwb_BiomeGenBase__init_(70, $rt_s(207));
+    bac_BOPCBiomes_highland = nmwb_BiomeGenBase__init_(71, $rt_s(208));
+    bac_BOPCBiomes_jadeCliffs = nmwb_BiomeGenBase__init_(72, $rt_s(187));
+    bac_BOPCBiomes_kelpForest = nmwb_BiomeGenBase__init_(73, $rt_s(209));
+    bac_BOPCBiomes_landOfLakesMarsh = nmwb_BiomeGenBase__init_(75, $rt_s(210));
+    bac_BOPCBiomes_lavenderFields = nmwb_BiomeGenBase__init_(76, $rt_s(211));
+    bac_BOPCBiomes_lushDesert = nmwb_BiomeGenBase__init_(77, $rt_s(212));
+    bac_BOPCBiomes_lushSwamp = nmwb_BiomeGenBase__init_(79, $rt_s(213));
+    bac_BOPCBiomes_mangrove = nmwb_BiomeGenBase__init_(80, $rt_s(214));
+    bac_BOPCBiomes_mapleWoods = nmwb_BiomeGenBase__init_(81, $rt_s(215));
+    bac_BOPCBiomes_marsh = nmwb_BiomeGenBase__init_(82, $rt_s(216));
+    bac_BOPCBiomes_meadow = nmwb_BiomeGenBase__init_(84, $rt_s(217));
+    bac_BOPCBiomes_mountain = nmwb_BiomeGenBase__init_(86, $rt_s(218));
+    bac_BOPCBiomes_oasis = nmwb_BiomeGenBase__init_(323, $rt_s(126));
+    bac_BOPCBiomes_ominousWoods = nmwb_BiomeGenBase__init_(89, $rt_s(219));
+    bac_BOPCBiomes_outback = nmwb_BiomeGenBase__init_(92, $rt_s(220));
+    bac_BOPCBiomes_phantasmagoricInferno = nmwb_BiomeGenBase__init_(137, $rt_s(221));
+    bac_BOPCBiomes_prairie = nmwb_BiomeGenBase__init_(95, $rt_s(222));
+    bac_BOPCBiomes_quagmire = nmwb_BiomeGenBase__init_(96, $rt_s(223));
+    bac_BOPCBiomes_rainforest = nmwb_BiomeGenBase__init_(97, $rt_s(224));
+    bac_BOPCBiomes_redwoodForest = nmwb_BiomeGenBase__init_(98, $rt_s(225));
+    bac_BOPCBiomes_sacredSprings = nmwb_BiomeGenBase__init_(99, $rt_s(226));
+    bac_BOPCBiomes_seasonalForest = nmwb_BiomeGenBase__init_(102, $rt_s(227));
+    bac_BOPCBiomes_shield = nmwb_BiomeGenBase__init_(103, $rt_s(228));
+    bac_BOPCBiomes_shrubland = nmwb_BiomeGenBase__init_(104, $rt_s(229));
+    bac_BOPCBiomes_sludgepit = nmwb_BiomeGenBase__init_(106, $rt_s(230));
+    bac_BOPCBiomes_snowyConiferousForest = nmwb_BiomeGenBase__init_(107, $rt_s(231));
+    bac_BOPCBiomes_temperateRainforest = nmwb_BiomeGenBase__init_(111, $rt_s(232));
+    bac_BOPCBiomes_tropicalRainforest = nmwb_BiomeGenBase__init_(113, $rt_s(233));
+    bac_BOPCBiomes_tropics = nmwb_BiomeGenBase__init_(114, $rt_s(234));
+    bac_BOPCBiomes_tundra = nmwb_BiomeGenBase__init_(115, $rt_s(235));
+    bac_BOPCBiomes_volcano = nmwb_BiomeGenBase__init_(118, $rt_s(236));
+    bac_BOPCBiomes_wetland = nmwb_BiomeGenBase__init_(120, $rt_s(237));
+    bac_BOPCBiomes_woodland = nmwb_BiomeGenBase__init_(121, $rt_s(238));
 },
 bac_BOPCBlocks = $rt_classWithoutFields(),
 bac_BOPCBlocks_ash = null,
@@ -16213,9 +16392,9 @@ bac_BOPCBlocks_$callClinit = () => {
     bac_BOPCBlocks__clinit_();
 },
 bac_BOPCBlocks__clinit_ = () => {
-    bac_BOPCBlocks_ash = nmb_Block_named($rt_s(153));
-    bac_BOPCBlocks_ashStone = nmb_Block_named($rt_s(150));
-    bac_BOPCBlocks_bopGrass = nmb_Block_named($rt_s(148));
+    bac_BOPCBlocks_ash = nmb_Block_named($rt_s(154));
+    bac_BOPCBlocks_ashStone = nmb_Block_named($rt_s(151));
+    bac_BOPCBlocks_bopGrass = nmb_Block_named($rt_s(149));
 },
 rbro_RealisticBiomeBOPOcean = $rt_classWithoutFields(rbro_RealisticBiomeOcean),
 rbro_RealisticBiomeBOPOcean__init_0 = ($this, $biome, $variantName) => {
@@ -16577,7 +16756,7 @@ jl_Thread__clinit_ = () => {
     var$2 = null;
     var$1.$finishedLock = new jl_Object;
     var$1.$alive = 1;
-    var$1.$name2 = $rt_s(238);
+    var$1.$name2 = $rt_s(239);
     var$1.$target = var$2;
     var$3 = jl_Thread_nextId;
     jl_Thread_nextId = var$3 + 1 | 0;
@@ -17273,7 +17452,7 @@ ju_Arrays, 0, jl_Object, [], 1, 0, 0, 0,
 ru_ContinentalNoise, 0, jl_Object, [], 1, 0, 0, 0,
 jl_Math, 0, jl_Object, [], 17, 0, 0, 0,
 jl_IllegalStateException, 0, jl_RuntimeException, [], 1, 0, 0, 0,
-rs_LandmarkDecorations, 0, jl_Object, [], 17, 0, 0, 0]);
+aw_RiverLandmark, 0, jl_Object, [], 16, 0, 0, 0]);
 $rt_metadata([jl_Float, 0, jl_Number, [jl_Comparable], 1, 0, () => jl_Float_$callClinit(), 0,
 jur_RandomGenerator, 0, jl_Object, [], 1537, 0, 0, 0,
 ju_Random, 0, jl_Object, [jur_RandomGenerator, ji_Serializable], 1, 0, 0, 0,
@@ -17327,6 +17506,7 @@ ru_PerlinNoise, 0, jl_Object, [ru_NoiseGenerator], 1, 0, 0, 0]);
 $rt_metadata([ru_PoissonPointNoise, 0, jl_Object, [], 1, 0, 0, 0,
 ru_IslandPointNoise, 0, jl_Object, [], 16, 0, 0, 0,
 ru_ContinentLandmarkNoise, 0, jl_Object, [], 16, 0, 0, 0,
+rs_LandmarkDecorations, 0, jl_Object, [], 17, 0, 0, 0,
 jl_Byte, 0, jl_Number, [jl_Comparable], 1, 0, () => jl_Byte_$callClinit(), 0,
 otji_JSWrapper, 0, jl_Object, [], 17, 0, 0, 0,
 jl_IllegalArgumentException, 0, jl_RuntimeException, [], 1, 0, 0, 0,
@@ -17402,11 +17582,11 @@ rbrr_RealisticBiomeRedOasis, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise",
 rbrr_RealisticBiomeCanyon, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrr_RealisticBiomeCanyon_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrr_RealisticBiomeCanyon_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14); }],
 rbrr_RealisticBiomeMesa, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrr_RealisticBiomeMesa_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrr_RealisticBiomeMesa_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14); }],
 rbrl_RealisticBiomeHighRainforest, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeHighRainforest_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeHighRainforest_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12,
-var_13, var_14); }],
-rbrl_RealisticBiomeJungleHills, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeJungleHills_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeJungleHills_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13,
-var_14); }]]);
-$rt_metadata([rbrl_RealisticBiomeJungleCanyon, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeJungleCanyon_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeJungleCanyon_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11,
+var_13, var_14); }]]);
+$rt_metadata([rbrl_RealisticBiomeJungleHills, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeJungleHills_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeJungleHills_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11,
 var_12, var_13, var_14); }],
+rbrl_RealisticBiomeJungleCanyon, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeJungleCanyon_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeJungleCanyon_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13,
+var_14); }],
 rbrl_RealisticBiomeRedwoodJungle, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeRedwoodJungle_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeRedwoodJungle_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12,
 var_13, var_14); }],
 rbrc_RealisticBiomeCoastIce, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrc_RealisticBiomeCoastIce_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrc_RealisticBiomeCoastIce_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14);
@@ -17426,8 +17606,6 @@ function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, 
 aw_FloatPrecision, 0, jl_Object, [], 17, 0, 0, 0,
 gtmh_TLongObjectHashMap, 0, jl_Object, [], 1, 0, 0, 0,
 ru_PoissonPointNoise$1, 0, ju_LinkedHashMap, [], 0, 0, 0, ["$removeEldestEntry", $rt_wrapFunction1(ru_PoissonPointNoise$1_removeEldestEntry)],
-rbrl_RealisticBiomeMountainChain, 0, rbr_RealisticBiomeBase, [], 1, 0, () => rbrl_RealisticBiomeMountainChain_$callClinit(), ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeMountainChain_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeMountainChain_rReplace(this, var_1, var_2, var_3, var_4, var_5,
-var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14); }],
 jl_CloneNotSupportedException, 0, jl_Exception, [], 1, 0, 0, 0,
 rbro_RealisticBiomeIslandVolcano, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbro_RealisticBiomeIslandVolcano_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbro_RealisticBiomeIslandVolcano_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12,
 var_13, var_14); }],
@@ -17496,6 +17674,8 @@ rs_SurfaceMesa, 0, rs_SurfaceBase, [], 1, 0, 0, 0,
 rs_SurfaceGrassCanyon, 0, rs_SurfaceBase, [], 1, 0, 0, 0,
 rs_SurfaceIslandMountainStone, 0, rs_SurfaceBase, [], 1, 0, 0, 0,
 jl_NullPointerException, 0, jl_RuntimeException, [], 1, 0, 0, 0,
+rbrl_RealisticBiomeMountainChain, 0, rbr_RealisticBiomeBase, [], 1, 0, () => rbrl_RealisticBiomeMountainChain_$callClinit(), ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeMountainChain_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeMountainChain_rReplace(this, var_1, var_2, var_3, var_4, var_5,
+var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14); }],
 ju_TemplateCollections$AbstractImmutableSet, 0, ju_AbstractSet, [], 1024, 0, 0, 0,
 ju_Collections$1, 0, ju_TemplateCollections$AbstractImmutableSet, [], 0, 0, 0, 0,
 ju_TemplateCollections$AbstractImmutableMap, 0, ju_AbstractMap, [], 1024, 0, 0, 0,
@@ -17515,9 +17695,9 @@ gtmh_TLongFloatHashMap, 0, jl_Object, [], 1, 0, 0, 0,
 jl_Error, 0, jl_Throwable, [], 1, 0, 0, 0,
 bac_BOPCBiomes, 0, jl_Object, [], 1, 0, () => bac_BOPCBiomes_$callClinit(), 0,
 bac_BOPCBlocks, 0, jl_Object, [], 1, 0, () => bac_BOPCBlocks_$callClinit(), 0,
-rbro_RealisticBiomeBOPOcean, 0, rbro_RealisticBiomeOcean, [], 1, 0, 0, 0,
-rt_TerrainSwampMountain, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainSwampMountain_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }]]);
-$rt_metadata([rt_TerrainSwampRiver, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainSwampRiver_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }],
+rbro_RealisticBiomeBOPOcean, 0, rbro_RealisticBiomeOcean, [], 1, 0, 0, 0]);
+$rt_metadata([rt_TerrainSwampMountain, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainSwampMountain_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }],
+rt_TerrainSwampRiver, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainSwampRiver_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }],
 rt_TerrainGrasslandHills, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainGrasslandHills_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }],
 rse_EditBase, 0, jl_Object, [], 1, 0, 0, 0,
 rse_EditRiverOasis, 0, rse_EditBase, [], 1, 0, 0, 0,
@@ -17566,9 +17746,9 @@ ju_WeakHashMap, 0, ju_AbstractMap, [ju_Map], 1, 0, 0, 0,
 jl_NegativeArraySizeException, 0, jl_RuntimeException, [], 1, 0, 0, 0,
 jlr_ReferenceQueue, 0, jl_Object, [], 1, 0, 0, 0,
 jlr_Reference, 0, jl_Object, [], 1025, 0, 0, 0,
-jlr_WeakReference, 0, jlr_Reference, [], 1, 0, 0, 0,
-ju_WeakHashMap$Entry, 0, jlr_WeakReference, [ju_Map$Entry], 16, 0, 0, 0]);
-$rt_metadata([ju_LinkedHashMapIterator, 0, jl_Object, [], 0, 0, 0, ["$hasNext", $rt_wrapFunction0(ju_LinkedHashMapIterator_hasNext)],
+jlr_WeakReference, 0, jlr_Reference, [], 1, 0, 0, 0]);
+$rt_metadata([ju_WeakHashMap$Entry, 0, jlr_WeakReference, [ju_Map$Entry], 16, 0, 0, 0,
+ju_LinkedHashMapIterator, 0, jl_Object, [], 0, 0, 0, ["$hasNext", $rt_wrapFunction0(ju_LinkedHashMapIterator_hasNext)],
 ju_LinkedHashMapIterator$KeyIterator, 0, ju_LinkedHashMapIterator, [ju_Iterator], 0, 0, 0, ["$next", $rt_wrapFunction0(ju_LinkedHashMapIterator$KeyIterator_next)],
 aw_CaveMath, 0, jl_Object, [], 1, 0, () => aw_CaveMath_$callClinit(), 0,
 otr_EventQueue$Event, 0, jl_Object, [], 1537, 0, 0, 0,
@@ -17582,10 +17762,11 @@ ju_TreeMap$EntryIterator, 0, jl_Object, [ju_Iterator], 0, 0, 0, 0]);
 let $rt_booleanArrayCls = $rt_arraycls($rt_booleancls),
 $rt_charArrayCls = $rt_arraycls($rt_charcls),
 $rt_byteArrayCls = $rt_arraycls($rt_bytecls),
+$rt_shortArrayCls = $rt_arraycls($rt_shortcls),
 $rt_intArrayCls = $rt_arraycls($rt_intcls),
 $rt_floatArrayCls = $rt_arraycls($rt_floatcls),
 $rt_doubleArrayCls = $rt_arraycls($rt_doublecls);
-$rt_stringPool(["Can\'t enter monitor from another thread synchronously", "0", "null", "[L", "false", "true", ":", ":1:0:0", "water", "lava", "minecraft:air", "minecraft:snow_layer", "blocks", "[\"", "\",\"", "\"]", "catalog", "structures", "[", "{\"chunks\":[", "-47", "9007199254740993", "-9223372036854775808", "-863592958400900545", "]", ",\"spawn\":[", ",", "{\"seed\":\"", "\",\"x\":", ",\"z\":", ",\"attempts\":", ",\"viable\":", "}", "]}", "No landmark fixture", "\",\"chunk\":", ",\"ids\":", ",\"surfaces\":",
+$rt_stringPool(["Can\'t enter monitor from another thread synchronously", "0", "null", "[L", "false", "true", ":", ":1:0:0", "water", "lava", "minecraft:air", "minecraft:snow_layer", "blocks", "[\"", "\",\"", "\"]", "catalog", "structures", "[", "{\"chunks\":[", "-47", "9007199254740993", "-9223372036854775808", "-863592958400900545", "]", ",\"spawn\":[", ",", "{\"seed\":\"", "\",\"x\":", ",\"z\":", ",\"attempts\":", ",\"viable\":", "}", "]}", "2.0.9", "No landmark fixture", "\",\"chunk\":", ",\"ids\":", ",\"surfaces\":",
 ",\"maskHash\":", ",\"heightBits\":", ",\"landmarks\":", "No river junction fixture", "Invalid biome sample grid", "Hot Plains (Canyon)", "RealisticBiomeOceanSnowShallow", "RealisticBiomeOceanColdShallow", "RealisticBiomeOceanHotShallow", "RealisticBiomeOceanWetShallow", "RealisticBiomeOceanSnowDeep", "RealisticBiomeOceanColdDeep", "RealisticBiomeOceanHotDeep", "RealisticBiomeOceanWetDeep", "BiomesOPlenty", "Thaumcraft", "Tainted Land", "Magical Forest", "RWG Support: failed to add biome", "Hot Plains Canyon Island",
 "Ocean", "Plains", "Desert", "Forest", "Taiga", "Swampland", "River", "Ice Plains", "MushroomIsland", "MushroomIslandShore", "Beach", "Deep Ocean", "Sunflower Plains", "Ice Plains Spikes", "Eerie", "Eldritch Lands", ", ", "String is empty", "String contains invalid digits: ", "String contains digits out of radix ", ": ", "The value is too big for long type", "The value is too big for long type: ", "Illegal radix: ", "String is null", "minecraft:bedrock", "minecraft:cobblestone", "minecraft:dirt", "minecraft:flowing_lava",
 "minecraft:flowing_water", "minecraft:glowstone", "minecraft:grass", "minecraft:gravel", "minecraft:ice", "minecraft:lava", "minecraft:obsidian", "minecraft:packed_ice", "minecraft:sand", "minecraft:sandstone", "minecraft:snow", "minecraft:stained_hardened_clay", "minecraft:stone", "minecraft:water", "Terrain sample stride must be a divisor of 16", "Ice River", "Cold River", "Temperate River", "Hot River", "Wet River", "River Oasis", "Ice Ocean", "Cold Ocean", "Temperate Ocean", "Hot Ocean", "Wet Ocean", "Ocean Oasis",
@@ -17610,5 +17791,6 @@ let $rt_jso_marker = Symbol('jsoClass');
 (() => {
     let c;
 })();
-export { $rt_export_main as main, aw_Rwg2Exports_configure$exported$0 as configure, aw_Rwg2Exports_finalChunk$exported$1 as finalChunk, aw_Rwg2Exports_finalSamples$exported$2 as finalSamples, aw_Rwg2Exports_prepareGpuBlend$exported$3 as prepareGpuBlend, aw_Rwg2Exports_acceptGpuBlend$exported$4 as acceptGpuBlend, aw_Rwg2Exports_referenceGpuBlend$exported$5 as referenceGpuBlend, aw_Rwg2Exports_cancelGpuBlend$exported$6 as cancelGpuBlend, aw_Rwg2Exports_mask$exported$7 as mask, aw_Rwg2Exports_rawHeight$exported$8 as rawHeight,
-aw_Rwg2Exports_surfaces$exported$9 as surfaces, aw_Rwg2Exports_landmarkChunk$exported$10 as landmarkChunk, aw_Rwg2Exports_landmarkChunkParts$exported$11 as landmarkChunkParts, aw_Rwg2Exports_riverCandidateMask$exported$12 as riverCandidateMask, aw_Rwg2Exports_riverJunctionMaximum$exported$13 as riverJunctionMaximum, aw_Rwg2Exports_villageViable$exported$14 as villageViable, aw_Rwg2Exports_previewSamples$exported$15 as previewSamples };
+export { $rt_export_main as main, aw_Rwg2Exports_configure$exported$0 as configure, aw_Rwg2Exports_finalChunk$exported$1 as finalChunk, aw_Rwg2Exports_finalSamples$exported$2 as finalSamples, aw_Rwg2Exports_prepareGpuBlend$exported$3 as prepareGpuBlend, aw_Rwg2Exports_acceptGpuBlend$exported$4 as acceptGpuBlend, aw_Rwg2Exports_referenceGpuBlend$exported$5 as referenceGpuBlend, aw_Rwg2Exports_cancelGpuBlend$exported$6 as cancelGpuBlend, aw_Rwg2Exports_structureBlocks$exported$7 as structureBlocks, aw_Rwg2Exports_altarSurface$exported$8 as altarSurface,
+aw_Rwg2Exports_mask$exported$9 as mask, aw_Rwg2Exports_rawHeight$exported$10 as rawHeight, aw_Rwg2Exports_oreTerrainHeight$exported$11 as oreTerrainHeight, aw_Rwg2Exports_surfaces$exported$12 as surfaces, aw_Rwg2Exports_landmarkChunk$exported$13 as landmarkChunk, aw_Rwg2Exports_landmarkChunkParts$exported$14 as landmarkChunkParts, aw_Rwg2Exports_riverCandidateMask$exported$15 as riverCandidateMask, aw_Rwg2Exports_riverJunctionMaximum$exported$16 as riverJunctionMaximum, aw_Rwg2Exports_villageViable$exported$17 as villageViable,
+aw_Rwg2Exports_previewSamples$exported$18 as previewSamples };

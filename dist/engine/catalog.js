@@ -215,6 +215,7 @@ export const kinds = {
   RWG2_RIVER_CHAMBER_GAME: {zh:"LootGames 河道洞室",en:"LootGames river chamber",color:"#46bbd0"},
   OCEAN_MONUMENT: {zh:"海底神殿",en:"Ocean monument",color:"#79c4c0"},
   RWG2_NETHER_PORTAL: {zh:"天然下界传送门",en:"Natural Nether portal",color:"#bc83d4"},
+  RWG2_UNLIT_TWILIGHT_PORTAL: {zh:"未激活暮色传送池",en:"Unlit Twilight portal pool",color:"#f1d055"},
   RWG2_TWILIGHT_PORTAL: {zh:"天然暮色传送门",en:"Natural Twilight portal",color:"#7acb9e"},
   TINKERS_SLIME_ISLAND: {zh:"史莱姆空岛",en:"Slime island",color:"#74cad3"},
   TINKERS_NETHER_SLIME_ISLAND: {zh:"下界史莱姆空岛",en:"Nether slime island",color:"#cc824e"},
@@ -235,7 +236,6 @@ for (const key of ["mars", "ceres", "io", "enceladus", "proteus", "pluto"]) {
 }
 export const certainty = {
   TERRAIN_CANDIDATE:'地形候选',
-  RECORDED:'存档记录',
   EXACT: "种子定位",
   POSSIBLE: "候选位置",
   EXPECTED: "预期位置",

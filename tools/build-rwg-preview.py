@@ -138,7 +138,11 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
     surface_options='{}'
     surface_load=''
     if surface:
-        shutil.copyfile(ROOT/'private-packs/runtime-session/surface-structure-profile.json',installed/'surface-profile.json')
+        surface_profile=json.loads((ROOT/'private-packs/runtime-session/surface-structure-profile.json').read_text('utf-8'))
+        # Stock GTNH 2.8.4 roguelike.cfg. Older captures omitted these fields.
+        surface_profile['roguelike'].setdefault('lowerLimit',60)
+        surface_profile['roguelike'].setdefault('upperLimit',100)
+        (installed/'surface-profile.json').write_text(json.dumps(surface_profile,separators=(',',':')),'utf-8')
         surface_load='const surfaceResponse=await fetch(new URL("./surface-profile.json",import.meta.url));\nif(!surfaceResponse.ok)throw new Error("Cannot load surface structure profile");\nconst surfaceProfile=await surfaceResponse.json();\n'
         surface_options='{surfaceProfile}'
     elif (installed/'surface-profile.json').is_file():
@@ -161,7 +165,8 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
         shutil.copyfile(ROOT/'private-packs/spawn-browser/profile.json',installed/'spawn-profile.json')
         (installed/'spawn-provenance.json').write_text(json.dumps(spawn_report,indent=2),'utf-8')
         surface_load+='const spawnResponse=await fetch(new URL("./spawn-profile.json",import.meta.url));\nif(!spawnResponse.ok)throw new Error("Cannot load spawn profile");\nconst spawnProfile=await spawnResponse.json();\n'
-        surface_options=surface_options[:-1]+(',' if surface_options!='{}' else '')+'spawnProfile,loadSpawnEngine:()=>import("../spawn/selection.js")}'
+        # Separate ES module instances own the mutable seed of each replay.
+        surface_options=surface_options[:-1]+(',' if surface_options!='{}' else '')+'spawnProfile,loadSpawnEngine:()=>import("../spawn/selection.js"),loadStructureTerrain:()=>import("../spawn/selection.js?terrain")}'
     surface_load+="const villageResponse=await fetch(new URL(\"../../data/village-profile.json\",import.meta.url));\nif(!villageResponse.ok)throw new Error(\"Cannot load village profile\");\nconst villageProfile=await villageResponse.json();\n"
     surface_options='{villageProfile'+(',' if surface_options!='{}' else '')+surface_options[1:]
     (installed/'provider.js').write_text('import * as engine from "./selection.js";\nimport {createRwgProvider} from "../../engine/rwg-provider.js";\n'+surface_load+'export const provider=createRwgProvider(engine,'+json.dumps(config)+','+json.dumps(keys)+','+surface_options+');\n','utf-8')

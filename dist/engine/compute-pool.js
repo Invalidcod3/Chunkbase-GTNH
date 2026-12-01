@@ -6,7 +6,8 @@ import {normalizeAllocation,refinementWorkers,nextAllocatedWork} from '../comput
 // Each client has its own Worker/module graph, Java state and existing caches.
 // Workers serialize their own requests; never parallelize one mutable engine.
 export class ComputePool {
-  constructor(createClient=({primary})=>new WorkerClient(undefined,{startupTimeoutMs:primary?0:15000,waitForReady:true}),{getHints=deviceHints,now=()=>performance.now(),idleTimeoutMs=60000}={}) {
+  constructor(createClient,{getHints=deviceHints,now=()=>performance.now(),idleTimeoutMs=60000,getRegistry}={}) {
+    createClient??=({primary})=>new WorkerClient(undefined,{startupTimeoutMs:primary?0:15000,waitForReady:true,getRegistry});
     if(!Number.isFinite(idleTimeoutMs)||idleTimeoutMs<1000)throw Error('Invalid idle worker timeout');
     this.idleTimeoutMs=idleTimeoutMs;this.idleSince=new WeakMap();
     this.allocation=0;

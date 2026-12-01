@@ -24,11 +24,14 @@ export async function collectResourceView(request, query, {
     tiles.sort((a,c)=>Math.hypot((a.minX+a.maxX)/2-cx,(a.minZ+a.maxZ)/2-cz)-Math.hypot((c.minX+c.maxX)/2-cx,(c.minZ+c.maxZ)/2-cz));
   }
   const items = [], seen = new Set();
-  let scanned = 0;
+  let scanned = 0, terrainFallback;
   for (const bounds of tiles.length ? tiles : regions()) {
     check();
-    const values = await request('predictResources', {...query, bounds});
+    const batch = await request('predictResources', {...query, bounds});
+    const withStatus = query.includeTerrainStatus && batch !== null && !Array.isArray(batch);
+    const values = withStatus ? batch.items : batch;
     check();
+    if (withStatus && batch.terrainFallback) terrainFallback = batch.terrainFallback;
     if (values === null) return {items:[], available:false, truncated:false};
     // Edge queries may return an ore centre just outside the requested view.
     const visible = values.filter(d => d.amounts
@@ -43,9 +46,9 @@ export async function collectResourceView(request, query, {
     }
     scanned++;
     const truncated = overflow || (items.length === limit && scanned < count);
-    onBatch(items, {scanned, total:count, truncated});
+    onBatch(items, {scanned, total:count, truncated, ...(terrainFallback && {terrainFallback})});
     check();
-    if (truncated) return {items, available:true, truncated:true};
+    if (truncated) return {items, available:true, truncated:true, ...(terrainFallback && {terrainFallback})};
   }
-  return {items, available:true, truncated:false};
+  return {items, available:true, truncated:false, ...(terrainFallback && {terrainFallback})};
 }

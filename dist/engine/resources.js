@@ -17,6 +17,10 @@ export function validateResources(value, mode) {
           ||!d.id.startsWith(d.kind==='ASTEROID_SMALL'?'asteroid.small:':'asteroid.vein:')
           : d.kind!=='ORE_VEIN'||d.size!==16||(d.x-8)%16||(d.z-8)%16))
         throw new Error('无效矿脉预测');
+      if ((d.candidateMinY !== undefined || d.candidateMaxY !== undefined) &&
+          (d.kind !== 'ORE_VEIN' || !Number.isInteger(d.candidateMinY) || !Number.isInteger(d.candidateMaxY) ||
+           d.candidateMinY < 0 || d.candidateMaxY > 255 || d.candidateMinY > d.candidateMaxY))
+        throw new Error('无效候选矿层高度');
     } else if(d.kind!=='FLUID_FIELD' || d.source!=='INITIAL' || d.size!==128 || d.x%128 || d.z%128
       || !Array.isArray(d.amounts) || d.amounts.length!==64 || d.amounts.some(v=>!Number.isInteger(v)||v<0||v>429496))
       throw new Error('无效初始流体产量');

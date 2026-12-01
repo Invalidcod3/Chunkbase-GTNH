@@ -1,4 +1,4 @@
-"""Build the pinned RWG2 2.0.6 terrain slice with the existing offline TeaVM toolchain.
+"""Build the pinned RWG2 terrain slice with the existing offline TeaVM toolchain.
 
 The input source archive is kept outside Git. Native noise/selection/terrain/surface
 method bodies are retained; the adapter replaces Minecraft registration and excludes
@@ -81,6 +81,7 @@ def map_column_methods(text):
     carve = block_body(block_body(text, 'public void carveMountainChainRivers('),
                        'for (int localX = 0; localX < 16; localX++)')
     carve = carve.replace('continue;', 'return;')
+    carve = carve.replace('carver.carve(', 'setRiverCaveBlock(blocks, metadata, ')
     return text[:text.rfind('}')] + '''
     private void mapColumnNoise(ChunkManagerRealistic cmr, int x, int y, int i, int j, int activeBiomeCount) {
         int k, l; float continent, river, ocean, bCount=0f, bRand=0f;
@@ -157,12 +158,15 @@ def package_profile(profile, ids, blocks, output):
     villages=json.loads((ROOT/'dist/data/village-profile.json').read_text('utf-8'))
     villages['biomeNamesById']={str(b['id']):b['name'] for b in profile['biomes']}
     structures=json.loads((ADAPTER/'structures-profile.json').read_text('utf-8'))
+    if profile['version']=='2.0.9':
+        structures['junctionVersion']=209
     surface=json.loads((ADAPTER/'surface-profile.json').read_text('utf-8'))
     spawn={'schemaVersion':2,'provider':structures['spawnProvider'],'blocks':blocks,
            'spawnBiomes':structures['spawnBiomes'],'generateCaves':structures['generateCaves'],
            'caveClass':'net.minecraft.world.gen.MapGenCaves'}
     (output/'profile.json').write_text(json.dumps({'keys':keys,'villages':villages,'surface':surface,'structures':structures,'spawn':spawn},ensure_ascii=False,indent=2)+'\n','utf-8')
     descriptor={'id':'rwg2-smooth-2.0.6','apiVersion':1,'browserExecutable':True,'entry':'./rwg2/provider.js',
+        'parallelInputs':{'factory':'./rwg2/factory.js','engine':'./rwg2/selection.js','profile':'./rwg2/profile.json'},
         'environmentId':profile['sourceSha256'], 'overworldGenerators':['rwg2-smooth'],
         'dimensions':[{'key':'overworld','capabilities':['biomes','structures','spawn'],'biomePreview':'progressive',
             'structureKinds':['WORLD_SPAWN','STRONGHOLD','MINESHAFT','VILLAGE','OCEAN_MONUMENT',
@@ -171,6 +175,14 @@ def package_profile(profile, ids, blocks, output):
             'note':'RWG2 Smooth · GTNH 2.9.0 默认地形。出生点按种子估算；结构标记为候选位置。',
             'noteEn':'RWG2 Smooth · GTNH 2.9.0 default terrain. Seed-estimated spawn and candidate structure locations.'}],
         'biomes':biomes}
+    if profile['version']=='2.0.9':
+        descriptor.update(id='rwg2-smooth-2.0.9', entry='./rwg2-209/provider.js', overworldGenerators=['rwg2-smooth-291'])
+        descriptor['parallelInputs']={k:v.replace('./rwg2/','./rwg2-209/') for k,v in descriptor['parallelInputs'].items()}
+        entry=descriptor['dimensions'][0]
+        entry.update(note='RWG2 Smooth · GTNH 2.9.1 默认地形。出生点按种子估算；结构标记为候选位置。',
+                     noteEn='RWG2 Smooth · GTNH 2.9.1 default terrain. Seed-estimated spawn and candidate structure locations.')
+        entry['structureKinds'].append('RWG2_UNLIT_TWILIGHT_PORTAL')
+        entry['biomeKeys']=[b['key'] for b in descriptor.pop('biomes')]
     registry_path=ROOT/'dist/packs/registry.json'
     registry=json.loads(registry_path.read_text('utf-8'))
     registry['packs']=[p for p in registry['packs'] if p['id']!=descriptor['id']]+[descriptor]
@@ -184,15 +196,25 @@ def prepare(archive, profile):
         for name in z.namelist():
             if name.endswith('.java'):
                 source[name] = clean(z.read(name).decode('utf-8'))
+    modern = profile['version'] == '2.0.9'
+    if modern:
+        for cls in ['BiomeIdConfig','ClimateBandConfig','ContinentalConfig','LandmarkDecorationsConfig','MigrationConfig','SettingsConfig']:
+            name = 'rwg2/config/'+cls+'.java'
+            fields = re.findall(r'@Config.Default(?:Boolean|Float|Int)\(([^)]+)\)(?:(?!public static).)*?public static (boolean|float|int) (\w+);', source[name], re.S)
+            if not fields or len(fields) != len(re.findall(r'public static (?:boolean|float|int) \w+;', source[name])):
+                raise ValueError('Unrecognized RWG2 settings in '+name)
+            write(name, 'package rwg2.config; public class '+cls+' {\n'+''.join(
+                'public static '+kind+' '+field+'='+value+';\n' for value,kind,field in fields)+'}')
     selected = {}
     util = {'NoiseGenerator', 'PerlinNoise', 'OpenSimplexNoise', 'CellNoise', 'ContinentalNoise',
             'PoissonPointNoise', 'IslandPointNoise', 'ContinentLandmarkNoise', 'CanyonColor', 'CliffCalculator', 'SnowheightCalculator', 'TerrainMath'}
+    if modern: util.add('ClimateBands')
     for name, text in source.items():
         stem = Path(name).stem
         if (name.startswith(('rwg2/terrain/', 'rwg2/surface/', 'rwg2/biomes/realistic/', 'rwg2/support/edit/'))
                 or name in ['rwg2/support/Support.java', 'rwg2/support/SupportBOP.java', 'rwg2/support/SupportTC.java',
                             'rwg2/support/RealisticBiomeSupport.java', 'rwg2/map/MapVolcano.java', 'rwg2/map/LavaCaveLandmark.java',
-                            'rwg2/world/ChunkManagerRealistic.java', 'rwg2/world/ChunkGeneratorRealistic.java', 'rwg2/api/RWGBiomes.java', 'rwg2/support/LandmarkDecorations.java']
+                            'rwg2/world/ChunkManagerRealistic.java', 'rwg2/world/ChunkGeneratorRealistic.java', 'rwg2/api/RWGBiomes.java', ('rwg2/support/RiverJunctionLandmark.java' if modern else 'rwg2/support/LandmarkDecorations.java')]
                 or name.startswith('rwg2/util/') and stem in util):
             text = methods(text, drop={'rDecorate', 'decorate'})
             if stem == 'LandmarkDecorations':
@@ -200,6 +222,10 @@ def prepare(archive, profile):
                 text = methods(text, keep={'findJunctionCenter','hasMountainChainNearby','mix'})
                 text = re.sub(r'\bprivate final [^;]+;', '', text)
                 text = text.replace('private static int[] findJunctionCenter','public static int[] findJunctionCenter')
+                marker = '        int bestX = chunkX + 8;'
+                assert text.count(marker) == 1
+                text = text.replace(marker, '        if ((manager.mapRiverCandidates(chunkX, chunkZ) & 2) == 0) return null;\n'+marker)
+            if stem == 'RiverJunctionLandmark':
                 marker = '        int bestX = chunkX + 8;'
                 assert text.count(marker) == 1
                 text = text.replace(marker, '        if ((manager.mapRiverCandidates(chunkX, chunkZ) & 2) == 0) return null;\n'+marker)
@@ -298,7 +324,18 @@ def prepare(archive, profile):
                 text = methods(text, drop={'nearbyMountainChainInfluence'})
                 text = text[:text.rfind('}')] + (ADAPTER/'mountain-influence.java.inc').read_text('utf-8') + '\n}'
                 text = map_column_methods(text)
+                if modern:
+                    text = text.replace('boolean hasOpenJunctionWater(', 'public boolean hasOpenJunctionWater(')
+                    text = text[:text.rfind('}')] + '''
+    public void carveMountainChainRivers(int cx, int cz, Block[] blocks, byte[] metadata) {
+        carveMountainChainRivers(cx,cz,(x,z,y)->setRiverCaveBlock(blocks,metadata,x,z,y));
+    }
+}'''
             if stem == 'Support':
+                for flag, mod in [('BIOMES_O_PLENTY','BiomesOPlenty'),('THAUMCRAFT','Thaumcraft'),
+                                  ('EXTRABIOMES_XL','ExtrabiomesXL'),('CHROMATICRAFT','ChromatiCraft')]:
+                    text = text.replace('Mods.'+flag, 'Loader.isModLoaded("'+mod+'")')
+                if modern: text = text.replace('package rwg2.support;', 'package rwg2.support;\nimport cpw.mods.fml.common.Loader;')
                 for mod, cls in [('ExtrabiomesXL', 'SupportEBXL'), ('ChromatiCraft', 'SupportCC')]:
                     text = re.sub(r'if \(loadModBiomes && Loader.isModLoaded\("'+mod+r'"\)\)\s*\{\s*'+cls+r'\.init\(\);\s*}', '', text)
             if stem == 'LavaCaveLandmark':
@@ -323,15 +360,22 @@ def prepare(archive, profile):
     write('biomesoplenty/api/content/BOPCBiomes.java', 'package biomesoplenty.api.content; import net.minecraft.world.biome.BiomeGenBase; public class BOPCBiomes {\n'+'\n'.join(bops)+'\n}')
     # Base biome fields are used for identity, top/filler blocks, and names only.
     entries = re.findall(r'RWGBiomes\.(\w+) = new \w+\(ConfigRWG.biomeIDs\[(\d+)\], (?:\d+, )?"([^"]+)"\)', source['rwg2/biomes/base/BaseBiomes.java'])
+    if modern:
+        base = source['rwg2/biomes/base/BaseBiomes.java']
+        id_source = (SRC/'rwg2/config/BiomeIdConfig.java').read_text('utf-8')
+        ids = {key:int(value)-300 for key,value in re.findall(r'int (\w+)=(\d+);',id_source)}
+        entries = [(field,ids[key],label) for field,key,label in re.findall(
+            r'RWGBiomes\.(\w+) = new \w+\(BiomeIdConfig\.(\w+), (?:\d+, )?"([^"]+)"\)',base)]
     assert len(entries) == 30
     write('rwg2/biomes/base/BaseBiomes.java', 'package rwg2.biomes.base; import rwg2.api.RWGBiomes; import net.minecraft.world.biome.BiomeGenBase; public class BaseBiomes {public static void load(){'+
           ''.join(f'RWGBiomes.{name}=new BiomeGenBase({300+int(i)},'+json.dumps(label)+');' for name,i,label in entries)+'}}')
     config = source['rwg2/config/ConfigRWG.java']
-    config = config[:config.index('    public static void init(')]+'}'
+    config = ('package rwg2.config; public class ConfigRWG extends SettingsConfig {}' if modern else config[:config.index('    public static void init(')]+'}')
     config = re.sub(r'^.*Configuration config;.*$', '', config, flags=re.M)
     write('rwg2/config/ConfigRWG.java', imports(config))
     for p in (ADAPTER/'src').rglob('*.java'):
-        write(p.relative_to(ADAPTER/'src'), p.read_text('utf-8'))
+        adapter = ADAPTER/'RiverLandmark209.java.inc' if modern and p.name=='RiverLandmark.java' else p
+        write(p.relative_to(ADAPTER/'src'), adapter.read_text('utf-8'))
     write('amidst/web/BiomeTemperatures.java', 'package amidst.web; public class BiomeTemperatures { public static float get(int id){ switch(id){'+
           ''.join(f'case {b["id"]}: return {b["temperature"]}f;' for b in profile['biomes'])+'default: throw new IllegalArgumentException("Unknown biome "+id);}}}')
     write('amidst/web/FloatPrecision.java', (ROOT/'tools/worldgen-compiler/src/FloatPrecision.java').read_text('utf-8'))
@@ -347,7 +391,9 @@ def prepare(archive, profile):
 
 
 def main():
+    global WORK, SRC
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--version', choices=['2.0.6','2.0.9'], default='2.0.6')
     parser.add_argument('--sources', required=True)
     parser.add_argument('--prepare-only', action='store_true')
     parser.add_argument('--native-jar')
@@ -355,9 +401,17 @@ def main():
     parser.add_argument('--cave-input', default=str(ROOT/'private-packs/runtime-session/terrain-input.jar'))
     args = parser.parse_args()
     profile = json.loads((ADAPTER/'profile.json').read_text('utf-8'))
+    modern = args.version == '2.0.9'
+    pack_dir = 'rwg2-209' if modern else 'rwg2'
+    if modern:
+        profile.update(json.loads((ADAPTER/'version-2.0.9.json').read_text('utf-8')))
+        WORK = ROOT/'.test-work/rwg2-compiler-209'
+        SRC = WORK/'src/main/java'
+    reference = ROOT/'tests/fixtures'/f'{pack_dir}-reference.json'
+    structures_reference = ROOT/'tests/fixtures'/f'{pack_dir}-structures-reference.json'
     archive = Path(args.sources)
     if hashlib.sha256(archive.read_bytes()).hexdigest() != profile['sourceSha256']:
-        raise ValueError('RWG2 source archive differs from reviewed 2.0.6 input')
+        raise ValueError('RWG2 source archive differs from the reviewed input')
     prepare(archive, profile)
     cache = ROOT/'.test-work/noise-compiler'
     if not args.mappings:raise ValueError('MCP mappings are required for the pinned cave adapter')
@@ -378,26 +432,27 @@ def main():
     run(maven+['compiler:compile'], cwd=WORK)
     if args.prepare_only:
         return
-    output = ROOT/'dist/packs/rwg2'
+    output = ROOT/'dist/packs'/pack_dir
     output.mkdir(parents=True, exist_ok=True)
     runtime_cp = str(WORK/'target/classes')+os.pathsep+str(WORK/'input.jar')
-    oracle = run(['java', '-cp', runtime_cp, 'amidst.web.Rwg2Exports'], capture_output=True, text=True)
-    (ROOT/'tests/fixtures/rwg2-reference.json').write_text(oracle.stdout, 'utf-8')
+    terrain_args = ['terrain',args.version]
+    oracle = run(['java', '-cp', runtime_cp, 'amidst.web.Rwg2Exports', *terrain_args], capture_output=True, text=True)
+    reference.write_text(oracle.stdout, 'utf-8')
     catalog = run(['java', '-cp', runtime_cp, 'amidst.web.Rwg2Exports', 'catalog'], capture_output=True, text=True)
     (WORK/'catalog.json').write_text(catalog.stdout, 'utf-8')
     blocks=run(['java','-cp',runtime_cp,'amidst.web.Rwg2Exports','blocks'],capture_output=True,text=True)
     package_profile(profile, json.loads(catalog.stdout), json.loads(blocks.stdout), output)
     structures=run(['java','-cp',runtime_cp,'amidst.web.Rwg2Exports','structures'],capture_output=True,text=True)
-    (ROOT/'tests/fixtures/rwg2-structures-reference.json').write_text(structures.stdout,'utf-8')
+    structures_reference.write_text(structures.stdout,'utf-8')
     if args.native_jar:
         native=Path(args.native_jar)
         if not args.mappings or hashlib.sha256(native.read_bytes()).hexdigest()!=profile['jarSha256']:
-            raise ValueError('The native oracle requires the pinned 2.0.6 JAR and MCP mappings')
+            raise ValueError('The native oracle requires the pinned versions JAR and MCP mappings')
         oracle_cp=os.pathsep.join(str(cache/f'repository/org/ow2/asm/{n}/9.8/{n}-9.8.jar') for n in ['asm','asm-tree','asm-commons'])
         run(['javac','-cp',oracle_cp,'-d',WORK/'oracle-tool',ADAPTER/'NativeOracle.java'])
         native_output=Path(tempfile.mkdtemp(prefix='native-oracle-',dir=WORK))
         run(['java','-cp',str(WORK/'oracle-tool')+os.pathsep+oracle_cp,'NativeOracle',WORK/'target/classes',native,args.mappings,native_output])
-        result=run(['java','-cp',str(native_output)+os.pathsep+runtime_cp,'amidst.web.Rwg2Exports'],capture_output=True,text=True)
+        result=run(['java','-cp',str(native_output)+os.pathsep+runtime_cp,'amidst.web.Rwg2Exports',*terrain_args],capture_output=True,text=True)
         if json.loads(result.stdout)!=json.loads(oracle.stdout):
             (WORK/'native-mismatch.json').write_text(result.stdout,'utf-8')
             raise ValueError('RWG2 source slice differs from installed native methods')
@@ -418,10 +473,10 @@ def main():
     shutil.copyfile(WORK/'target/browser/selection.js', output/'selection.js')
     provenance={k:profile[k] for k in ['version','generator','noise','sourceSha256','sourceUrl','jarSha256','environment']}
     provenance['engineSha256']=hashlib.sha256((output/'selection.js').read_bytes()).hexdigest()
-    provenance['referenceSha256']=hashlib.sha256((ROOT/'tests/fixtures/rwg2-reference.json').read_bytes()).hexdigest()
-    provenance['structuresReferenceSha256']=hashlib.sha256((ROOT/'tests/fixtures/rwg2-structures-reference.json').read_bytes()).hexdigest()
+    provenance['referenceSha256']=hashlib.sha256(reference.read_bytes()).hexdigest()
+    provenance['structuresReferenceSha256']=hashlib.sha256(structures_reference.read_bytes()).hexdigest()
     provenance['caveClasses']=cave_pins
-    provenance['scope']='Final biome, surface, cave and landmark replay before Forge events and world population; fixed GTNH 2.9.0 configuration. Spawn is a seed estimate, structures are candidates.'
+    provenance['scope']='Final biome, surface, cave and landmark replay before Forge events and world population; fixed GTNH configuration. Spawn is a seed estimate, structures are candidates.'
     (output/'provenance.json').write_text(json.dumps(provenance,indent=2)+'\n','utf-8')
     print('RWG2 compiled. Run the reference and provider tests before packaging.')
 

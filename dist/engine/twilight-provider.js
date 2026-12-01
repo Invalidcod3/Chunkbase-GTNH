@@ -23,7 +23,18 @@ export function createTwilightProvider(engine,input,keys,{registry=biomeRegistry
     if(data?.length!==w*h)throw new Error('暮色返回了不完整的底图');
     return {data,width:w};
   }
-  return {apiVersion:1,async sampleBiomes(q,{signal}={}) {
+  let oreSampler,oreSeed;
+  return {apiVersion:1,defaultOreMap:!profile.oldMapGen,async oreTerrainSampler(q) {
+    const {createTwilightOreTerrain}=await import('./twilight-ore-terrain.js');
+    configure(q);
+    if(oreSeed!==currentSeed){
+      oreSampler=createTwilightOreTerrain(currentSeed,palette,
+        (...args)=>{configure(q);return engine.biomes(...args);},
+        (...args)=>{configure(q);return engine.features(...args);});
+      oreSeed=currentSeed;
+    }
+    return oreSampler;
+  },async sampleBiomes(q,{signal}={}) {
     if(!Number.isInteger(q.width)||!Number.isInteger(q.height)||q.width<1||q.height<1||q.width*q.height>262144
       ||!Number.isInteger(q.step)||q.step<1||q.step>256||!Number.isSafeInteger(q.x)||!Number.isSafeInteger(q.z))throw new Error('暮色底图请求无效');
     validateBounds({minX:q.x,minZ:q.z,maxX:q.x+(q.width-1)*q.step+1,maxZ:q.z+(q.height-1)*q.step+1},17179869184);

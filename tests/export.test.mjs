@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { csv, journeyMap, crc32 } from "../dist/export.js";
+import { csv, resourceCsv, journeyMap, crc32 } from "../dist/export.js";
 test("CSV keeps large seeds and quotes user-controlled text", () => {
   const output = csv([{ kind: 'a,"b', x: -1, z: 2, source: "mod" }], {
     seed: "9223372036854775807",
@@ -48,4 +48,21 @@ test("JourneyMap ZIP headers, CRCs, integer dimension and coordinates round trip
   assert.equal(seen, 1);
   assert.equal(v.getUint32(offset, true), 0x02014b50);
   assert.equal(v.getUint32(bytes.length - 22, true), 0x06054b50);
+});
+
+test('resource exports retain candidate heights and the export-wide terrain warning', async () => {
+  const ore = {kind:'ORE_VEIN',x:8,z:8,candidateMinY:11,candidateMaxY:19};
+  const context = {seed:'0',dimension:'nether',dimensionId:-1};
+  const warning = 'Ore table differs from the calibrated profile. Showing first draws only.';
+  const csv = resourceCsv([ore],context);
+  assert.match(csv,/"candidate_min_y","candidate_max_y"/);
+  assert.match(csv,/"11","19"$/);
+  assert.doesNotMatch(csv,/terrain_warning/);
+  const fallback = {...context,terrainWarning:warning};
+  const customOre = {kind:'ORE_VEIN',x:8,z:8};
+  const degraded = resourceCsv([customOre],fallback);
+  assert.doesNotMatch(degraded,/candidate_min_y/);
+  assert.match(degraded,/"export_terrain_warning"/);
+  assert.ok(degraded.endsWith('"'+warning+'"'));
+  assert.ok((await journeyMap([customOre],fallback).text()).includes(warning));
 });

@@ -25,6 +25,15 @@ export function validateModConfig(value = {}) {
   return out;
 }
 
+// The AE2 placer reuses this grid RNG after choosing the displayed X/Z.
+export function meteoriteSite(seed,gx,gz,config) {
+  const distance=config.meteoriteDistance,margin=Math.max(1,Math.trunc(distance/10));
+  const span=distance-2*margin,random=forgeRandom(seed,gx,gz);
+  const surface=random.nextDouble()<config.meteoriteSurfaceChance;
+  const x=gx*distance+random.nextInt(span)+margin,z=gz*distance+random.nextInt(span)+margin;
+  return {x,z,subtype:surface?'SURFACE_BIASED':'UNDERGROUND_BIASED',startY:surface?180+random.nextInt(20):128};
+}
+
 // Ported from the reference Worker's ModStructurePredictor/Ae2MeteoritePredictor.
 // Caller validates the area; all markers use native dimension block coordinates.
 export function predictModStructures({seed, dimension, bounds: b, config = {}, excludedKinds = []}, candidates) {
@@ -62,13 +71,13 @@ export function predictModStructures({seed, dimension, bounds: b, config = {}, e
   });
   }
   if(dimension === "overworld" && c.meteoritesEnabled && wanted('AE2_METEORITE')) {
-    const distance=c.meteoriteDistance,margin=Math.max(1,Math.trunc(distance/10)),span=distance-2*margin;
+    const distance=c.meteoriteDistance,margin=Math.max(1,Math.trunc(distance/10));
     const x0=Math.floor((b.minX-(distance-margin-1))/distance),x1=Math.floor((b.maxX-1-margin)/distance);
     const z0=Math.floor((b.minZ-(distance-margin-1))/distance),z1=Math.floor((b.maxZ-1-margin)/distance);
     if((x1-x0+1)*(z1-z0+1)>65536) throw new Error("陨石查询范围过大，请放大地图");
     for(let z=z0;z<=z1;z++) for(let x=x0;x<=x1;x++) {
-      const r=forgeRandom(seed,x,z),surface=r.nextDouble()<c.meteoriteSurfaceChance;
-      add("AE2_METEORITE",x*distance+r.nextInt(span)+margin,z*distance+r.nextInt(span)+margin,"Applied Energistics 2","POSSIBLE",surface?"SURFACE_BIASED":"UNDERGROUND_BIASED");
+      const site=meteoriteSite(seed,x,z,c);
+      add("AE2_METEORITE",site.x,site.z,"Applied Energistics 2","POSSIBLE",site.subtype);
     }
   }
   return result;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {oreHeightLayers} from '../dist/data/overworld-ore-heights.js';
 import {XstrRandom,oreSelectionSeed,createProspectingProvider,validateProspectingProfile,fluidAmounts} from '../dist/engine/prospecting.js';
 const ore={id:'ore.test',name:'Test',materials:'A',minY:4,maxY:40,color:'#123456'};
 const profile={schemaVersion:1,orePattern:'EQUAL_SPACING',ores:{a:ore},dimensions:[{id:0,oreChance:100,ores:[{weight:1,display:'a'}],fluidWeight:1,fluids:[{weight:1,minRoot:10,drawBound:20,display:{id:'oil',name:'Oil',color:'#000000'}}]}]};
@@ -51,4 +52,21 @@ test('malformed profiles and excessive result areas are rejected',async()=>{
 test('fluid float multiplication saturates like a Java int cast',()=>{
  const amounts=fluidAmounts({minRoot:1e8,drawBound:1},new XstrRandom(0));
  assert.equal(amounts.length,64);assert.ok(amounts.every(v=>v===322122));
+});
+
+test('modern Overworld height trial replays GT draws and follows the selected seed and generator',async()=>{
+ const input=structuredClone(profile);
+ input.dimensions[0].ores=oreHeightLayers.map(l=>({weight:l.weight,display:l.id}));
+ input.ores=Object.fromEntries(oreHeightLayers.map(l=>[l.id,{...ore,id:l.id,minY:Math.max(0,l.minY-6),maxY:l.maxY-6}]));
+ const provider=createProspectingProvider(input,{overworld:0});
+ const predict=async(seed,x,z,config={})=>(await provider.predictResources({...query,seed,config,bounds:{minX:x,minZ:z,maxX:x+1,maxZ:z+1}}))[0];
+ const first=['3310148732949477122',1080,-1128];
+ assert.equal((await predict(...first,{oreTerrainCheck:false})).id,'ore.mix.lignite');
+ assert.equal((await predict(...first,{overworldGenerator:'rwg2-smooth'})).id,'ore.mix.lignite');
+ assert.equal((await predict(...first,{overworldGenerator:'rwg-alpha'})).id,'ore.mix.lignite');
+ const revised=await predict(...first);
+ assert.equal(revised.id,'ore.mix.gold');assert.equal(revised.heightRerolls,1);
+ const next=await predict('-768280173594230661',13272,-20280);
+ assert.equal(next.id,'ore.mix.salts');assert.equal(next.heightRerolls,2);
+ assert.deepEqual(await predict(...first),revised);
 });

@@ -56,3 +56,19 @@ test('uninstalled resource layers remain distinct from empty predictions; failur
   const empty=await collectResourceView(async()=>[],query);assert.equal(empty.available,true);assert.deepEqual(empty.items,[]);
   await assert.rejects(collectResourceView(async()=>{throw new Error('broken pack');},query),/broken pack/);
 });
+
+test('a terrain fallback survives empty batches and later batches with no warning', async () => {
+  const query = {bounds:{minX:0,minZ:0,maxX:2048,maxZ:16}, includeTerrainStatus:true};
+  const reasons = [];
+  const result = await collectResourceView(async (_, {bounds}) => ({
+    items:[], terrainFallback:bounds.minX === 0 ? 'ore-table' : undefined,
+  }), query, {onBatch: (_, progress) => reasons.push(progress.terrainFallback)});
+  assert.equal(result.available, true);
+  assert.deepEqual(reasons, ['ore-table','ore-table']);
+  assert.equal(result.terrainFallback, 'ore-table');
+  const partial = await collectResourceView(async () => ({
+    items:[{kind:'ORE_VEIN',x:8,z:8}], terrainFallback:'biome-provider',
+  }), query, {limit:1});
+  assert.equal(partial.truncated, true);
+  assert.equal(partial.terrainFallback, 'biome-provider');
+});

@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import * as engine from '../dist/packs/rwg2/selection.js';
 import {createRwg2Structures,monumentCandidate} from '../dist/engine/rwg2-structures.js';
 import {markerTypeKey} from '../dist/engine/catalog.js';
+import {JavaRandom} from '../dist/engine/random.js';
 const lava=['RWG2_NETHER_PORTAL','RWG2_LAVA_CAVE_GAME'],river=['RWG2_TWILIGHT_PORTAL','RWG2_RIVER_CHAMBER_GAME'];
 const settings={decorations:true,loot:true,twilight:true,monuments:true};
 const [x,z]=monumentCandidate('0',0,0),bounds={minX:x-8,minZ:z-8,maxX:x+8,maxZ:z+8};
@@ -47,4 +48,34 @@ test('split native landmark entry points reproduce original-JAR verified full re
     assert.deepEqual([...engine.landmarkChunkParts(...f.chunk,0)],[0,0,0,0,0,0]);
     assert.deepEqual([...engine.landmarkChunkParts(...f.chunk,3)],f.landmarks);
   }
+});
+
+test('monuments make one placement draw per region and retain chunk order across the origin',async t=>{
+  const nextInt=t.mock.method(JavaRandom.prototype,'nextInt');
+  const expected=[[344,-376],[712,-344],[-472,-312],[-648,-200],[-808,136],[856,280],[344,296],[-296,344]];
+  const area={minX:-1024,minZ:-512,maxX:1024,maxZ:512};
+  for(const excludedKinds of [[...lava,...river],[]]){
+    nextInt.mock.resetCalls();
+    const predict=createRwg2Structures({landmarkChunkParts:()=>[0,0,0,0,0,0]},settings,{24:'Deep Ocean'});
+    const result=await predict({...query,bounds:area,excludedKinds},()=>24);
+    assert.deepEqual(result.map(m=>[m.x,m.z]),expected);
+    assert.ok(nextInt.mock.callCount()<=4*8,'four bounded random values suffice for each of eight regions');
+  }
+});
+
+test('clipped monument centers skip terrain reads and remain eligible in a later viewport',async()=>{
+  for(const excludedKinds of [[...lava,...river],[]]){
+    const predict=createRwg2Structures({landmarkChunkParts:()=>[0,0,0,0,0,0]},settings,{24:'Deep Ocean'});
+    const q={...query,excludedKinds};
+    assert.deepEqual(await predict({...q,bounds:{minX:345,minZ:296,maxX:346,maxZ:297}},()=>assert.fail('terrain outside viewport')),[]);
+    assert.deepEqual((await predict(q,()=>24)).map(m=>[m.x,m.z]),[[344,296]]);
+  }
+});
+
+test('a cancelled monument region scan can resume with the full ordered result',async()=>{
+  const predict=createRwg2Structures({},settings,{24:'Deep Ocean'});
+  const q={...query,bounds:{minX:0,minZ:0,maxX:1024,maxZ:512},excludedKinds:[...lava,...river]};
+  const stop=new AbortController();let clock=0;
+  await assert.rejects(predict(q,()=>24,{signal:stop.signal,now:()=>clock+=20,yieldTask:async()=>stop.abort()}),/CANCELLED/);
+  assert.deepEqual((await predict(q,()=>24)).map(m=>[m.x,m.z]),[[856,280],[344,296]]);
 });

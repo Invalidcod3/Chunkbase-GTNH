@@ -9,9 +9,22 @@ const root=new URL('../',import.meta.url),json=async p=>JSON.parse(await readFil
 const profile=await json('private-packs/rwg-terrain-browser/profile.json'),spawnProfile=await json('private-packs/spawn-browser/profile.json');
 assert.equal(profile.observedManagerSha256,'90bc27fc385404b9ee36903d1b61f18512c38b37b4a93810df9238615680756e','Review findBiomePosition for changed RWG manager');
 const reference=await json('private-packs/spawn-browser/reference.json');
+const alpha284=await json('tools/spawn-reference/alpha-2.8.4-terrain.json');
+assert.deepEqual(reference.chunks.map(r=>[r.seed,...r.chunk,r.surfaceHash,r.undergroundHash]),alpha284.chunks);
 const report={scope:'Copied desktop RwgChunkBiomeReplay and SpawnSearch on JVM, original captured surface/map/cave instructions, compared with browser seed-only prediction; excludes saved-world/population accuracy',status:'ESTIMATED',chunks:0,columns:0,queries:0,mismatches:0,searches:[],hashes:{}};
 let seed;
-for(const r of reference.chunks){if(seed!==r.seed){engine.configureSeed(r.seed);seed=r.seed;}assert.deepEqual(Array.from(engine.surfaces(...r.chunk)),r.surfaces,JSON.stringify([r.seed,r.chunk]));report.chunks++;report.columns+=256;}
+for(const r of reference.chunks){
+ if(seed!==r.seed){engine.configureSeed(r.seed);seed=r.seed;}
+ assert.deepEqual(Array.from(engine.surfaces(...r.chunk)),r.surfaces,JSON.stringify([r.seed,r.chunk]));
+ for(const [replay,expected] of [[engine.surfaceBlocks,r.surfaceHash],[engine.structureBlocks,r.undergroundHash]]){
+  const blocks=replay(...r.chunk);
+  assert.equal(blocks.length,65536);
+  assert.equal(blocks.reduce((hash,id)=>(Math.imul(hash,31)+id)|0,1),expected,JSON.stringify([r.seed,r.chunk]));
+ }
+ report.chunks++;report.columns+=256;
+}
+report.terrainBlockChecks=report.chunks*65536*2;
+report.terrainReference=alpha284.version;
 for(const bop of [false,true]){
  const predict=createSpawnPredictor({...spawnProfile,provider:bop?SPAWN_PROVIDERS.bop:SPAWN_PROVIDERS.vanilla},()=>engine,{yieldTask:()=>Promise.resolve()});
  for(const r of reference.searches.filter(v=>v.bop===bop)){
@@ -27,6 +40,6 @@ assert.deepEqual([got.x,got.z,got.attempts,Number(got.viable)],ref.result);
 const manifest=await json('private-packs/spawn-browser/manifest.json');
 manifest.validation='JVM desktop replay and search matched';manifest.validatedColumns=report.columns;manifest.validatedSearches=report.queries;
 await writeFile(new URL('private-packs/spawn-browser/manifest.json',root),JSON.stringify(manifest,null,2));
-for(const path of ['dist/engine/navigation.js','dist/engine/spawn.js','dist/engine/rwg-provider.js','dist/saved-spawn.js','tools/compile-spawn.py','tools/spawn-reference/SpawnSlice.java','tools/spawn-reference/SpawnMethods.java.fragment','tools/spawn-reference/RwgChunkBiomeReplay.java','tools/spawn-reference/SpawnSearch.java','tools/spawn-reference/DesktopReplayOracle.java','tools/spawn-reference/validation.json','private-packs/rwg-terrain-browser/selection.js','private-packs/rwg-terrain-browser/profile.json','private-packs/runtime-session/spawn-runtime-profile.json','private-packs/spawn-browser/selection.js','private-packs/spawn-browser/profile.json','private-packs/spawn-browser/reference.json','private-packs/spawn-browser/cpu-optimization.json'])report.hashes[path]=createHash('sha256').update(await readFile(new URL(path,root))).digest('hex');
+for(const path of ['dist/engine/navigation.js','dist/engine/spawn.js','dist/engine/rwg-provider.js','dist/saved-spawn.js','tools/compile-spawn.py','tools/spawn-reference/SpawnSlice.java','tools/spawn-reference/SpawnMethods.java.fragment','tools/spawn-reference/RwgChunkBiomeReplay.java','tools/spawn-reference/SpawnSearch.java','tools/spawn-reference/DesktopReplayOracle.java','tools/spawn-reference/validation.json','tools/spawn-reference/alpha-2.8.4-terrain.json','private-packs/rwg-terrain-browser/selection.js','private-packs/rwg-terrain-browser/profile.json','private-packs/runtime-session/spawn-runtime-profile.json','private-packs/spawn-browser/selection.js','private-packs/spawn-browser/profile.json','private-packs/spawn-browser/reference.json','private-packs/spawn-browser/cpu-optimization.json'])report.hashes[path]=createHash('sha256').update(await readFile(new URL(path,root))).digest('hex');
 await writeFile(new URL('private-packs/runtime-session/spawn-validation.json',root),JSON.stringify(report,null,2));
 console.log(JSON.stringify({chunks:report.chunks,columns:report.columns,searches:report.queries,mismatches:0}));

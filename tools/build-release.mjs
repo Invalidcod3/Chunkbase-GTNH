@@ -21,6 +21,11 @@ const villageProfile=JSON.parse(await readFile(path.join(root,'dist/data/village
 const rwgProvider=await readFile(path.join(runtime,'packs/rwg/provider.js'),'utf8');
 if(!rwgProvider.includes('villageProfile')||!rwgProvider.includes('../../data/village-profile.json'))
   throw new Error('Rebuild the runtime provider with the current Village Names profile before packaging.');
+const alphaValidation=JSON.parse(await readFile(path.join(runtime,'packs/rwg/spawn-provenance.json'),'utf8'));
+const alphaReplay=await readFile(path.join(runtime,'packs/spawn/selection.js'));
+if(!rwgProvider.includes('loadStructureTerrain') || !alphaValidation.terrainBlockChecks ||
+   alphaValidation.hashes?.['private-packs/spawn-browser/selection.js']!==createHash('sha256').update(alphaReplay).digest('hex'))
+  throw new Error('Rebuild the calibrated RWG-Alpha structure terrain runtime before packaging.');
 if(!runtimeInfo.environmentId||!runtimeInfo.options?.space||!runtimeInfo.options?.resources)
   throw new Error('A complete calibrated runtime is required; use --runtime-dir private-packs/rwg-local-preview in the maintainer workspace.');
 
@@ -74,7 +79,7 @@ await copyTree(payload,web);
 await writeReleaseAssets(web);
 const info={...runtimeInfo,type:'calibrated-static',environment:'GTNH 2.9.0-beta-3',version:pkg.version,sourceRepository:'https://github.com/Invalidcod3/Chunkbase-GTNH'};
 info.villagePrediction={revision:'vn-2026-10-10',algorithm:villageProfile.algorithm,configCommit:villageProfile.provenance.configCommit,scope:'candidate selection; native JAR controlled comparison; building assembly not replayed'};
-info.overworldGenerators=['rwg2-smooth','rwg-alpha'];
+info.overworldGenerators=['rwg2-smooth-291','rwg2-smooth','rwg-alpha'];
 await writeFile(path.join(web,'build-info.json'),JSON.stringify(info,null,2)+'\n');
 // CLI launchers belong in the source/local package, not the hosted assets.
 const excludedHosted=new Set(['Start.cmd','start-local.mjs','HOW-TO-RUN.txt']);

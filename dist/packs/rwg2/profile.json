@@ -470,6 +470,8 @@
       "natural": true,
       "novelty": true,
       "frequency": 16,
+      "lowerLimit": 60,
+      "upperLimit": 100,
       "blacklist": [],
       "whitelist": [
         0

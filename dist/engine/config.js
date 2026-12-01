@@ -21,6 +21,7 @@ export function validateConfig(value) {
   if ("modStructures" in value) output.modStructures = validateModConfig(value.modStructures);
   for (const key of [
     "chaosEnabled",
+    "oreTerrainCheck",
     "moonVillagesEnabled",
     "villagesEnabled",
     "mineshaftsEnabled",

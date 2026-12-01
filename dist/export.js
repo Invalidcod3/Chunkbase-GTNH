@@ -37,6 +37,14 @@ export function csv(markers, context) {
 export function resourceCsv(markers,context){
   const rows=[['seed','dimension_key','dimension_id','kind','resource_id','name','materials','x','z','y','size','min_y','max_y','initial_l_per_op','source','certainty'],
     ...markers.map(m=>[context.seed,context.dimension,context.dimensionId,m.kind,m.id,m.name,m.materials,m.x,m.z,m.y,m.size,m.minY,m.maxY,m.amount,m.source,m.certainty])];
+  if (markers.some(m => Number.isInteger(m.candidateMinY))) {
+    rows[0].push('candidate_min_y', 'candidate_max_y');
+    markers.forEach((m, i) => rows[i+1].push(m.candidateMinY, m.candidateMaxY));
+  }
+  if (context.terrainWarning) {
+    rows[0].push('export_terrain_warning');
+    for (let i=1; i<rows.length; i++) rows[i].push(context.terrainWarning);
+  }
   return '\ufeff'+rows.map(row=>row.map(escapeCsv).join(',')).join('\r\n');
 }
 export function crc32(data) {
@@ -105,7 +113,7 @@ export function journeyMap(markers, context, y = 64) {
             name: `${m.name || (m.kind==='TWILIGHT_FEATURE'?m.subtype:m.kind)}${m.kind==='VANILLA_SPAWNER_DUNGEON'?` [Y: ${m.subtype}]`:''}${m.amount===undefined?'':` ${m.amount} L/Op`} (${m.certainty})`,
             icon: "waypoint-normal.png",
             x: m.x,
-            y: (m.kind==='WORLD_SPAWN'&&m.status==='RECORDED'||['ASTEROID_SMALL','ASTEROID_VEIN','VANILLA_SPAWNER_DUNGEON','RWG2_NETHER_PORTAL','RWG2_TWILIGHT_PORTAL'].includes(m.kind)||m.kind==='LOOTGAMES_DUNGEON'&&['RWG2_LAVA_CAVE','RWG2_RIVER_CHAMBER'].includes(m.subtype)||m.kind?.startsWith('END_')&&m.kind.endsWith('_ASTEROID'))&&Number.isInteger(m.y)?m.y:y,
+            y: (m.kind==='WORLD_SPAWN'&&m.status==='RECORDED'||['ASTEROID_SMALL','ASTEROID_VEIN','VANILLA_SPAWNER_DUNGEON','RWG2_NETHER_PORTAL','RWG2_TWILIGHT_PORTAL','RWG2_UNLIT_TWILIGHT_PORTAL'].includes(m.kind)||m.kind==='LOOTGAMES_DUNGEON'&&['RWG2_LAVA_CAVE','RWG2_RIVER_CHAMBER'].includes(m.subtype)||m.kind?.startsWith('END_')&&m.kind.endsWith('_ASTEROID'))&&Number.isInteger(m.y)?m.y:y,
             z: m.z,
             r: 220,
             g: 192,
@@ -123,7 +131,7 @@ export function journeyMap(markers, context, y = 64) {
       .concat([
         [
           "README.txt",
-          `Seed: ${context.seed}\nDimension: ${context.dimension} (${context.dimensionId})\nCopy the JSON files into the matching JourneyMap world waypoint directory.\nAsteroids use their predicted centre Y; recorded spawn uses its saved Y. Other points use the supplied Y=${y}, not sampled terrain height. EXACT_FRESH_END assumes a fresh End; it does not include saved island or dragon state.\n`,
+          `Seed: ${context.seed}\nDimension: ${context.dimension} (${context.dimensionId})\nCopy the JSON files into the matching JourneyMap world waypoint directory.\nAsteroids use their predicted centre Y; recorded spawn uses its saved Y. Other points use the supplied Y=${y}, not sampled terrain height. EXACT_FRESH_END assumes a fresh End; it does not include saved island or dragon state.\n${context.terrainWarning ? context.terrainWarning + "\n" : ""}`,
         ],
       ]),
   );

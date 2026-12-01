@@ -1,0 +1,759 @@
+{
+  "bop-appleLeaves-0.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_apple.png",
+    "sha256": "f6b584248aeae61b11c47d4b11bbd4a41b62e75196f4c29c3f5c338080820a2a"
+  },
+  "bop-colorizedLeaves1-0.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_sacredoak.png",
+    "sha256": "19f72c8e6ffd66ddffff8a2e4a33f668bb980c5730f987a0acdda4f55ab0cbd0"
+  },
+  "bop-colorizedLeaves1-1.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_mangrove.png",
+    "sha256": "6f3d129f41341c330bea7db9dab9ffff4fb4e0b0a9f92b5a3332b4ae969e1508"
+  },
+  "bop-colorizedLeaves1-2.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_palm.png",
+    "sha256": "a7b020defa88ae486c6690dd6b166abdf6326e2d3c03254da929dc3ee58a4101"
+  },
+  "bop-colorizedLeaves1-3.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_redwood.png",
+    "sha256": "59063e36bdae296a064db28cc5d7a522568fb5ee32a6467e85eab7ec7f33184e"
+  },
+  "bop-colorizedLeaves2-0.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_willow.png",
+    "sha256": "ac9d17b954b483598ec18af7f429a50156d97aa66e2a2652bedee8966519fa2f"
+  },
+  "bop-colorizedLeaves2-1.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_pine.png",
+    "sha256": "1192ef831f58808141086c5fc5c58b54c43c7d1eae19baeab0ddd7c9558c3d0a"
+  },
+  "bop-colorizedLeaves2-2.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_mahogany.png",
+    "sha256": "ad5646833c73ec0b6af477d58e83c5ef1ed762a2ab5064bf138916f80cf14fdb"
+  },
+  "bop-colorizedLeaves2-3.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_flowering.png",
+    "sha256": "f533f89223984ae11f342163d169f7930515230e32566a7e309e53fa8de479ea"
+  },
+  "bop-dead.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_dead.png",
+    "sha256": "ed517ea76863b2309ff6243ba4cee298cb5a84b2baf0475dec72bb15ecb6e242"
+  },
+  "bop-flowers-0.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/clover.png",
+    "sha256": "5da218bea6603d637c3b9b553c7cbd70a4f6176dfd9a5f48d742a71620fb9fd6"
+  },
+  "bop-flowers-1.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/swampflower.png",
+    "sha256": "beb1bad0d0940c3bd5aeb00d6625b88f8fc2deb8025acc6db9ae044771952203"
+  },
+  "bop-flowers-10.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/lilyflower.png",
+    "sha256": "45443a22d84f1655511242dd0b2c06f61555512372db01b8d039175635af3a81"
+  },
+  "bop-flowers-11.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/enderlotus.png",
+    "sha256": "4bf8231af68111c6f428fb85efda939681bc706603f917af1dd17030008bdacf"
+  },
+  "bop-flowers-12.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/bromeliad.png",
+    "sha256": "413dbb87b7bfdec55ec259d781b2276a64ccc8409f716870127d5c02f84cea01"
+  },
+  "bop-flowers-13.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/eyebulbtop.png",
+    "sha256": "2527645e7568cae5655341b8ffb545c3e00bbf2146de86487d9712122ba2c729"
+  },
+  "bop-flowers-15.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/dandelion.png",
+    "sha256": "5d5f22763dceb6676bc029bd362e4854d65202a3752788213a146edd50d87d9d"
+  },
+  "bop-flowers-2.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/deadbloom.png",
+    "sha256": "f3e2ba4d3b6592ef29ca3421e127b14d7758e1be3a2891463d69f061543034da"
+  },
+  "bop-flowers-3.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/glowflower.png",
+    "sha256": "40457dc475b2e5ba831482904edb3361e689c0c90023761509b88a636b4dfb31"
+  },
+  "bop-flowers-4.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/hydrangea.png",
+    "sha256": "0cfe13703125bde5b6557ac7803644ae802ebbbacfae96b9b708a933a96011a5"
+  },
+  "bop-flowers-5.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/cosmos.png",
+    "sha256": "72fcff71437b5b0b889b32e628fcbeaf9775f992351f6fa31d5864964f87bb17"
+  },
+  "bop-flowers-6.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/daffodil.png",
+    "sha256": "2e4abfe9d3420a2eef2d601bb322ad0c61dde41d225ddd33e7c17ff89bf4dc17"
+  },
+  "bop-flowers-7.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/wildflower.png",
+    "sha256": "a189f42956204e3faaf7efa96bb9c850f5ae99e1efa7b2e973ec9813b1260584"
+  },
+  "bop-flowers-8.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/violet.png",
+    "sha256": "3529e419e02086d1b527365f695e568c6badbb71e15b6386d98e8db04f4089f0"
+  },
+  "bop-flowers-9.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/anemone.png",
+    "sha256": "7d4d01babf96d473a4dfad86db38e76fc636635815de11671321005f9db7fd09"
+  },
+  "bop-flowers2-0.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/hibiscus.png",
+    "sha256": "cb1ec685e273860cb9b411065b3e69f2b027323a26f6fea143e9d4775fc811b3"
+  },
+  "bop-flowers2-1.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/lilyofthevalley.png",
+    "sha256": "946846ca35e090b1e3f0397b907a33bbbda26a2c724555ec20b018065ee51c8d"
+  },
+  "bop-flowers2-2.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/burningblossom.png",
+    "sha256": "3706fd1adb59aef0cc31abe56a97070e73db4a56b73e95b50db862cc9caef51e"
+  },
+  "bop-flowers2-3.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/lavender.png",
+    "sha256": "647164fa51a725e4230aef31f986ae91eab298bdb39cfed10941215ba573bdbb"
+  },
+  "bop-flowers2-4.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/goldenrod.png",
+    "sha256": "358eaf5c17006e8936ea25469dc308e9637b52c1e259827eb91b84fe41899d52"
+  },
+  "bop-flowers2-5.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/bluebells.png",
+    "sha256": "d9434e34422cdc38f5667337d8d9ca52c16810841557859583ae85141789801d"
+  },
+  "bop-flowers2-6.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/minersdelight.png",
+    "sha256": "8a4560a1ef589eb8fb9eb348be76f612ea61906765536a68524e458552f6c343"
+  },
+  "bop-flowers2-7.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/icyiris.png",
+    "sha256": "3c52f52623e0bf80711a9f8f4fa677920c328cca7ace5cfd8dc3d755ced1c298"
+  },
+  "bop-flowers2-8.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/rose.png",
+    "sha256": "7a81df0ab9ed393e1f907f9bce690004c292c9aacd73e99e9426e0db37b61c49"
+  },
+  "bop-fruit-peach.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_pinkcherry.png",
+    "sha256": "e319357c534b7e0ba77113e975c3037bf26f930ab807564ded79911f32c20811",
+    "note": "Pink cherry sapling represents a peach-bearing cherry tree."
+  },
+  "bop-fruit-pear.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/sapling_oak.png",
+    "sha256": "a9a515fca0fc52103bfc03d57a333dc55f50763b19b3919d3e890e2892b71f46",
+    "note": "Oak sapling represents a pear-bearing oak; no separate pear sapling."
+  },
+  "bop-giant_red.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/bigflowerred.png",
+    "sha256": "ef1a809cd349a01b56a874b592ac726dbfa01661f48a9cfaebddbf04c7627f09"
+  },
+  "bop-giant_yellow.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/bigfloweryellow.png",
+    "sha256": "730d0a2340bca4498d20736e0cd25419380fe9c900617ee85f88cecf8ce535b8"
+  },
+  "bop-leaves1-0.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_yellowautumn.png",
+    "sha256": "f627cb7dae39a298acc819f6d8232fbeadcfbcee8af4a9c42ced291c0c4b83d3"
+  },
+  "bop-leaves1-1.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_bamboo.png",
+    "sha256": "5353850b1b0ebdeabb43c0b93d7c5f967ea63561700f460b1c79f0497ca080e6"
+  },
+  "bop-leaves1-2.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_magic.png",
+    "sha256": "5413704fe1ad54c643d5c2e8b377cca507c994e0436add1bc75a3e61f66d973d"
+  },
+  "bop-leaves1-3.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_dark.png",
+    "sha256": "cf06821d48e6f39bd5892c902ea21eabd023630fa549fc781ac5909fab752a2e"
+  },
+  "bop-leaves2-0.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_dead.png",
+    "sha256": "ed517ea76863b2309ff6243ba4cee298cb5a84b2baf0475dec72bb15ecb6e242"
+  },
+  "bop-leaves2-1.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_fir.png",
+    "sha256": "22798d31d79b91e57f22bcf33dc3cd53f1d2de5d5af1b690c2394d14d23daeeb"
+  },
+  "bop-leaves2-2.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_ethereal.png",
+    "sha256": "262a7f6cb3409c7dd6cc37e1da068be40e58b408ad47991aa33372cf71fe42dd"
+  },
+  "bop-leaves2-3.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_orangeautumn.png",
+    "sha256": "a6fe0f969d3c7c43aaf7c320f3eb9360f04d599322040eeb0581b8d8c1367e08"
+  },
+  "bop-leaves3-0.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_origin.png",
+    "sha256": "049567df9b5beff05a13df6fb0c43c2ff583d290b9ebb6806be3644856913f6d"
+  },
+  "bop-leaves3-1.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_pinkcherry.png",
+    "sha256": "e319357c534b7e0ba77113e975c3037bf26f930ab807564ded79911f32c20811"
+  },
+  "bop-leaves3-2.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_maple.png",
+    "sha256": "09d34fd64af4f3c3e8d7b774d14d9f1c62c83b2d801d9e1a1514c54506378ff3"
+  },
+  "bop-leaves3-3.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_whitecherry.png",
+    "sha256": "27fb4f2fe366823ef6037acee3f49bf6fae9cb15f355e01ea7118f8f27ca46df"
+  },
+  "bop-leaves4-0.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_hellbark.png",
+    "sha256": "fbd08231126c77e958b0b2c3a18d6baa44f50b3701e06c982429b74954e4c216"
+  },
+  "bop-leaves4-1.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_jacaranda.png",
+    "sha256": "65d359928ab3d439b24bc292bc5cb32aac58ffc9ea7f57e745bc4ddcfbcfc6eb"
+  },
+  "bop-persimmonLeaves-0.png": {
+    "source": "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar",
+    "path": "assets/biomesoplenty/textures/blocks/sapling_persimmon.png",
+    "sha256": "5cef5750ae10d5e070428f986a81a87e4ffcc2da3614c5b3192a2cacbeee11cc"
+  },
+  "botania-mystical_flowers.png": {
+    "source": "Botania-1.13.42-GTNH.jar",
+    "path": "assets/botania/textures/blocks/flower0.png",
+    "sha256": "95a0f8d96a1aebb39420a4f8ea7361ec9f7c3e1f6186f9205636828bd46e1aee",
+    "note": "White mystical flower represents the combined 16-color catalog entry."
+  },
+  "etfuturum-cherry.png": {
+    "source": "etfuturum-2.6.65-GTNH.jar",
+    "path": "assets/minecraft/textures/blocks/cherry_sapling.png",
+    "sha256": "98579666f7207b99eee7cabf5ce9c2c7ad610daec6f83e5e8772176da42883a6"
+  },
+  "etfuturum-cornflower.png": {
+    "source": "etfuturum-2.6.65-GTNH.jar",
+    "path": "assets/minecraft/textures/blocks/cornflower.png",
+    "sha256": "d7caf67e93122dba8d0a5116a779a4f0ed7ae521d9249ef41a80679e81b416e1"
+  },
+  "etfuturum-lily_of_the_valley.png": {
+    "source": "etfuturum-2.6.65-GTNH.jar",
+    "path": "assets/minecraft/textures/blocks/lily_of_the_valley.png",
+    "sha256": "2e4ade9ba31801d95ff4e112e9bd2a6766de35b0fb54dc951e72351f1f72d19b"
+  },
+  "etfuturum-pink_petals.png": {
+    "source": "etfuturum-2.6.65-GTNH.jar",
+    "path": "assets/minecraft/textures/blocks/pink_petals.png",
+    "sha256": "f67c739a847a817d6f1bd566cc8f8a9172b38d2481f9d3e528416c11e307c233"
+  },
+  "harvestcraft-almond.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/almondSapling.png",
+    "sha256": "aebca05f7f2139903d047325cdd4769209675f4eddcd2f712c21abb21b3474f0"
+  },
+  "harvestcraft-apple.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/appleSapling.png",
+    "sha256": "a0ea646921a0a4f8f8aaa8b4bcbfee243e9b26c8e32d1f55f4c4084036f34095"
+  },
+  "harvestcraft-apricot.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/apricotSapling.png",
+    "sha256": "3717f55e3b762fe9160db9707ff974edd2b7129d7055e245a355fbaaf0b71eb9"
+  },
+  "harvestcraft-avocado.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/avocadoSapling.png",
+    "sha256": "12b8241261bd19a6f5c03636560a56825736da6a9c29c8d4f83d5492f3a61ac6"
+  },
+  "harvestcraft-banana.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/bananaSapling.png",
+    "sha256": "9110872dc8548248c85fd90b130e42d875d7103ecbe07ae5400e7dce8d517524"
+  },
+  "harvestcraft-berrygarden.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/berrygarden0.png",
+    "sha256": "18c914afb8f7b2cf636c991d4947b63ab66595a6231c3a688063811d7928a28a"
+  },
+  "harvestcraft-cashew.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/cashewSapling.png",
+    "sha256": "f58caa6b0ce97942c3e32a8a5d10aaf001494f9bc7a1a09a61193786fbd32cea"
+  },
+  "harvestcraft-cherry.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/cherrySapling.png",
+    "sha256": "7d1a36f531f3da7f1bc3301583d9b02a1d52a49fb127a9eaaf9fb0e90fcb8401"
+  },
+  "harvestcraft-chestnut.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/chestnutSapling.png",
+    "sha256": "528152bedfb41402c25542de6386cd5d905c650b28efae0d47677b5078968f40"
+  },
+  "harvestcraft-cinnamon.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/cinnamonSapling.png",
+    "sha256": "9610d154f1abb14a8c5cefc05c4d755f69c943913ea1a670ac710d3ff7f7d27d"
+  },
+  "harvestcraft-coconut.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/coconutSapling.png",
+    "sha256": "9e1e4442b09f6e7f660fbb277840bc22290e128a791cd46336d03c9e72b0380c"
+  },
+  "harvestcraft-date.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/dateSapling.png",
+    "sha256": "7c739274964da74249d2257d2867f004cdd49ba082a3d9ab89c9574072b1af90"
+  },
+  "harvestcraft-desertgarden.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/desertgarden0.png",
+    "sha256": "fb8b919e21a647afca9f7d9a50a449739c567c8bbc827593992b0ba143b84be1"
+  },
+  "harvestcraft-dragonfruit.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/dragonfruitSapling.png",
+    "sha256": "310dba7b0fe8412c6d6401e72c745c20f6241aa9063cde79e7c35448c4e17120"
+  },
+  "harvestcraft-durian.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/durianSapling.png",
+    "sha256": "8244fb7db6666f56242eb1431bf5e48c6ea810f6c37748afe11730fd78eec416"
+  },
+  "harvestcraft-fig.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/figSapling.png",
+    "sha256": "33ae924733ee696b18386d254768fba76917610af943cba910ba7b33bc77e2ef"
+  },
+  "harvestcraft-gooseberry.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/gooseberrySapling.png",
+    "sha256": "290cd2373e592417d1ebc409491c4f0dc8c5e0503dfeae3b919fc5c50eead6f9"
+  },
+  "harvestcraft-gourdgarden.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/gourdgarden0.png",
+    "sha256": "c501b0707f30a6fcf1093b34cf6d674cf235fe76ef7c004609206917fb655266"
+  },
+  "harvestcraft-grapefruit.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/grapefruitSapling.png",
+    "sha256": "7f03931e1fe2e530167e45622b165f5d4ae80b5710211aa0041a66360030d9b7"
+  },
+  "harvestcraft-grassgarden.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/grassgarden0.png",
+    "sha256": "0686e3dfe7e6bc6c385df65f905569e2bb19a7365faaa46ff360ee29398d8dfe"
+  },
+  "harvestcraft-groundgarden.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/groundgarden0.png",
+    "sha256": "74b420a5bbde3725bd63bf5019ce07d21494ef3f6eb40d7f52cd0616bdab06c8"
+  },
+  "harvestcraft-herbgarden.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/herbgarden0.png",
+    "sha256": "4528be8a772eb02e765c3548f637fd33b59bdc89ab195bf4778a679dece95b6d"
+  },
+  "harvestcraft-leafygarden.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/leafygarden0.png",
+    "sha256": "7d9d59cd9c8e0af23e6dbd35a36142162b0778790d145428ef3343aef50696fe"
+  },
+  "harvestcraft-lemon.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/lemonSapling.png",
+    "sha256": "a7f7084d72ac3c173c1fe9f6498c373be51db12933dc7b5d3712560c226fbf5d"
+  },
+  "harvestcraft-lime.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/limeSapling.png",
+    "sha256": "c04296531a26cbcb1d071795be5f8755abace3d2558fd1fde5613169bfbe4ce5"
+  },
+  "harvestcraft-mango.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/mangoSapling.png",
+    "sha256": "10be5102307bcb7334c155ba91d5836102aa968edcd051e23758dc9098c8c6ce"
+  },
+  "harvestcraft-maple.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/mapleSapling.png",
+    "sha256": "50141bf4cab5306543c21fb974a75dbfec89710fb5164d43825ab41f7a9661bf"
+  },
+  "harvestcraft-mushroomgarden.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/mushroomgarden0.png",
+    "sha256": "22e04bb1805bac47c4d21239a9875ca63b71fa85ae62844a93022925674ed2cd"
+  },
+  "harvestcraft-nutmeg.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/nutmegSapling.png",
+    "sha256": "9a3402567f472bcc3b1585b01e9a1ae9a399dbea1dcc1a8efd134e79185bd380"
+  },
+  "harvestcraft-olive.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/oliveSapling.png",
+    "sha256": "6bc9352750b8303f304a8dbbbbbf44c92e4a32fa2fe5f22034202a58508fc125"
+  },
+  "harvestcraft-orange.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/orangeSapling.png",
+    "sha256": "829f84cd5ecc0f2920331f97107df7cd8b2783828efcc5ef130d09e081e45fe9"
+  },
+  "harvestcraft-papaya.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/papayaSapling.png",
+    "sha256": "e2c522aa91badcc493a39c3e7cae971d678b768ecee1b6f1fcdca6e86fd5a009"
+  },
+  "harvestcraft-paperbark.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/paperbarkSapling.png",
+    "sha256": "b16a29ff7c4040136129aae38d0869d823063c845de192d50621688e8fb9e51b"
+  },
+  "harvestcraft-peach.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/peachSapling.png",
+    "sha256": "41f35cde05946b83e7ae8a95c809168e3cdca70c43064b902d98a39c9e8c865f"
+  },
+  "harvestcraft-pear.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/pearSapling.png",
+    "sha256": "d98ccf19a90a815bf50a1d50af975a7db97e78e0a4ffea55f8c58594a3377441"
+  },
+  "harvestcraft-pecan.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/pecanSapling.png",
+    "sha256": "2a8e563a6f3bc7a530d26faa1b69355ee28b0dd84636bafdabe3eb974e074bc3"
+  },
+  "harvestcraft-peppercorn.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/peppercornSapling.png",
+    "sha256": "86bc1d0bc6d38ba854acfeac28075506b12540fb1798c8b1ae9683bf107b380b"
+  },
+  "harvestcraft-persimmon.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/persimmonSapling.png",
+    "sha256": "a425465d9e7e65c6b3934e3ac700d0054f224c7fefee0d85f4150db55de0d00d"
+  },
+  "harvestcraft-pistachio.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/pistachioSapling.png",
+    "sha256": "cde67e27090cdc2031efcab2ec793c7aecc4b9ebf9843760d8afa491c753129c"
+  },
+  "harvestcraft-plum.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/plumSapling.png",
+    "sha256": "d00a79f10888dc1bfcff09688c205314fc6c66654b27fb9adf4c2eaff730c882"
+  },
+  "harvestcraft-pomegranate.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/pomegranateSapling.png",
+    "sha256": "6bf63deb49e5664607f7f4c3c81afb0f411e2d08e7e7a3f96230c1aea934110e"
+  },
+  "harvestcraft-stalkgarden.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/stalkgarden0.png",
+    "sha256": "26ee1b03a80551ada60f642cdb4c00913d64f3ef428c3e16960d63589e402086"
+  },
+  "harvestcraft-starfruit.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/starfruitSapling.png",
+    "sha256": "79e9006d3e71283a7c5a5a5279a0e3e64e3cdfc6e327cd995c19dda588c53ca0"
+  },
+  "harvestcraft-textilegarden.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/textilegarden0.png",
+    "sha256": "28c8674e2e83d989b53b1c045f9fec640ee4d5f17e7f11fcae1f2d4da38f8e14"
+  },
+  "harvestcraft-tropicalgarden.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/tropicalgarden0.png",
+    "sha256": "645962147a04bc4faafb9818ebd6fff3ba63a1404265092e86c9958a9467af51"
+  },
+  "harvestcraft-vanillabean.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/vanillabeanSapling.png",
+    "sha256": "cfc22302def79de510a5573c2777e3b6196c92a62c247f37c68de2d3d5e859d5"
+  },
+  "harvestcraft-walnut.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/walnutSapling.png",
+    "sha256": "628b39fcd763b3136d165de80bf2cada31fd00fef8c35ecb2bb0e201c7a17eac"
+  },
+  "harvestcraft-watergarden.png": {
+    "source": "harvestcraft-1.3.15-GTNH.jar",
+    "path": "assets/harvestcraft/textures/blocks/watergarden0.png",
+    "sha256": "75f2007638614756cfdd8479ca15f7afeffd081b4f4f504337f3f5781d7af4bb"
+  },
+  "ic2-rubber.png": {
+    "source": "industrialcraft-2-2.2.828-experimental.jar",
+    "path": "assets/ic2/textures/blocks/blockRubSapling.png",
+    "sha256": "41639964b744aea74e40693e8959f1b284f0af3fa39c452c0d94cbf8859a6bab"
+  },
+  "minecraft-acacia.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/sapling_acacia.png",
+    "sha256": "aa60b5601af7b830c79bd3e882b4219dcecd7ed2911a6e72e0507f133deb2553"
+  },
+  "minecraft-birch.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/sapling_birch.png",
+    "sha256": "c363352bcb0f5cb79a2074273a6e198a3fef5f293837ca98adb9c62e0bd20465"
+  },
+  "minecraft-dark_oak.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/sapling_roofed_oak.png",
+    "sha256": "939f19428b289d9edef11e2d22cc0c2828edb11707c47fbb2f4fef01a4d93c03"
+  },
+  "minecraft-flower-0.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/flower_rose.png",
+    "sha256": "36250489cccca60c8cb3759ccec33e6d562780c51618c3a362f22a57790c26d5"
+  },
+  "minecraft-flower-1.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/flower_blue_orchid.png",
+    "sha256": "6296c6922b7662bf9dc8ed8d3fa8c98013f2265fd83239ce55118772a84b0876"
+  },
+  "minecraft-flower-10.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/double_plant_sunflower_front.png",
+    "sha256": "b1e2d21b0090e1256982456d650c11160eb81890babca777acbd19c58520140d",
+    "note": "Flower head/top texture represents this double-height plant."
+  },
+  "minecraft-flower-11.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/double_plant_syringa_top.png",
+    "sha256": "b0bfe09a7594863512819c295f87922541234cb2b7a898770eeb13a0a63bcf55",
+    "note": "Flower head/top texture represents this double-height plant."
+  },
+  "minecraft-flower-14.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/double_plant_rose_top.png",
+    "sha256": "2d911834ade4850e615937ebbaec1d336182d17da8a68338d737d23f350b845f",
+    "note": "Flower head/top texture represents this double-height plant."
+  },
+  "minecraft-flower-15.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/double_plant_paeonia_top.png",
+    "sha256": "a43be8ac49e08ed36d388315a670ca6a283b11e7230fd508bdc4789c05a3f279",
+    "note": "Flower head/top texture represents this double-height plant."
+  },
+  "minecraft-flower-2.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/flower_allium.png",
+    "sha256": "68316f7f69fc3245e53f437289eb66e5e8cd6a4540086fee4ba13ff1323ffac0"
+  },
+  "minecraft-flower-3.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/flower_houstonia.png",
+    "sha256": "65bf6f36d3b0db783d286d66d6db9ec665e69e9e7e7870809818882a9ca7e819"
+  },
+  "minecraft-flower-4.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/flower_tulip_red.png",
+    "sha256": "1e00daa427ffcc5b87d1e8d324e3d234f9db3ac5aadcb20de3d372d7c5435893"
+  },
+  "minecraft-flower-5.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/flower_tulip_orange.png",
+    "sha256": "9614fdd65878c7ecc2f77f0efa518767dc004e8dc7c8047c5f29835ceaf7f4f4"
+  },
+  "minecraft-flower-6.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/flower_tulip_white.png",
+    "sha256": "65a32240a3a54216ec6dd51ef97bf14a7acc199759724ad0494e0c626521ac44"
+  },
+  "minecraft-flower-7.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/flower_tulip_pink.png",
+    "sha256": "473f1879398834052d79333c8626233ccaff65dc57868da94e3084ef445227ae"
+  },
+  "minecraft-flower-8.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/flower_oxeye_daisy.png",
+    "sha256": "e559f1aed03e3fae2062b106c5755f482ebd37adceb1addb28d337751e393498"
+  },
+  "minecraft-flower-9.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/flower_dandelion.png",
+    "sha256": "e6fe821778b483a80e93f1923fdbd441f0e3728336d60fc886356546a8bdcf8a"
+  },
+  "minecraft-jungle.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/sapling_jungle.png",
+    "sha256": "49021c918345a115acd3d293d2bddb2b43c7899a923555db4443b28fd00430a2"
+  },
+  "minecraft-oak.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/sapling_oak.png",
+    "sha256": "a9a515fca0fc52103bfc03d57a333dc55f50763b19b3919d3e890e2892b71f46"
+  },
+  "minecraft-spruce.png": {
+    "source": "Minecraft 1.7.10",
+    "path": "assets/minecraft/textures/blocks/sapling_spruce.png",
+    "sha256": "a3f5abf83bee358b9e1551fd4d97a6f4cfea27f9076f223e504a77c2347396d6"
+  },
+  "natura-amaranth.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/purpleheart_sapling.png",
+    "sha256": "0244c326d74cc9355b9d1cd4d7d9ea2b246035707c1c648711f1daaa9feaae0c"
+  },
+  "natura-bloodwood.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/bloodwood_sapling.png",
+    "sha256": "c2a13936e4ab46e68627fe0fbfc5a42804be63afd7d31743ffc4828fd5f2c0df"
+  },
+  "natura-bluebells.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/flower_bluebells.png",
+    "sha256": "a34a3b418557ed2ee8cc706b0cb5dc9922be379776172d5a2fb734a0e9b37dcc"
+  },
+  "natura-darkwood.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/darkwood_sapling.png",
+    "sha256": "c87d8af386b8932a642d1d187f4cc16b604b5aed179fba81bdda1e6967dada33"
+  },
+  "natura-eucalyptus.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/eucalyptus_sapling.png",
+    "sha256": "ef292d3de2fe30c9af5ed3cf6bee0abb1b40b749306af12a2c1cb9e50e00d5a9"
+  },
+  "natura-fusewood.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/fusewood_sapling.png",
+    "sha256": "b7e27405f88f811aeb7741c5567e277e338c87282d1560d7f9c604b95d596779"
+  },
+  "natura-ghostwood.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/ghostwood_sapling.png",
+    "sha256": "298e4c73c35355c8bf30b80bf7e3473e78f6d683a64859e6b39e260d5628114a"
+  },
+  "natura-hopseed.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/hopseed_sapling.png",
+    "sha256": "2bd1416b58e8da19f866bc9c82883f3084ee2e978f791036fe936f428dd91f21"
+  },
+  "natura-maple.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/maple_sapling.png",
+    "sha256": "529c93aeb17d149aba978d0662a18b4c9ea0ffa429c2b473e23b02c7cf9af09e"
+  },
+  "natura-redwood.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/redwood_sapling.png",
+    "sha256": "fdec75470cc47460d20d9425cad37f2c13c39178746cbadb0790cb6738fc333e"
+  },
+  "natura-sakura.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/sakura_sapling.png",
+    "sha256": "e5a89b49f0fd24627a524b074b40e2c4da6ff34cddc03dcbb6ea745baea72c28"
+  },
+  "natura-silverbell.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/silverbell_sapling.png",
+    "sha256": "707e2f3de1b8bd4519a0a013a25acf2b95e931f113b4c7e2170051e001791d16"
+  },
+  "natura-tigerwood.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/tiger_sapling.png",
+    "sha256": "7d9048514543cdbd5fc8a87e969df4c2519e914cb1bc191e3d337929b5d97e15"
+  },
+  "natura-willow.png": {
+    "source": "Natura-2.8.24.jar",
+    "path": "assets/natura/textures/blocks/willow_sapling.png",
+    "sha256": "f689e1c09c96c12e78a661a952dd00a2808ca3c8a6682b9ec6eb63b6ae25c659"
+  },
+  "thaumcraft-cinderpearl.png": {
+    "source": "Thaumcraft-1.7.10-4.2.3.5.jar",
+    "path": "assets/thaumcraft/textures/blocks/cinderpearl.png",
+    "sha256": "511b7c3baf184c20ca03dd07e4ad6dab38bf59e8413e4b370abc5c68ee2d2fd1"
+  },
+  "thaumcraft-greatwood.png": {
+    "source": "Thaumcraft-1.7.10-4.2.3.5.jar",
+    "path": "assets/thaumcraft/textures/blocks/greatwoodsapling.png",
+    "sha256": "3f28d9e6422fc32fd69064d96e9344c45b5e6318cc13478ca7a0c1769b26720e"
+  },
+  "thaumcraft-shimmerleaf.png": {
+    "source": "Thaumcraft-1.7.10-4.2.3.5.jar",
+    "path": "assets/thaumcraft/textures/blocks/shimmerleaf.png",
+    "sha256": "00fa2d090df020d196ac2918eb5724a18ae88fb7597a3f598588c1c94466c72a"
+  },
+  "thaumcraft-silverwood.png": {
+    "source": "Thaumcraft-1.7.10-4.2.3.5.jar",
+    "path": "assets/thaumcraft/textures/blocks/silverwoodsapling.png",
+    "sha256": "11c47fb8b3468c29260a69ee6695f8ba882e1a87576cc24dc659d7a017dc381d"
+  },
+  "twilightforest-canopy.png": {
+    "source": "TwilightForest-2.7.45.jar",
+    "path": "assets/twilightforest/textures/blocks/sapling_canopy.png",
+    "sha256": "9d023b24e0151ce2280a8ae3936acaea8b3425dbdf871d4083aa1dc0a7a7a462"
+  },
+  "twilightforest-darkwood.png": {
+    "source": "TwilightForest-2.7.45.jar",
+    "path": "assets/twilightforest/textures/blocks/sapling_darkwood.png",
+    "sha256": "bfd73af17b12941261aeb827837518ce01949cf8e0d9a49e855cdc7009111c72"
+  },
+  "twilightforest-mangrove.png": {
+    "source": "TwilightForest-2.7.45.jar",
+    "path": "assets/twilightforest/textures/blocks/sapling_mangrove.png",
+    "sha256": "2259578e1fa5018cf6c1cdbd3c95139105a457aabb896bd8fb199c7c920551ab"
+  },
+  "twilightforest-oak.png": {
+    "source": "TwilightForest-2.7.45.jar",
+    "path": "assets/twilightforest/textures/blocks/sapling_oak.png",
+    "sha256": "c3150db3f86b29f2917d444030c60f2542f5e3dda0a79f97d6acc30970776b8d"
+  },
+  "twilightforest-rainbow.png": {
+    "source": "TwilightForest-2.7.45.jar",
+    "path": "assets/twilightforest/textures/blocks/sapling_rainboak.png",
+    "sha256": "e184e618b9d07d569e172d6baf529c11eea7d2aa8027d073c68cd7c1c7eca0ab"
+  }
+}

@@ -7,9 +7,8 @@
     private static final Random surfaceRandom=new Random(),mapRandom=new Random();
     private static final int[] allowed={ALLOWED_BIOMES};
     private static boolean spawnBiome(int id){for(int v:allowed)if(v==id)return true;return false;}
-    @JSExport public static int[] surfaces(int cx,int cz){
+    private static net.minecraft.world.biome.BiomeGenBase[] replay(int cx,int cz,boolean underground){
         ready();if(Math.abs((long)cx)>1874999||Math.abs((long)cz)>1874999)throw new IllegalArgumentException("World bounds");
-        // Scratch blocks are isolated from map and dungeon engines. Only completed summaries escape.
         RealisticBiomeBase[] realistic=new RealisticBiomeBase[256];
         generator.getNewNoise(manager,cx*16,cz*16,realistic);
         net.minecraft.world.biome.BiomeGenBase[] biomes=new net.minecraft.world.biome.BiomeGenBase[256];
@@ -26,8 +25,10 @@
             System.arraycopy(columns[count],0,blocks,c*256,256);
         }
         surfaceRandom.setSeed((long)cx*341873128712L+(long)cz*132897987541L);
-        for(int i=0;i<256;i++)if(generator.mapGenBiomes[i]>0)
+        for(int i=0;i<256;i++)if(generator.mapGenBiomes[i]>0){
             RealisticBiomeBase.getBiome(i).generateMapGen(blocks,metadata,worldSeed,world,manager,mapRandom,cx,cz,manager.perlin,manager.cell,generator.testHeight);
+            generator.mapGenBiomes[i]=0;
+        }
         for(int z=0;z<16;z++)for(int x=0;x<16;x++){
             int i=z*16+x,bx=cx*16+x,bz=cz*16+z;float river=-generator.riverStrength[x*16+z];
             if(river>0.05F&&river+manager.perlin.noise2(bx/10.0F,bz/10.0F)*0.15F>0.8F)biomes[i]=realistic[i].riverBiome;
@@ -35,7 +36,25 @@
             int bottom=(x*16+z)*256;blocks[bottom]=Registry.BLOCKS[BEDROCK_ID];
             for(int bound=2;bound<=5;bound++)blocks[bottom+surfaceRandom.nextInt(bound)]=Registry.BLOCKS[BEDROCK_ID];
         }
-        if(CAVES_ENABLED)caves.func_151539_a(null,world,cx,cz,blocks);
+        if(underground && CAVES_ENABLED)caves.func_151539_a(null,world,cx,cz,blocks);
+        if(manager.biomeDataMap.size()>4096)manager.biomeDataMap.clear();
+        return biomes;
+    }
+    private static short[] blockIds(){
+        short[] result=new short[blocks.length];
+        for(int i=0;i<blocks.length;i++)result[i]=(short)(blocks[i]==null?AIR_ID:blocks[i].id);
+        return result;
+    }
+    @JSExport public static short[] structureBlocks(int cx,int cz){
+        replay(cx,cz,true);
+        return blockIds();
+    }
+    @JSExport public static short[] surfaceBlocks(int cx,int cz){
+        replay(cx,cz,false);
+        return blockIds();
+    }
+    @JSExport public static int[] surfaces(int cx,int cz){
+        net.minecraft.world.biome.BiomeGenBase[] biomes=replay(cx,cz,true);
         int[] result=new int[1024];
         for(int z=0;z<16;z++)for(int x=0;x<16;x++){
             int offset=(x*16+z)*256,y=63,i=(z*16+x)*4;
@@ -43,8 +62,6 @@
             result[i]=blocks[offset+y]==null?AIR_ID:blocks[offset+y].id;
             result[i+1]=biomes[z*16+x].id;result[i+2]=y;result[i+3]=spawnBiome(result[i+1])?1:0;
         }
-        // RWG's internal coordinate cache is also bounded independently.
-        if(manager.biomeDataMap.size()>4096)manager.biomeDataMap.clear();
         return result;
     }
     static int[] search(String seed,boolean bop){

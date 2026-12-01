@@ -46,7 +46,13 @@ export function hitResource(view,point){
     if(d.amounts){if(point.x>=d.x&&point.x<d.x+128&&point.z>=d.z&&point.z<d.z+128){
       const i=Math.floor((point.x-d.x)/16)*8+Math.floor((point.z-d.z)/16);
       if(d.amounts[i]>=view.resourceFilter.minimum)return d;
-    }}else if(Math.max(Math.abs(d.x-point.x),Math.abs(d.z-point.z))*view.scale<=Math.max(10,Math.min(32,24*view.scale))/2)return d;
+    }}else {
+      const width = Math.max(10, Math.min(32, 24*view.scale));
+      if (Math.abs(d.x-point.x)*view.scale > width/2) continue;
+      const image = view.resourceImages?.get(depositIcon(view.dimension,d));
+      const height = image?.complete && image.naturalWidth ? width*image.naturalHeight/image.naturalWidth : width;
+      if (Math.abs(d.z-point.z)*view.scale <= height/2) return d;
+    }
   }
   return null;
 }

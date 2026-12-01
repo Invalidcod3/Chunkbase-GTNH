@@ -2,21 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {supportsOreTerrain} from '../dist/engine/overworld.js';
 import {parseSeed} from '../dist/engine/random.js';
 import {validateConfig} from '../dist/engine/config.js';
 import {biomeExportQuery} from '../dist/engine/biome-query.js';
 import {ExportJob} from '../dist/export-job.js';
 
 const source=await readFile(new URL('../dist/app.js',import.meta.url),'utf8');
+test('the notice entry can run while the map application is still downloading',async()=>{
+  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
+  const scripts=[...html.matchAll(/<script type="module" src="([^"]+)"/g)].map(match=>match[1]);
+  assert.deepEqual(scripts,['./startup-notices.js','./app.js']);
+  assert.doesNotMatch(source,/showStartupNotice\(/);
+});
 // Exercise the actual application event handlers, including their commit order.
-function section(start,end) {
-  const a=source.indexOf(start),b=source.indexOf(end,a+start.length);
-  assert.ok(a>=0&&b>a);return source.slice(a,b);
+const notices=await readFile(new URL('../dist/startup-notices.js',import.meta.url),'utf8');
+function section(start,end,script=source) {
+  const a=script.indexOf(start),b=script.indexOf(end,a+start.length);
+  assert.ok(a>=0&&b>a);return script.slice(a,b);
 }
 function setup(draft='invalid') {
   const elements=Object.fromEntries(['seed','dimension','marker-mode','chaos','chaos-separation','detail','biome-name','config-file','overworld-generator','notice-overworld-generator','update-overworld-generator','clear-saved-spawn'].map(id=>[id,{}]));
+  elements['ore-terrain-check']={};
+  elements['ore-terrain-setting']={};
   Object.assign(elements.seed,{value:draft});Object.assign(elements.dimension,{value:'end'});Object.assign(elements['marker-mode'],{value:'STRUCTURE'});
-  const state={parseSeed,validateConfig,$:id=>elements[id],seed:'0',dimension:'end',config:validateConfig({schemaVersion:2}),worldRevision:3,structureRevision:5,loadedBounds:{},resourcesTruncated:true,resets:0,toasts:[],view:{seed:'0',dimension:'end',markerMode:'STRUCTURE',setWorld(seed,dimension){this.seed=seed;this.dimension=dimension;},goto(){throw new Error('unexpected navigation');}},toast:message=>state.toasts.push(message),applyColors(){},workerClient:{reset(){state.resets++;}},worldText(){},renderFilters(){}};
+  const state={supportsOreTerrain,parseSeed,validateConfig,$:id=>elements[id],seed:'0',dimension:'end',config:validateConfig({schemaVersion:2}),worldRevision:3,regionWorldRevision:3,structureRevision:5,loadedBounds:{},resourcesTruncated:true,resets:0,toasts:[],view:{seed:'0',dimension:'end',markerMode:'STRUCTURE',setWorld(seed,dimension){this.seed=seed;this.dimension=dimension;},goto(){throw new Error('unexpected navigation');}},toast:message=>state.toasts.push(message),applyColors(){},workerClient:{reset(){state.resets++;}},worldText(){},renderFilters(){}};
   vm.createContext(state);
   state.syncOverworldMode=()=>state.syncOverworldControls();
   state.renderCapabilities=()=>{};
@@ -27,7 +37,7 @@ function setup(draft='invalid') {
     section('function loadWorld(', 'async function refreshStructures'),
     section('$("dimension").onchange', 'function resourceFilterChanged'),
     section('function updateConfig()', '$("config-download").onclick'),
-    section('for (const id of overworldSelectIds) $(id).onchange', 'for (const name of'),
+    section('for (const id of overworldSelectIds) $(id).onchange', 'syncOverworldMode();'),
   ].join('\n'),state);
   return {state,elements};
 }
@@ -45,6 +55,16 @@ test('invalid draft seeds never change the active dimension, mode, config or req
     assert.equal(JSON.stringify(s.config),config);assert.equal(s.worldRevision,3);assert.equal(s.structureRevision,5);assert.equal(s.resets,0);
     assert.equal(e['seed'].value,draft);assert.ok(s.toasts.every(m=>m!=='已导入环境配置'));
   }
+});
+
+test('switching layers retires active queries but keeps completed regions for the same world', () => {
+  const {state} = setup('0');
+  state.loadWorld({markerMode:'ORES'});
+  state.loadWorld({markerMode:'STRUCTURE'});
+  assert.equal(state.worldRevision, 5);
+  assert.equal(state.regionWorldRevision, 3);
+  state.loadWorld({dimension:'overworld'});
+  assert.equal(state.regionWorldRevision, state.worldRevision);
 });
 
 test('generator changes discard old tiles/spawn, preserve coordinates and seed, and persist only successful changes',()=>{
@@ -77,26 +97,66 @@ test('notice, update and settings selectors commit and roll back together',()=>{
 });
 
 function noticeSetup(values=new Map()){
-  const shown=[],close={};
+  const shown=[],close={},elements={};
   const state={localStorage:{getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)},
-    $:id=>({showModal:()=>shown.push(id),addEventListener:(event,fn)=>{assert.equal(event,'close');close[id]=fn;}})};
-  vm.createContext(state);vm.runInContext(section('const noticeSeenKey =','$("notice-open").onclick'),state);
-  return {state,shown,close};
+    $:id=>elements[id]??=( {showModal:()=>shown.push(id),addEventListener:(event,fn)=>{assert.equal(event,'close');close[id]=fn;}})};
+  state.showUsageNotes=()=>state.$('notice-dialog').showModal();
+  vm.createContext(state);vm.runInContext(section('const noticeSeenKey =','$("notice-open").onclick',notices),state);
+  return {state,shown,close,elements};
 }
 
 test('new visitors see usage notes once without a duplicate update on the next visit',()=>{
   const saved=new Map(),first=noticeSetup(saved);first.state.showStartupNotice();
   assert.deepEqual(first.shown,['notice-dialog']);assert.equal(saved.size,0);
   first.close['notice-dialog']();
+  assert.equal(saved.get('amidst-update-seen'),'0.3.0');
   const next=noticeSetup(saved);next.state.showStartupNotice();assert.deepEqual(next.shown,[]);
 });
 
 test('returning visitors see this update until acknowledged, independently of usage notes',()=>{
-  const saved=new Map([['amidst-notice-seen','true'],['amidst-update-seen','previous-update']]);
-  const first=noticeSetup(saved);first.state.showStartupNotice();assert.deepEqual(first.shown,['update-dialog']);
-  const unacknowledged=noticeSetup(saved);unacknowledged.state.showStartupNotice();assert.deepEqual(unacknowledged.shown,['update-dialog']);
-  unacknowledged.close['update-dialog']();
-  const next=noticeSetup(saved);next.state.showStartupNotice();assert.deepEqual(next.shown,[]);
+  for(const lastSeen of [undefined,'previous-update','rwg2-smooth-1','0.2.0','0.2.1','0.2.2']){
+    const saved=new Map([['amidst-notice-seen','true']]);
+    if(lastSeen!==undefined)saved.set('amidst-update-seen',lastSeen);
+    const first=noticeSetup(saved);first.state.showStartupNotice();assert.deepEqual(first.shown,['update-dialog']);
+    assert.equal(first.elements['update-v022'].hidden,lastSeen==='0.2.2');
+    assert.equal(first.elements['update-v021'].hidden,['0.2.1','0.2.2'].includes(lastSeen));
+    assert.equal(first.elements['update-v020'].hidden,['rwg2-smooth-1','0.2.0','0.2.1','0.2.2'].includes(lastSeen));
+    assert.equal(saved.get('amidst-update-seen'),lastSeen,'opening does not acknowledge the update');
+    const unacknowledged=noticeSetup(saved);unacknowledged.state.showStartupNotice();assert.deepEqual(unacknowledged.shown,['update-dialog']);
+    unacknowledged.close['update-dialog']();
+    assert.equal(saved.get('amidst-update-seen'),'0.3.0');
+    const next=noticeSetup(saved);next.state.showStartupNotice();assert.deepEqual(next.shown,[]);
+    next.state.showUpdateNotes();assert.deepEqual(next.shown,['update-dialog']);
+    assert.equal(next.elements['update-v022'].hidden,true);
+    assert.equal(next.elements['update-v021'].hidden,true);
+    assert.equal(next.elements['update-v020'].hidden,true,'manual reopening only shows the latest version after acknowledgement');
+  }
+});
+
+test('reopening usage notes for returning visitors does not mark an unread update as read',()=>{
+  const saved=new Map([['amidst-notice-seen','true'],['amidst-update-seen','rwg2-smooth-1']]);
+  const current=noticeSetup(saved);current.close['notice-dialog']();
+  assert.equal(saved.get('amidst-update-seen'),'rwg2-smooth-1');
+  current.state.showStartupNotice();assert.deepEqual(current.shown,['update-dialog']);
+});
+
+test('the latest notes show both screenshots and keep the generator selector outside the release history',async()=>{
+  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
+  const dialog=section('<dialog id="update-dialog"','</dialog>',html);
+  const current=section('id="update-v030-title"','</section>',dialog);
+  assert.deepEqual([...current.matchAll(/<img src="([^"]+)"/g)].map(m=>m[1]),[
+    './assets/releases/v0.3.0/map-context-menu.png','./assets/releases/v0.3.0/ore-verification.png',
+  ]);
+  assert.ok(current.includes('<strong data-i18n="updateV030Ranking">'));
+  const previous=section('id="update-v022"','</section>',dialog);
+  assert.ok(previous.includes('已支持2.9.1的世界生成。'));
+  assert.ok(dialog.indexOf(current)<dialog.indexOf(previous));
+  assert.ok(dialog.indexOf('id="update-overworld-generator"')>dialog.lastIndexOf('</section>'));
+  assert.equal(dialog.match(/id="update-overworld-generator"/g).length,1);
+  const history=section('id="update-v021"','id="update-v020"',dialog);
+  assert.ok(dialog.indexOf(current)<dialog.indexOf(history));
+  assert.ok(history.includes('冻结渲染：'));assert.ok(history.includes('智能底图筛选：'));
+  assert.ok(section('id="update-v020"','</section>',dialog).includes('data-i18n="updateRwg2Features"'));
 });
 
 test('blocked browser storage does not prevent opening or closing startup notes',()=>{

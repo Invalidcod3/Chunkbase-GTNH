@@ -1,10 +1,15 @@
+import {createVerificationPanel} from './verification-panel.js';
+import {createMapContextMenu, mapCoordinateText} from './map-context-menu.js';
+import {renderMapProgress} from './map-progress.js';
 import { MapView } from "./map.js";
 import {createThemeUI} from './theme-ui.js';
-import {createNoticeDiagram} from './notice-diagram.js';
+import {initialLanguage,translatePage} from './page-language.js';
+import {startupGenerator,refreshNoticeLanguage} from './startup-notices.js';
 import {BiomeSelection} from './biome-selection.js';
 import {depositIcon} from './resource-icons.js';
 import {resourceName,localizeResourceText} from './resource-names.js';
 import {restoreStructureFilters,structureFilterCounts} from './structure-filters.js';
+import {createStructureRegionCache, createResourceRegionCache} from './structure-region-cache.js';
 import {observePageLifecycle} from './page-lifecycle.js';
 import {
   dimensions,
@@ -27,7 +32,7 @@ import { collectDungeonView, DUNGEON_KIND } from "./engine/dungeon-query.js";
 import { biomeExportQuery } from "./engine/biome-query.js";
 import { defaults, validateConfig } from "./engine/config.js";
 import { readRegistry, registerPackBiomes } from "./engine/packs.js";
-import { overworldMetadata } from './engine/overworld.js';
+import { overworldMetadata, supportsOreTerrain } from './engine/overworld.js';
 import { ComputePool } from "./engine/compute-pool.js";
 import {gpuModeAtLevel,gpuLevelForMode,gpuComputeLevel,readParallelismSelection,writeParallelismSelection,MAX_PARALLELISM} from './gpu-settings.js';
 import {normalizeAllocation,refinementWorkers,readAllocation,writeAllocation} from './compute-allocation.js';
@@ -36,12 +41,16 @@ import { ExportJob, exportBounds } from './export-job.js';
 import {readPreferences,writePreferences} from './preferences.js';
 import {readGpuPreference,writeGpuPreference} from './gpu-biome-renderer.js';
 const $ = (id) => document.getElementById(id);
+const startupLoading = $("map-loading");
 let themeUI;
 const baseOverworld = structuredClone(dimensions.find(d => d.key === 'overworld'));
 const installedPacks = [];
 const overworldSelectIds = ['overworld-generator','notice-overworld-generator','update-overworld-generator'];
 function syncOverworldControls() {
   for (const id of overworldSelectIds) $(id).value = config.overworldGenerator;
+  const terrainCheck = $('ore-terrain-check');
+  terrainCheck.checked = config.oreTerrainCheck !== false;
+  $('ore-terrain-setting').hidden = !supportsOreTerrain(dimension, config);
 }
 function syncOverworldMode() {
   const d = dimensions.find(d => d.key === 'overworld');
@@ -50,11 +59,12 @@ function syncOverworldMode() {
   syncOverworldControls();
 }
 let config = structuredClone(defaults),
-  language = "zh",
+  language = initialLanguage,
   seed = $("seed").value,
   dimension = "overworld",
   selectedPoint = null,
   worldRevision = 0,
+  regionWorldRevision = 0,
   structureRevision = 0,
   loadedBounds = null,
   resourcesTruncated = false,
@@ -69,114 +79,19 @@ function persistPreferences(){
   if(!preferencesReady)return;
   try{writePreferences(localStorage,preferencesKey,{seed,dimension,markerMode:view.markerMode,x:view.x,z:view.z,level:view.level,filtered:[...view.filtered],biomeSelection:view.biomeSelection,resourceFilter:{id:'',minY:0,maxY:255,...view.resourceFilter},flags:Object.fromEntries(['showBiomes','showStructures','grid','inertia','smooth'].map(k=>[k,view[k]])),config});}catch{}
 }
-try {
-  language = localStorage.getItem("amidst-language") || "zh";
-  if (!["zh", "en"].includes(language)) language = "zh";
-} catch {}
-const english = {
-  poi:'Points of interest',filterPanel:'Filters',showPoints:'Show points of interest',showBiomeMap:'Show biome map',selectAll:'Select all',selectNone:'Select none',
-  computeAllocation:'Compute allocation',allocationSpeed:'Speed first',allocationQuality:'Clarity first',
-  gpuRendering:'GPU acceleration',gpuOff:'Off (compatibility)',gpuAuto:'Automatic (rendering)',gpuOn:'On (rendering)',gpuAggressive:'Aggressive (rendering + compute)',gpuRetry:'Retry GPU acceleration',
-  gpuNote:'Experimental compute acceleration runs after device checks and falls back on failure. Levels select computation scope, not GPU utilization. All levels retain the same precision.',computeParallelism:'Compute parallelism',customThreads:'Custom workers',retryParallelism:'Retry worker capacity',customParallelism:'Custom',
-  biomeColor:'Biome color',resetColor:'Reset color',packageInfo:'Environment package',
-  spawn:'World spawn',strongholdList:'Strongholds',loadSavedSpawn:'Read level.dat spawn',clearSavedSpawn:'Clear imported spawn',savedSpawnNote:'Reads the selected local file only, then switches to its seed. Does not read chunks, upload files or modify the save.',
-  resourceType:'Resource type',oreHeight:'Ore Y range overlap',exportRange:'Export area',currentView:'Current view',customRange:'Custom bounds',exclusiveMax:'Maximum coordinates are excluded.',fluidChunks:'Fluid chunks per field',bestChunk:'Best chunk in area',allChunks:'All matching chunks',cancelExport:'Cancel export',
-  retryMap: 'Retry failed layers',
-  markerMode:"Marker mode",ores:"Ore veins",fluids:"Underground fluids",resourceSearch:"Name / material",minimumFluid:"Minimum initial L/Op",
-  seed: "Seed",
-  load: "Load",
-  dimension: "Dimension",
-  export: "Export",
-  settings: "Settings",
-  overworldGenerator: "Overworld generation",
-  rwg2Smooth: "RWG2 Smooth (2.9.0+ default)",
-  rwgAlpha: "RWG-Alpha (2.3.0–2.8.4)",
-  about: "Sources",
-  layers: "Layers",
-  biomes: "Biomes",
-  structures: "Structures",
-  grid: "Grid",
-  copy: "Copy coordinates",
-  goto: "Go to",
-  go: "Go",
-  screenshot: "Save map PNG",
-  local: "Computed locally · No sign-in",
-  inertia: "Smooth dragging",
-  smooth: "Smooth map image",
-  chaos: "Generate chaos islands",
-  separation: "Chaos island spacing (blocks)",
-  configNote:
-    "Defaults may differ from your modpack. Import an environment configuration to match dimension IDs and generation options.",
-  importConfig: "Import environment JSON",
-  downloadConfig: "Download configuration",
-  exportTitle: "Export current view",
-  exportNote:
-    "Exports the current dimension, view, marker mode and filters. Fluid exports use chunk centres and initial L/Op.",
-  limit: "Maximum waypoints",
-  waypointY: "JourneyMap waypoint height",
-  exportFoot:
-    "Markers are scanned in batches and stop at the limit; the view may not be fully scanned. Results are sorted by coordinates. Asteroids use their predicted centre Y; recorded spawn uses its saved Y. Other markers use the supplied height.",
-  aboutTitle: "Sources and support",
-  disclaimer:
-    "Unofficial seed preview. Predictions may differ from generated worlds. Mod names and assets belong to their respective owners.",
-  noticeTitle: "Usage notes",
-  noticeRwg2: "Note: GTNH 2.9.0 and later use RWG2 Smooth by default. You can change the generator below or in Settings.",
-  updateTitle: "What's new",
-  updateRwg2: "ChunkBaseNH has been updated to support RWG2 Smooth, added in GTNH 2.9.0. RWG-Alpha is still supported. Choose the generator that matches your world below or in Settings.",
-  updateOtherTitle: "Other updates:",
-  updateRwg2Features: "Added predictions for new biomes, cave minigames, natural Nether portals and natural Twilight portals.",
-  updateRwg2Closing: "This update took a long time to tune the algorithms, so it arrived a little later. Feel free to contact me if you run into any problems.",
-  updateReopen: "Read update notes",
-  noticeIntro: "This tool predicts locations by replaying part of the seed's generation algorithms. Replaying every world-generation step would require more computation and substantially longer waits. To balance speed and usability, some checks that depend on actual blocks are omitted, so predictions may differ from the game.",
-  noticeGenerationBefore: "In Minecraft 1.7.10 modded generation, some structures check the blocks present after features such as trees and gravel have been placed. Because ",
-  noticeDecoration: "terrain decoration",
-  noticeGenerationAfter: " crosses chunk boundaries, changing the chunk generation order can change the distribution of features. Ore veins may also select different candidates depending on which chunk is checked first. The same seed can therefore produce different results, as illustrated below.",
-  noticeKnownTitle: "Locations with reported differences",
-  noticeKnownIntro: "Users have reported differences for these types. Select at least 2–3 locations of the same type as alternatives.",
-  noticeVillage: "Villages: Village Names spacing, biome filtering and the village-free origin radius have been corrected. Icons mark candidate starting chunks; building assembly can still fail, and different mod versions or generation settings may require a different prediction profile.",
-  noticeRoguelike: "Roguelike dungeons: The map replays site, biome and entrance selection, but does not generate the blocks around an entrance. Steep ground, caves or water can make the game try another site or skip it.",
-  noticeOres: "Ore veins: Ordinary veins replay only the first choice. Actual placement also depends on height, terrain, stone type and retries after failure; an icon does not guarantee that vein exists there. Near the surface, pay particular attention to terrain and vein height.",
-  noticeDungeon: "Vanilla spawner dungeons: A dungeon may not generate if its surrounding blocks do not meet the placement conditions.",
-  noticeOtherTitle: "Locations without reported differences so far",
-  noticeOtherIntro: "No differences have been reported for the following types so far, but their actual generation still needs checking.",
-  noticeOtherStructures: "Mineshafts, LootGames dungeons, AE2 meteorites, Nether spires, aura nodes, altars and some space structures are generally useful predictions, but still need verification in game. Other generation steps or environmental conditions may prevent a target from appearing.",
-  noticeApproximate: "Stronghold icons mark predicted starting chunk corners for standard RWG, not portal rooms. Standard RWG does not apply a stronghold biome shift. Other terrain generators, mod changes or older saves may not match this prediction. Slime island icons mark approximate centres, and seed-predicted world spawn is estimated.",
-  noticeConclusion: "The web predictions are generally useful, but still need verification in game. A seed alone cannot fully reconstruct the generation history and block state of an existing world.",
-  noticeDesktopBefore: "For more detailed checks, use ",
-  noticeDesktopAfter: ". It supports bulk coordinate export to JourneyMap. When connected to a game world with the same seed, it can also read Visual Prospecting's recorded veins and biome data from loaded chunks to help verify predictions. Other structures may still be candidates.",
-  noticeContinue: "Got it, open map",
-  noticeReopen: "Read usage and coordinate notes",
-  contact: "Source repository",
-  creditsTitle: "Credits",
-  creditsRole: "Contribution",
-  creditsAuthor: "Author / Team",
-  webAuthor: "Website author",
-  amidstAuthor: "Amidst author",
-  amidstContributors: "Skidoodle (skiphs) and Amidst contributors",
-  gtnhAdaptation: "Amidst-GTNH adaptation",
-  modpackTeam: "GTNH modpack",
-  gtnhContributors: "GT New Horizons team and contributors",
-  modAuthors: "Mod authors",
-  modContributors: "Original mod authors and GTNH maintainers",
-  translationAuthors: "Chinese translation",
-  translationContributors: "Kiwi and Translation-of-GTNH contributors",
-  capabilitiesTitle: "Dimension support",
-};
-const chinese = new Map(
-  [...document.querySelectorAll("[data-i18n]")].map((e) => [
-    e.dataset.i18n,
-    e.textContent,
-  ]),
-);
-english.exportBiomes = "Biome JSON";
-const noticeDiagram = createNoticeDiagram($("notice-diagram"), () => language);
-function toast(message) {
-  $("toast").textContent = message;
+function toast(message, english) {
+  $("toast").textContent = language === 'en' && english ? english : message;
   $("toast").hidden = false;
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => ($("toast").hidden = true), 5000);
 }
-const workerClient = new ComputePool();
+let registryRequest=readRegistry();
+const environmentRequest=fetch(new URL("./environment.json",import.meta.url))
+  .then(response=>response.ok?response.json():undefined);
+const startupData=Promise.allSettled([registryRequest,environmentRequest]);
+const workerClient = new ComputePool(undefined,{getRegistry:()=>registryRequest});
+const structureRegions=createStructureRegionCache();
+const resourceRegions=createResourceRegionCache();
 let savedSpawn=null,spawnImportRevision=0;
 let gpuComputeState='off';
 workerClient.onGpuComputeStatus=state=>{gpuComputeState=state;renderGpuStatus(view.gpuState);};
@@ -184,13 +99,24 @@ async function request(action, query, options) {
   if(options?.signal?.aborted)throw Error('CANCELLED');
   const q={config,excludedKinds:[...view.filtered],...query},record=savedSpawn;
   if(action==='predictSpawn'){const point=matchingSavedSpawn(record,q);if(point)return point;}
-  const result=await workerClient.request(action,q,options);
+  const compute=()=>workerClient.request(action,q,options);
+  if (action === 'retryPacks') return compute().finally(() => {
+    structureRegions.clear();
+    resourceRegions.clear();
+    view.verification?.reset();
+  });
+  if (action === 'predictResources' && options?.viewportResource) {
+    return resourceRegions.predict(regionWorldRevision, q, options.signal, compute);
+  }
+  const result=action==='predictStructures'&&options?.viewportStructure
+    ?await structureRegions.predict(regionWorldRevision,q,options.signal,compute)
+    :await compute();
   return action==='predictStructures'&&Array.isArray(result)?includeSavedSpawn(result,record,q):result;
 }
 const view = new MapView($("map-canvas"), {
   request,
   previewPolicy:key=>dimensions.find(d=>d.key===key)?.biomePreview!=='direct',
-  refinementPolicy:(key,step)=>key==='overworld'&&config.overworldGenerator==='rwg2-smooth'&&step>=8,
+  refinementPolicy:(key,step)=>key==='overworld'&&['rwg2-smooth','rwg2-smooth-291'].includes(config.overworldGenerator)&&step>=8,
   onGpuStatus:status=>renderGpuStatus(status),
   onMove: (point, biome) => {
     $("coordinates").textContent =
@@ -200,20 +126,32 @@ const view = new MapView($("map-canvas"), {
     $("biome-name").textContent = b ? `${d[language]} · ${b[language]}` : "";
   },
   onSelect: showDetail,
+  onContextMenu: openMapMenu,
   onViewport: refreshStructures,
-  onViewportChange:()=>{invalidateMarkers();savePreferences();themeUI?.updateCoordinates();},
-  onMapProgress:({remaining,previews,failed=0})=>{
-    workerClient.setMapLoading(remaining>failed);
-    $("map-quality").hidden=remaining===0;
-    $("map-quality").textContent=language==='zh'
-      ? (failed?`${failed} 块底图加载失败`:(previews?'地图预览 · 正在精化':'底图加载中…'))
-      : (failed?`${failed} map tiles failed`:(previews?'Map preview · Refining':'Loading biome map…'));
-    $("retry-map").hidden=failed===0&&!view.markerError;
-    $('marker-error').hidden=!view.markerError;$('marker-error').textContent=view.markerError||'';
+  onViewportChange:()=>{
+    mapMenu.close();
+    view.verification.position();
+    if(!view.frozen)invalidateMarkers();
+    savePreferences();themeUI?.updateCoordinates();
+  },
+  onFreezeChange:()=>{
+    invalidateMarkers();clearTimeout(resourceFilterChanged.timer);
+    themeUI?.syncFreeze();
+  },
+  onMapProgress: progress => {
+    workerClient.setMapLoading(progress.remaining > (progress.failed ?? 0));
+    renderMapProgress(progress, {startupLoading, preferencesReady, registryFailed, view, language, $});
   },
   onError: (error) => {
     if (error.message !== "CANCELLED") toast(error.message);
   },
+});
+view.verification=createVerificationPanel($('verification-panel'),view,{
+  request,getWorld:()=>({seed,dimension,config}),getLanguage:()=>language,markerName,markerIcon,
+});
+const mapMenu = createMapContextMenu($('map-context-menu'), view, {
+  copy:copyMapText, reload:()=>loadWorld({reload:true}), getLanguage:()=>language,
+  verify:marker=>{$('detail').hidden=true;view.selected=null;view.verification.open(marker);},
 });
 let parallelismState;
 workerClient.onParallelismStatus=status=>{
@@ -255,6 +193,7 @@ const assetNames = {
   RWG2_RIVER_CHAMBER_GAME: "lootgames_river_chamber",
   OCEAN_MONUMENT: "ocean_monument",
   RWG2_NETHER_PORTAL: "rwg2_nether_portal",
+  RWG2_UNLIT_TWILIGHT_PORTAL: "rwg2_twilight_dandelion",
   RWG2_TWILIGHT_PORTAL: "rwg2_twilight_poppy",
   TINKERS_SLIME_ISLAND: "tinkers_blue_slime_ball",
   TINKERS_NETHER_SLIME_ISLAND: "tinkers_blue_slime_ball",
@@ -289,13 +228,9 @@ for (const [kind, name] of Object.entries(assetNames)) {
 }
 function applyLanguage() {
   view.language=language;view.dirty=true;
-  document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
-  for (const el of document.querySelectorAll("[data-i18n]"))
-    el.textContent =
-      language === "en"
-        ? english[el.dataset.i18n]
-        : chinese.get(el.dataset.i18n);
-  noticeDiagram.refresh();
+  translatePage(language);
+  refreshNoticeLanguage();
+  view.verification?.render();
   $("dimension").replaceChildren(
     ...dimensions.map((d) => {
       const o = new Option(d[language], d.key);
@@ -341,8 +276,8 @@ function renderParallelism() {
   $('parallelism-label').textContent=label;$('compute-parallelism').setAttribute('aria-valuetext',label);
   $('custom-threads-row').hidden=!custom;
   $('parallelism-note').textContent=language==='zh'
-    ?'第 5 档可自定义 1～64 个线程，按设备能力逐步启动，异常时自动退让。更多线程会增加内存开销；额外线程空闲一分钟后释放，主线程缓存保留。降低并行度时等待已有查询完成。'
-    :'Level 5 allows 1–64 workers, started gradually within device limits with fallback on errors. More workers use more memory. Extra workers are released after one idle minute; the primary cache stays warm. Reducing parallelism lets current queries finish.';
+    ?'未手动设置时，按设备能力选用 1 或 2 个线程。第 5 档可自定义 1～64 个线程，按设备能力逐步启动，异常时自动退让。更多线程会增加内存开销。额外线程空闲一分钟后释放，主线程缓存保留。降低并行度时等待已有查询完成。'
+    :'The default is 1 or 2 workers, depending on your device. Level 5 allows 1–64 workers, started gradually within device limits with fallback on errors. More workers use more memory. Extra workers are released after one idle minute. The primary cache stays warm. Reducing parallelism lets current queries finish.';
   renderParallelismStatus();
 }
 function renderAllocation() {
@@ -429,12 +364,22 @@ function worldText() {
   $('spawn').disabled=dimension!=='overworld'||!d.spawn&&!matchingSavedSpawn(savedSpawn,{seed,dimension});
   themeUI?.sync();
 }
+function oreTerrainWarning(reason) {
+  const table = reason === 'ore-table';
+  return language === 'zh'
+    ? (table ? '矿脉表与校准数据不匹配，当前仅显示首次抽选。' : '暮色地形数据未能加载，受影响矿点显示首次抽选。')
+    : (table ? 'Ore table differs from the calibrated profile. Showing first draws only.' : 'Twilight terrain data is unavailable. Affected veins show their first draw.');
+}
 function resourceStatus(available) {
   const active=view.markerMode !== "STRUCTURE",d=dimensions.find(d=>d.key===dimension);
   if(active && d.resources && d.resourceModes && !d.resourceModes.includes(view.markerMode)) {
     $("resource-status").textContent=language==='zh'
       ? `当前环境未在此维度配置${view.markerMode==='FLUID'?'地下流体':'矿脉'}。`
       : 'This environment has no configuration for this resource layer in this dimension.';
+    return;
+  }
+  if (view.markerMode === 'ORES' && available !== false && config.oreTerrainCheck !== false && view.terrainFallback) {
+    $("resource-status").textContent = oreTerrainWarning(view.terrainFallback);
     return;
   }
   $("resource-status").textContent=language==='zh'
@@ -444,7 +389,7 @@ function resourceStatus(available) {
 function loadWorld(next = {}) {
   let nextSeed;
   try {
-    nextSeed = parseSeed($("seed").value);
+    nextSeed = next.reload ? seed : parseSeed($("seed").value);
   } catch (error) {
     // Inputs can contain a draft seed; rejected changes never mutate the active world.
     $("dimension").value = dimension;
@@ -455,7 +400,9 @@ function loadWorld(next = {}) {
     toast(error.message);
     return false;
   }
-  const preserveBiomes = nextSeed === seed && (next.dimension ?? dimension) === dimension && !next.config;
+  if(next.reload || nextSeed!==seed || next.config)view.verification?.reset();
+  else view.verification?.close({cancel:true});
+  const preserveBiomes = !next.reload && nextSeed === seed && (next.dimension ?? dimension) === dimension && !next.config;
   if(next.config && next.config.overworldGenerator !== config.overworldGenerator) {
     spawnImportRevision++; savedSpawn=null; $('clear-saved-spawn').hidden=true;
   }
@@ -464,6 +411,7 @@ function loadWorld(next = {}) {
   config = next.config ?? config;
   syncOverworldMode();
   view.markerMode = next.markerMode ?? view.markerMode;
+  view.terrainFallback = null;
   view.markerError=null;
   $("seed").value = seed;
   $("dimension").value = dimension;
@@ -471,6 +419,8 @@ function loadWorld(next = {}) {
   $("chaos").checked = config.chaosEnabled;
   $("chaos-separation").value = config.chaosSeparation;
   worldRevision++;
+  // Layer switches cancel obsolete work but can reuse completed structure and resource regions.
+  if (!preserveBiomes || next.markerMode === undefined) regionWorldRevision = worldRevision;
   structureRevision++;
   loadedBounds = null;
   resourcesTruncated = false;
@@ -493,6 +443,7 @@ function invalidateMarkers() {
   $("progress").hidden=true;
 }
 async function refreshStructures(bounds) {
+  if(view.frozen)return;
   invalidateMarkers();
   if(view.suspended)return;
   const revision = ++structureRevision,
@@ -500,7 +451,8 @@ async function refreshStructures(bounds) {
   if(view.markerMode==='STRUCTURE' && !view.showStructures)return;
   const controller=new AbortController();markerController=controller;
   const currentRequest=(action,query,options={})=>request(action,query,{signal:options.signal??controller.signal,
-    priority:query.structureGroup==='seed'?0:1,viewportStructure:action==='predictStructures'});
+    priority:query.structureGroup==='seed'?0:1,viewportStructure:action==='predictStructures',
+    viewportResource:action==='predictResources'});
   const isCancelled=()=>controller.signal.aborted || revision!==structureRevision || world!==worldRevision;
   $("progress").hidden = false;
   $("progress").textContent = language === "zh" ? "计算中…" : "Computing…";
@@ -515,11 +467,16 @@ async function refreshStructures(bounds) {
     let result;
     if (resourceMode) {
       const filter={...view.resourceFilter};
-      const collected = await collectResourceView(currentRequest, query, {
+      const collected = await collectResourceView(currentRequest, {...query, includeTerrainStatus:view.markerMode === 'ORES'}, {
         centreFirst:true,
         select:values=>values.filter(d=>resourceMatches(d,filter)),
         isCancelled,
         onBatch:(items, progress)=>{
+          if(isCancelled()||view.frozen)return;
+          if (view.terrainFallback !== progress.terrainFallback) {
+            view.terrainFallback = progress.terrainFallback;
+            resourceStatus();
+          }
           view.resources=items; view.markers=[]; view.dirty=true;
           resourcesTruncated=progress.truncated;
           updateCount();
@@ -532,15 +489,25 @@ async function refreshStructures(bounds) {
     } else {
       const scanDungeons=dimension==='overworld'&&!view.filtered.has(DUNGEON_KIND);
       const standardQuery=scanDungeons?{...query,excludedKinds:[...view.filtered,DUNGEON_KIND]}:query;
-      const staged=!!view.refinementPolicy?.(dimension,view.step());
-      const release=staged?workerClient.holdRefinement(controller.signal):()=>{};
+      const staged=dimension==='overworld'&&['rwg2-smooth','rwg2-smooth-291'].includes(config.overworldGenerator);
+      const near=staged&&view.step()<8;
+      const release=staged&&!near?workerClient.holdRefinement(controller.signal):()=>{};
       const collect=staged?collectStagedStructureView:collectStructureView;
-      let filterUpdate=0;
+      let filterUpdate=0,nextMarkerUpdate=0;
+      const shouldPublish=progress=>{
+        // Several cached regions can finish before a single browser frame.
+        const now=Date.now();
+        if(progress.scanned!==1&&progress.scanned!==progress.total&&!progress.truncated&&now<nextMarkerUpdate)return false;
+        nextMarkerUpdate=now+16;
+        return true;
+      };
       const collected=await collect(currentRequest,standardQuery,{
         signal:controller.signal,concurrency:4,
+        ...(near?{firstRegionOnly:true,batchSize:1024}:{}),
         onQuickComplete:release,
         centreFirst:true,isCancelled,
         onBatch:(items,progress)=>{
+          if(isCancelled()||view.frozen||!shouldPublish(progress))return;
           view.markers=items.map(m=>({...m,color:kinds[markerTypeKey(m)]?.color}));view.resources=[];view.dirty=true;
           structuresTruncated=progress.truncated;updateCount();
           if(Date.now()>=filterUpdate||progress.scanned===progress.total||progress.truncated){renderFilters();filterUpdate=Date.now()+250;}
@@ -553,10 +520,14 @@ async function refreshStructures(bounds) {
       if(scanDungeons&&result.length===20000)structuresTruncated=true;
       if(scanDungeons&&!structuresTruncated){
         renderFilters();
+        let partialDungeons=[];
         try {
           const dungeons=await collectDungeonView(currentRequest,query,{
             limit:20000-result.length,isCancelled,
             onBatch:(items,progress)=>{
+              if(isCancelled()||view.frozen)return;
+              partialDungeons=items;
+              if(!shouldPublish(progress))return;
               view.markers=[...result,...items].map(m=>({...m,color:kinds[markerTypeKey(m)]?.color}));view.dirty=true;
               structuresTruncated=progress.truncated;updateCount();
               $("progress").textContent=`${language==='zh'?'刷怪笼扫描':'Scanning spawner candidates'} ${progress.scanned}/${progress.total}`;
@@ -567,6 +538,7 @@ async function refreshStructures(bounds) {
         } catch(error) {
           if(isCancelled())return;
           // A dungeon failure must not erase the independently completed landmarks.
+          if(partialDungeons.length)view.markers=[...result,...partialDungeons].map(m=>({...m,color:kinds[markerTypeKey(m)]?.color}));
           loadedBounds=null;view.markerError=error.message;view.dirty=true;renderFilters();toast(error.message);return;
         }
       }
@@ -645,16 +617,41 @@ function updateCount() {
   if(view.markerMode === 'STRUCTURE' ? structuresTruncated : resourcesTruncated)
     $("count").textContent += language==='zh'?'（部分结果，请放大）':' (partial; zoom in)';
 }
+function markerName(marker) {
+  return marker.name ? resourceName(marker,language) : kinds[markerTypeKey(marker)]?.[language] || marker.kind;
+}
+function markerIcon(marker) {
+  const asset = assetNames[markerTypeKey(marker)] || assetNames[marker.subtype] || assetNames[marker.kind];
+  return depositIcon(dimension,marker) || (asset ? `./assets/${asset}.png` : null);
+}
+function openMapMenu(clientX, clientY) {
+  const rect = view.canvas.getBoundingClientRect();
+  const point = view.world(clientX-rect.left, clientY-rect.top);
+  const marker = view.contextMarkerAt(point);
+  const d = dimensions.find(entry => entry.key === dimension);
+  const biome = !marker && (biomeByIndex(view.biomeAt(point.x,point.z)) || biomeRegistry.get(d.uniformBiome || d.biome));
+  const name = marker ? markerName(marker) : biome?.[language] || (language === 'zh' ? '未知生物群系' : 'Unknown biome');
+  const signal = mapMenu.open({
+    clientX, clientY, point, marker, name, src:marker && markerIcon(marker), color:biome?.color,
+  });
+  if (!marker && !biome && d.map && !view.frozen) {
+    const query = {seed,dimension,x:Math.floor(point.x),z:Math.floor(point.z),width:1,height:1,step:1};
+    request('sampleBiomes',query,{priority:0,signal}).then(data => {
+      const sampled = biomeByIndex(data?.[0]);
+      if (!signal.aborted && sampled) mapMenu.updateBiome(sampled[language],sampled.color);
+    }).catch(() => {}); // Keep the unknown-biome label when the provider is unavailable.
+  }
+}
 function showDetail(marker, point) {
+  view.verification?.close();
   selectedPoint = marker || { x: Math.floor(point.x), z: Math.floor(point.z) };
   if(marker?.amounts)selectedPoint={x:Math.floor(point.x/16)*16+8,z:Math.floor(point.z/16)*16+8};
   $("detail").hidden = false;
-  const detailAsset=marker && (assetNames[markerTypeKey(marker)] || assetNames[marker.subtype] || assetNames[marker.kind]);
-  const detailImage=(marker && depositIcon(dimension,marker)) || (detailAsset ? `./assets/${detailAsset}.png` : null);
+  const detailImage = marker && markerIcon(marker);
   $('detail-icon').hidden=!detailImage;
   if(detailImage)$('detail-icon').src=detailImage;
   $("detail-title").textContent = marker
-    ? (marker.name ? resourceName(marker,language) : kinds[markerTypeKey(marker)]?.[language] || marker.kind)
+    ? markerName(marker)
     : language === "zh"
       ? "地图坐标"
       : "Map coordinates";
@@ -666,9 +663,21 @@ function showDetail(marker, point) {
     : `In the Overworld [${selectedPoint.x*8}, ${selectedPoint.z*8}]`);
   if (marker) {
     if(marker.kind==='WORLD_SPAWN'&&Number.isInteger(marker.y))lines.push(`Y: ${marker.y}`);
-    if(['RWG2_NETHER_PORTAL','RWG2_TWILIGHT_PORTAL','RWG2_LAVA_CAVE_GAME','RWG2_RIVER_CHAMBER_GAME'].includes(markerTypeKey(marker))&&Number.isInteger(marker.y))lines.push(`Y: ${marker.y}`);
+    if(['RWG2_NETHER_PORTAL','RWG2_TWILIGHT_PORTAL','RWG2_UNLIT_TWILIGHT_PORTAL','RWG2_LAVA_CAVE_GAME','RWG2_RIVER_CHAMBER_GAME'].includes(markerTypeKey(marker))&&Number.isInteger(marker.y))lines.push(`Y: ${marker.y}`);
     if(marker.kind?.startsWith('END_')&&marker.kind.endsWith('_ASTEROID')&&Number.isInteger(marker.y))lines.push(`Y: ${marker.y} · ${language==='zh'?'直径':'Diameter'}: ${marker.size}`);
-    if(marker.kind==='ORE_VEIN')lines.push(`Y: ${marker.minY}–${marker.maxY}`,localizeResourceText(marker.materials,language),language==='zh'?'种子预测候选':'Seed candidate');
+    if(marker.kind==='ORE_VEIN'){
+      const heightLabel=marker.configuredHeight ? (language==='zh'?'配置高度 Y':'Configured Y') : 'Y';
+      lines.push(`${heightLabel}: ${marker.minY}–${marker.maxY}`,localizeResourceText(marker.materials,language));
+      if (Number.isInteger(marker.candidateMinY) && Number.isInteger(marker.candidateMaxY)) {
+        lines.push(language === 'zh' ? `候选矿层 Y ${marker.candidateMinY}–${marker.candidateMaxY}` : `Candidate vein Y ${marker.candidateMinY}–${marker.candidateMaxY}`);
+      }
+      if(marker.heightRerolls) {
+        const method=dimension==='nether' ? (language==='zh'?'下界岩层估算':'Nether rock estimate')
+          : (language==='zh'?'地形高度估算':'Terrain height estimate');
+        lines.push(language==='zh'?`${method} · 第 ${marker.heightRerolls+1} 个候选`:`${method} · candidate ${marker.heightRerolls+1}`);
+      }
+      else lines.push(language==='zh'?'种子预测候选':'Seed candidate');
+    }
     if(['ASTEROID_SMALL','ASTEROID_VEIN'].includes(marker.kind))lines.push(
       language==='zh'?(marker.kind==='ASTEROID_SMALL'?'小行星小型矿':'小行星混合矿'):(marker.kind==='ASTEROID_SMALL'?'Small asteroid ore':'Asteroid vein'),
       `${language==='zh'?'中心高度':'Centre Y'}: ${marker.y} · ${language==='zh'?'直径':'Diameter'}: ${marker.size}`,
@@ -732,9 +741,9 @@ $("dimension").onchange = () => {
 $("marker-mode").onchange=()=>loadWorld({markerMode:$("marker-mode").value});
 function resourceFilterChanged(){
   const minimum=Number($("minimum-fluid").value);
-  if(!Number.isInteger(minimum)||minimum<0||minimum>429496)return toast('最低产量须为有效的非负整数');
+  if(!Number.isInteger(minimum)||minimum<0||minimum>429496)return toast('最低产量须为有效的非负整数', 'Minimum output must be an integer from 0 to 429,496.');
   const minY=Number($("ore-min-y").value),maxY=Number($("ore-max-y").value);
-  if(!Number.isInteger(minY)||!Number.isInteger(maxY)||minY<0||maxY>255||minY>maxY)return toast('矿脉高度范围须在 0–255 之间，最小值不能大于最大值');
+  if(!Number.isInteger(minY)||!Number.isInteger(maxY)||minY<0||maxY>255||minY>maxY)return toast('矿脉高度范围须在 0–255 之间，最小值不能大于最大值', 'Ore heights must be integers from 0 to 255, with the minimum at or below the maximum.');
   view.resourceFilter={...view.resourceFilter,text:$("resource-search").value,minimum,id:$("resource-type").value,minY,maxY};view.selected=null;$("detail").hidden=true;view.dirty=true;updateCount();
   invalidateMarkers();clearTimeout(resourceFilterChanged.timer);
   resourceFilterChanged.timer=setTimeout(()=>refreshStructures(view.bounds()),200);
@@ -750,7 +759,7 @@ $("goto-form").onsubmit = (e) => {
     Math.abs(x) > 29999000 ||
     Math.abs(z) > 29999000
   )
-    return toast("坐标须为 ±29,999,000 范围内的整数");
+    return toast("坐标须为 ±29,999,000 范围内的整数", "Coordinates must be integers within ±29,999,000.");
   view.goto(x, z);
 };
 for (const [id, key] of [
@@ -805,12 +814,14 @@ $('saved-spawn-file').onchange=async()=>{
   const token=++spawnImportRevision,revision=worldRevision;
   try{
     const record=await readSavedSpawn(file);if(token!==spawnImportRevision||revision!==worldRevision)return;
+    view.verification?.reset();
     savedSpawn=record;$('seed').value=record.seed;loadWorld({dimension:'overworld'});renderCapabilities();
     $('clear-saved-spawn').hidden=false;view.goto(record.x,record.z);view.selected={...record};showDetail(view.selected);
     toast(language==='zh'?'已读取存档世界出生点（当前文件快照）':'Loaded recorded world spawn (file snapshot)');
   }catch(error){toast(error.message);}finally{$('saved-spawn-file').value='';}
 };
 $('clear-saved-spawn').onclick=()=>{
+  view.verification?.reset();
   spawnImportRevision++;savedSpawn=null;$('clear-saved-spawn').hidden=true;
   // Invalidate in-flight markers and exports so no snapshot survives replacement.
   $('seed').value=seed.toString();loadWorld();renderCapabilities();
@@ -818,7 +829,22 @@ $('clear-saved-spawn').onclick=()=>{
 $("retry-map").onclick = async () => {
   $("retry-map").disabled=true;
   try {
-    const errors=await request('retryPacks',{}, {priority:0});
+    let descriptors;
+    if(registryFailed){
+      registryRequest=readRegistry();
+      descriptors=await registryRequest;
+      installPacks(descriptors);
+      registryFailed=false;
+      // The environment may assign custom IDs to dimensions absent at startup.
+      let installedConfig=validateConfig(defaults);
+      try {
+        if(environment.status==='fulfilled'&&environment.value!==undefined)installedConfig=validateConfig(environment.value);
+      }catch(error){toast(error.message);}
+      config=validateConfig({...config,dimensionIds:{...installedConfig.dimensionIds,...config.dimensionIds}});
+      preferencesKey='amidst-view-v1:'+packageIdentity+':'+JSON.stringify(installedConfig);
+      syncOverworldMode();applyColors();applyLanguage();
+    }
+    const errors=await request('retryPacks',descriptors?{descriptors}:{}, {priority:0});
     if(errors.length)toast(errors.map(e=>e.id+': '+e.error).join('\n'));
     view.retryFailedTiles();
     refreshStructures(view.bounds());
@@ -829,71 +855,19 @@ $("detail-close").onclick = () => {
   view.selected = null;
   view.dirty = true;
 };
-$("copy-coordinates").onclick = async () => {
-  if (selectedPoint) {
-    try {
-      await navigator.clipboard.writeText(
-        Number.isInteger(selectedPoint.y)&&(['ASTEROID_SMALL','ASTEROID_VEIN','VANILLA_SPAWNER_DUNGEON','RWG2_NETHER_PORTAL','RWG2_TWILIGHT_PORTAL','RWG2_LAVA_CAVE_GAME','RWG2_RIVER_CHAMBER_GAME'].includes(markerTypeKey(selectedPoint))||selectedPoint.kind?.startsWith('END_')&&selectedPoint.kind.endsWith('_ASTEROID'))
-          ? `${selectedPoint.x}, ${selectedPoint.y}, ${selectedPoint.z}` : `${selectedPoint.x}, ${selectedPoint.z}`,
-      );
-      toast(language === "zh" ? "已复制" : "Copied");
-    } catch {
-      toast(
-        language === "zh"
-          ? "无法访问剪贴板，请从详情中复制"
-          : "Clipboard unavailable; copy from details",
-      );
-    }
+async function copyMapText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("已复制", "Copied");
+  } catch {
+    window.prompt(language === 'zh' ? '复制以下内容' : 'Copy this text', text);
   }
-};
-for (const id of overworldSelectIds) $(id).onchange = () => {
-  if (loadWorld({config: {...config, overworldGenerator: $(id).value}})) savePreferences();
+}
+$("copy-coordinates").onclick = () => {
+  if (selectedPoint) copyMapText(mapCoordinateText(selectedPoint));
 };
 for (const name of ["settings", "export", "about"])
   $(name + "-open").onclick = () => $(name + "-dialog").showModal();
-const noticeSeenKey = "amidst-notice-seen";
-const updateSeenKey = "amidst-update-seen", updateVersion = "rwg2-smooth-1";
-function acknowledgeUpdate() {
-  try { localStorage.setItem(updateSeenKey, updateVersion); } catch {}
-}
-$("notice-dialog").addEventListener("close", () => {
-  try { localStorage.setItem(noticeSeenKey, "true"); } catch {}
-  // First-time visitors already saw the generator announcement in their notes.
-  acknowledgeUpdate();
-});
-$("update-dialog").addEventListener("close", acknowledgeUpdate);
-function showStartupNotice() {
-  let noticeSeen = false, updateSeen = false;
-  try {
-    noticeSeen = localStorage.getItem(noticeSeenKey) === "true";
-    updateSeen = localStorage.getItem(updateSeenKey) === updateVersion;
-  } catch {}
-  if (!noticeSeen) $("notice-dialog").showModal();
-  else if (!updateSeen) $("update-dialog").showModal();
-}
-$("notice-open").onclick = (event) => {
-  event.preventDefault();
-  $("about-dialog").close();
-  $("notice-dialog").showModal();
-};
-$("update-open").onclick = (event) => {
-  event.preventDefault();
-  $("about-dialog").close();
-  $("update-dialog").showModal();
-};
-for (const dialog of document.querySelectorAll("dialog"))
-  dialog.addEventListener("click", (e) => {
-    if (e.target === dialog) {
-      const r = dialog.getBoundingClientRect();
-      if (
-        e.clientX < r.left ||
-        e.clientX > r.right ||
-        e.clientY < r.top ||
-        e.clientY > r.bottom
-      )
-        dialog.close();
-    }
-  });
 $("language").onclick = () => {
   language = language === "zh" ? "en" : "zh";
   try {
@@ -908,7 +882,7 @@ function updateConfig() {
     separation < 256 ||
     separation > 1000000
   ) {
-    toast("混沌岛间距须在 256–1,000,000 之间");
+    toast("混沌岛间距须在 256–1,000,000 之间", "Chaos island spacing must be an integer from 256 to 1,000,000.");
     return;
   }
   loadWorld({config:{...config,chaosEnabled:$("chaos").checked,chaosSeparation:separation}});
@@ -919,9 +893,9 @@ $("config-file").onchange = async () => {
   const file = $("config-file").files[0];
   if (!file) return;
   try {
-    if (file.size > 1048576) throw new Error("配置文件超过 1 MB");
+    if (file.size > 1048576) throw new Error(language === 'zh' ? "配置文件超过 1 MB" : "Configuration file exceeds 1 MB");
     const nextConfig = validateConfig(JSON.parse(await file.text()));
-    if(loadWorld({config:nextConfig})) toast("已导入环境配置");
+    if(loadWorld({config:nextConfig})) toast("已导入环境配置", "Environment configuration imported.");
   } catch (error) {
     toast(error.message);
   } finally {
@@ -953,7 +927,7 @@ async function exportView(format) {
     y < 0 ||
     y > 255
   )
-    return toast("导出数量或高度无效");
+    return toast("导出数量或高度无效", "Export count must be 1–10,000 and height must be 0–255.");
   let bounds,controller;
   try{bounds=chosenExportBounds();controller=exportJob.begin();}catch(error){return toast(error.message);}
   const revision = worldRevision;
@@ -965,7 +939,7 @@ async function exportView(format) {
     const excludedKinds=[...view.filtered],isCancelled=()=>controller.signal.aborted||revision!==worldRevision;
     const exportRequest=(action,q)=>request(action,{...q,excludedKinds},{priority:2,signal:controller.signal});
     const onBatch=(_,p)=>exportJob.progress(p);
-    const collected = resourceMode ? await collectResourceView(exportRequest, {seed,dimension,bounds,mode}, {
+    const collected = resourceMode ? await collectResourceView(exportRequest, {seed,dimension,bounds,mode,includeTerrainStatus:mode === 'ORES'}, {
       limit, select:values=>resourcePoints(values,filter,bounds),
       isCancelled,onBatch,
     }) : await collectStructureView(exportRequest,{seed,dimension,bounds},{
@@ -973,19 +947,18 @@ async function exportView(format) {
     });
     const all = resourceMode ? (collected.available ? collected.items : null)
       : collected.items;
-    if (revision !== worldRevision) throw new Error("地图已切换，请重新导出");
+    if (revision !== worldRevision) throw new Error(language === 'zh' ? "地图已切换，请重新导出" : "The map has changed. Export again.");
     if(controller.signal.aborted)throw new Error('CANCELLED');
-    if(all===null)throw new Error('此资源图层尚未接入函数包');
+    if(all===null)throw new Error(language === 'zh' ? '此资源图层尚未接入函数包' : 'No provider is installed for this resource layer');
     const filtered = all
         .filter((m) => !excludedKinds.includes(m.kind) && !excludedKinds.includes(markerTypeKey(m)))
         .sort((a, b) => a.z - b.z || a.x - b.x || a.kind.localeCompare(b.kind)),
       markers = filtered.slice(0, limit);
-    if (!markers.length)
-      return toast(
-        language === "zh"
-          ? "当前视野及筛选内没有可导出的标记"
-          : "No markers in the current view and filters",
-      );
+    const terrainWarning = collected.terrainFallback ? oreTerrainWarning(collected.terrainFallback) : '';
+    if (!markers.length) {
+      const empty = language === "zh" ? "当前视野及筛选内没有可导出的标记" : "No markers in the current view and filters";
+      return toast([empty, terrainWarning].filter(Boolean).join(' '));
+    }
     const context = {
       seed,
       dimension,
@@ -994,6 +967,7 @@ async function exportView(format) {
       config,
       recordSource: markers.some(m=>m.recordSource==='saved-world')?'mixed':"prediction",
       markerMode:mode,
+      ...(terrainWarning && {terrainFallback:collected.terrainFallback, terrainWarning}),
       selectionOrder:'region-scan',
       ...(resourceMode?{resourceFilter:filter}:{}),
       truncated: collected?.truncated || filtered.length > limit,
@@ -1012,7 +986,7 @@ async function exportView(format) {
       );
     else download(name + ".zip", journeyMap(markers, context, y));
     toast(
-      `${language === "zh" ? "已导出" : "Exported"} ${markers.length}${context.truncated ? (language === "zh" ? "（达到数量上限）" : " (limit reached)") : ""}`,
+      `${language === "zh" ? "已导出" : "Exported"} ${markers.length}${context.truncated ? (language === "zh" ? "（达到数量上限）" : " (limit reached)") : ""}${terrainWarning ? " " + terrainWarning : ""}`,
     );
   } catch (error) {
     if (error.message !== "CANCELLED") toast(error.message);
@@ -1037,7 +1011,7 @@ $("export-biomes").onclick = async () => {
       seed,
       ...query,
     },{priority:2,signal:controller.signal});
-    if (revision !== worldRevision) throw new Error("地图已切换，请重新导出");
+    if (revision !== worldRevision) throw new Error(language === 'zh' ? "地图已切换，请重新导出" : "The map has changed. Export again.");
     if(controller.signal.aborted)throw new Error('CANCELLED');
     if (!data)
       throw new Error(
@@ -1050,7 +1024,7 @@ $("export-biomes").onclick = async () => {
       indices = [];
     for (const index of data) {
       const biome = biomeByIndex(index);
-      if (!biome) throw new Error("未注册的生物群系");
+      if (!biome) throw new Error(language === 'zh' ? "未注册的生物群系" : "Unregistered biome");
       if (!local.has(biome.key)) {
         local.set(biome.key, palette.length);
         palette.push(biome.key);
@@ -1107,9 +1081,8 @@ function applyColors() {
     b.color = config.biomeColors?.[id] || originalColors[id];
   themeUI?.sync();
 }
-let packageIdentity='native';
-try {
-  const packs = await readRegistry();
+let packageIdentity='native',registryFailed=false;
+function installPacks(packs) {
   packageIdentity=JSON.stringify(packs.map(p=>[p.id,p.environmentId||p.url]));
   for (const pack of packs) {
     try {
@@ -1142,13 +1115,14 @@ try {
     }
     }catch(error){toast(pack.id+': '+error.message);}
   }
-} catch (error) {
-  toast(error.message);
 }
+const [registered,environment]=await startupData;
+if(registered.status==='fulfilled')installPacks(registered.value);
+else {registryFailed=true;toast(registered.reason.message);}
 try {
-  const response = await fetch(new URL("./environment.json", import.meta.url));
-  if (response.ok) {
-    config = validateConfig(await response.json());
+  if(environment.status==='rejected')throw environment.reason;
+  if (environment.value!==undefined) {
+    config = validateConfig(environment.value);
     $("chaos").checked = config.chaosEnabled;
     $("chaos-separation").value = config.chaosSeparation;
     applyColors();
@@ -1157,8 +1131,19 @@ try {
   toast(error.message);
 }
 preferencesKey='amidst-view-v1:'+packageIdentity+':'+JSON.stringify(config);
+let migratedView = false;
 try{
-  const p=readPreferences(localStorage,preferencesKey,dimensions.map(d=>d.key));
+  const dimensionKeys = dimensions.map(d=>d.key);
+  let p=readPreferences(localStorage,preferencesKey,dimensionKeys);
+  if (!p && installedPacks.some(pack => pack.id === 'rwg2-smooth-2.0.9')) {
+    // The previous release keyed views by its registry and its older default generator.
+    const previousRegistry = installedPacks.filter(pack => pack.id !== 'rwg2-smooth-2.0.9')
+      .map(pack => [pack.id, pack.environmentId || pack.url]);
+    const previousConfig = {...config, overworldGenerator:environment.value?.overworldGenerator ?? 'rwg2-smooth'};
+    const previousKey = 'amidst-view-v1:'+JSON.stringify(previousRegistry)+':'+JSON.stringify(previousConfig);
+    p = readPreferences(localStorage, previousKey, dimensionKeys);
+    migratedView = !!p;
+  }
   if(p){
     seed=p.seed;dimension=p.dimension;config=p.config;view.markerMode=p.markerMode;view.x=p.x;view.z=p.z;view.level=p.level;view.scale=view.targetScale=.25*2**(-p.level/8);
     view.filtered=restoreStructureFilters(p.filtered);view.resourceFilter=p.resourceFilter;Object.assign(view,p.flags);
@@ -1167,19 +1152,36 @@ try{
     for(const [id,key] of [['resource-search','text'],['minimum-fluid','minimum'],['ore-min-y','minY'],['ore-max-y','maxY']])$(id).value=p.resourceFilter[key];
   }
 }catch{}
+if (startupGenerator) config = {...config, overworldGenerator: startupGenerator};
+$('ore-terrain-check').addEventListener('change', () => {
+  view.verification?.reset();
+  config = {...config, oreTerrainCheck: $('ore-terrain-check').checked};
+  if (supportsOreTerrain(dimension, config) && view.markerMode === 'ORES') {
+    view.terrainFallback = null;
+    resourceStatus();
+    view.selected=null;
+    $('detail').hidden=true;
+    if (!view.frozen) void refreshStructures(view.bounds());
+  }
+  savePreferences();
+});
+for (const id of overworldSelectIds) $(id).onchange = () => {
+  if (loadWorld({config: {...config, overworldGenerator: $(id).value}})) savePreferences();
+};
 syncOverworldMode();
 $('seed').value=seed;$('marker-mode').value=view.markerMode;$('chaos').checked=config.chaosEnabled;$('chaos-separation').value=config.chaosSeparation;
-themeUI=createThemeUI({view,getState:()=>({dimensions,dimension,language}),onResourceChange:resourceFilterChanged,onBiomeChange:savePreferences,toast});
+themeUI=createThemeUI({view,getState:()=>({dimensions,dimension,language,overworldGenerator:config.overworldGenerator}),onResourceChange:resourceFilterChanged,onBiomeChange:savePreferences,toast});
 applyColors();applyLanguage();
 view.setWorld(seed, dimension);
 let gpuMode='off';try{gpuMode=readGpuPreference(localStorage);}catch{}
-let parallelism={level:1,custom:8,threads:1};try{parallelism=readParallelismSelection(localStorage);}catch{}
+const parallelism=readParallelismSelection();
 $('compute-parallelism').value=parallelism.level;$('custom-threads').value=parallelism.custom;
 let allocation=0;try{allocation=readAllocation(localStorage);}catch{}
 $('compute-allocation').value=allocation;workerClient.setAllocation(allocation);renderAllocation();
 workerClient.setParallelism(parallelism.threads);renderParallelism();
 $('gpu-rendering').value=gpuLevelForMode(gpuMode);setGpuMode(gpuMode);renderGpuLevel();
 preferencesReady=true;
+if (startupGenerator || migratedView) persistPreferences();
 observePageLifecycle({
   suspend:()=>{workerClient.setPaused(true);view.setSuspended(true);persistPreferences();},
   resume:()=>{view.setSuspended(false);workerClient.setPaused(false);},
@@ -1203,7 +1205,6 @@ try{
   const response=await fetch(new URL('./build-info.json',import.meta.url));
   if(response.ok){const info=await response.json();const label=info.type==='calibrated-static'?'完整校准包':info.type==='private-calibrated'?'本地校准包':'基础静态包';$('package-info').textContent=`${info.environment} · ${label}${info.environmentId?' · '+info.environmentId.slice(0,12):''}`;}
 }catch{}
-showStartupNotice();
 if (document.modelContext?.registerTool) {
   const lifecycle = new AbortController();
   window.addEventListener("pagehide", () => lifecycle.abort(), { once: true });

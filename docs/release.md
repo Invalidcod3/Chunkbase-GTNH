@@ -1,8 +1,8 @@
 # 源码与网页发布
 
-当前版本：0.1.0。源码仓库：<https://github.com/Invalidcod3/Chunkbase-GTNH>。
+当前版本为 0.3.0。[源码仓库](https://github.com/Invalidcod3/Chunkbase-GTNH)
 
-本版内容见 [v0.1.0 发布说明](release-v0.1.0.md)。发布附件由维护者在完成验证后手动上传。
+本版内容见 [v0.3.0 发布说明](release-v0.3.0.md)。发布附件由维护者在完成验证后手动上传。
 
 ## 生成与检查
 
@@ -21,7 +21,7 @@
 
 仓库保留 `dist/`、`tests/`、`tools/`、`docs/`、README、LICENSE 和包元数据。不要提交 `.openai/`、`.github/`、`deploy/`、`artifacts/`、`private-packs/`、运行凭据或游戏实例。前三个目录也不收录进源码 ZIP；本地副本可保留。Cloudflare 响应头和 404 页面由 `tools/release-assets.mjs` 在打包时生成，构建不依赖本地部署目录。GitHub Actions 工作流不再随仓库发布。
 
-以 `v0.1.0` 创建版本发布，附上：
+以 `v0.3.0` 创建版本发布，附上：
 
 - `chunkbase-gtnh-source.zip`：完整可重建源码，含本次部署的浏览器函数包。
 - `chunkbase-gtnh-cloudflare.zip`：完整静态部署包。

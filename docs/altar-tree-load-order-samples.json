@@ -1,0 +1,89 @@
+{
+  "pack": "GTNH 2.9.1 / RWG2 2.0.9",
+  "columns": ["x", "z", "forwardTreeVeto", "forwardAltarY", "forwardGeneratorReturn", "reverseTreeVeto", "reverseAltarY", "reverseGeneratorReturn"],
+  "treeVeto": "Recheck pre-decoration ground with leaves and logs observed immediately before the native ring attempt. Null indicates no attempt observed or an unavailable probe chunk; keep this candidate.",
+  "altarY": "Observed TileEldritchAltar in the X/Z column after all requested chunks were loaded; null if absent.",
+  "seeds": [
+    {
+      "seed": "314159",
+      "rows": [
+        [2437, 2105, true, null, false, true, null, false],
+        [2509, 2113, null, null, null, false, 69, true],
+        [2454, 2201, false, null, false, true, null, false],
+        [2445, 2215, true, null, false, true, null, false],
+        [2475, 2264, true, null, false, true, null, false],
+        [2462, 2320, false, 67, true, null, null, false],
+        [2502, 2351, false, null, false, false, null, false],
+        [2395, 2407, false, null, false, false, null, false],
+        [2625, 2114, false, null, false, null, null, false],
+        [3830, 2471, true, null, false, false, 63, true],
+        [3894, 2480, false, null, false, false, null, false],
+        [4549, 2164, false, null, false, false, null, false],
+        [4467, 2304, false, null, false, null, 64, true],
+        [3294, 2810, true, null, false, false, null, false],
+        [3282, 2845, true, null, false, true, null, false],
+        [3687, 2854, false, 63, true, false, null, false],
+        [4147, 2569, false, null, false, false, null, false],
+        [4140, 2924, false, null, false, null, null, null],
+        [2948, 3211, false, null, false, null, null, null],
+        [2878, 3293, true, null, false, false, null, false],
+        [2803, 3333, true, null, false, false, 65, true],
+        [2812, 3356, true, null, false, false, null, false]
+      ]
+    },
+    {
+      "seed": "-271828",
+      "rows": [
+        [2217, 2329, true, null, false, true, null, false],
+        [2201, 2355, false, 74, true, false, 74, true],
+        [2120, 2382, true, null, false, true, null, false],
+        [2059, 2416, false, null, false, null, null, false],
+        [2971, 2378, false, 70, true, false, 70, true],
+        [3482, 2159, true, null, false, true, null, false],
+        [3565, 2302, true, null, false, true, null, false],
+        [3923, 2104, false, null, false, false, 71, true],
+        [3872, 2207, false, 87, true, null, null, false],
+        [3977, 2350, false, null, false, false, null, false],
+        [4523, 2065, false, 68, true, null, 68, true],
+        [4434, 2103, true, null, false, null, null, false],
+        [4235, 2333, false, null, false, false, null, false],
+        [4457, 2400, false, null, false, null, 75, true],
+        [2432, 2719, false, null, false, null, 118, true],
+        [2349, 2771, true, null, false, null, null, null],
+        [2817, 2578, false, null, false, null, null, false],
+        [2729, 2707, false, null, false, false, null, false],
+        [3025, 2733, false, null, false, false, null, false],
+        [2607, 2956, true, null, false, true, null, false],
+        [2658, 3007, true, null, false, false, null, false],
+        [2892, 3009, false, null, false, null, null, false]
+      ]
+    },
+    {
+      "seed": "161803",
+      "rows": [
+        [4224, 2188, false, null, false, null, 69, true],
+        [4339, 2223, false, null, false, false, null, false],
+        [2121, 2666, false, null, false, true, null, false],
+        [2172, 2761, false, 70, true, true, null, false],
+        [2084, 2877, false, null, false, false, 93, true],
+        [3822, 2667, false, null, false, false, null, false],
+        [3789, 2825, true, null, false, false, null, false],
+        [3721, 2939, true, null, false, true, null, false],
+        [3971, 3039, false, null, false, null, null, null],
+        [4020, 3052, true, null, false, false, 65, true],
+        [3784, 3061, false, 216, true, false, null, false],
+        [4219, 2728, false, null, false, false, null, false],
+        [4177, 2750, false, 68, true, null, null, false],
+        [4475, 2774, false, null, false, null, null, null],
+        [4389, 2872, true, null, false, false, null, false],
+        [4172, 2925, false, null, false, false, null, false],
+        [4604, 2935, null, null, null, false, null, false],
+        [4189, 3017, false, null, false, false, null, false],
+        [4596, 3016, null, null, null, null, null, null],
+        [3322, 3356, true, null, false, true, null, false],
+        [3397, 3361, false, 66, true, null, null, true],
+        [3370, 3398, true, null, false, true, null, false]
+      ]
+    }
+  ]
+}

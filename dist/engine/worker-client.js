@@ -1,14 +1,21 @@
 import { biomeRegistry } from "./catalog.js";
 
+function paletteIndices(keys) {
+  return Uint16Array.from(keys, key => {
+    const biome = biomeRegistry.get(key);
+    if (!biome) throw new Error(`页面缺少生物群系 ${key}，请刷新页面`);
+    return biome.index;
+  });
+}
+
 // Keep this worker's module graph alive across requests. World switches
 // cancel requests rather than downloading a potentially newer implementation.
 export class WorkerClient {
   constructor(
-    createWorker = () =>
-      new Worker(new URL("./worker.js", import.meta.url), { type: "module" }),
-    {startupTimeoutMs=0,waitForReady=false}={},
+    createWorker = options => new Worker(new URL("./worker.js", import.meta.url), options),
+    {startupTimeoutMs=0,waitForReady=false,getRegistry}={},
   ) {
-    this.worker = createWorker();
+    this.worker = createWorker({type:'module', name:getRegistry?'page-registry':''});
     this.pending = new Map();
     this.epoch = 0;
     this.nextId = 0;
@@ -17,6 +24,14 @@ export class WorkerClient {
     if(startupTimeoutMs>0)this.startupTimer=setTimeout(()=>this.fail(new Error('WORKER_STARTUP_TIMEOUT')),startupTimeoutMs);
     this.worker.onmessage = ({ data }) => this.receive(data);
     this.worker.onerror = () => this.fail(new Error('计算线程失败，请刷新页面重试'));
+    if(getRegistry) {
+      Promise.resolve().then(getRegistry).then(
+        descriptors=>({action:'initPacks',descriptors}),
+        error=>({action:'initPacks',error:String(error?.message||error)}),
+      ).then(message=>{
+        if(!this.closed&&!this.failure)this.worker.postMessage(message);
+      }).catch(error=>this.fail(error));
+    }
   }
   fail(error) {
     if(this.failure||this.closed)return;
@@ -50,7 +65,9 @@ export class WorkerClient {
       this.pending.set(id, { resolve, reject, action, cleanup });
       signal?.addEventListener('abort',abort,{once:true});
       try {
-        this.worker.postMessage({ id, epoch: this.epoch, action, query, priority });
+        const message = { id, epoch: this.epoch, action, query, priority };
+        if (action === "sampleBiomes") message.paletteProtocol = 1;
+        this.worker.postMessage(message);
       } catch (error) {
         cleanup();
         this.pending.delete(id);
@@ -60,6 +77,13 @@ export class WorkerClient {
   }
   receive(data) {
     if(this.closed||this.failure)return;
+    if (data.type === "biomePalette") {
+      // A worker can publish its palette with a tile that has since been cancelled.
+      this.palette = Array.isArray(data.keys) && data.keys.length === data.version
+        ? { version: data.version, keys: data.keys }
+        : undefined;
+      return;
+    }
     if(data.type==='ready') {
       if(!this.isReady){clearTimeout(this.startupTimer);this.isReady=true;this.onReady?.();}
       return;
@@ -76,21 +100,22 @@ export class WorkerClient {
     try {
       if (data.error) throw new Error(data.error);
       if (request.action === "sampleBiomes" && data.result !== null) {
-        if (
-          !(data.result instanceof Uint16Array) ||
-          !Array.isArray(data.palette)
-        )
-          throw new Error("地图数据格式与页面不一致，请刷新页面");
-        const indices = data.palette.map((key) => {
-          const biome = biomeRegistry.get(key);
-          if (!biome) throw new Error(`页面缺少生物群系 ${key}，请刷新页面`);
-          return biome.index;
-        });
-        const result = Uint16Array.from(data.result, (index) => {
-          if (indices[index] === undefined)
-            throw new Error("地图包含未声明的生物群系索引");
-          return indices[index];
-        });
+        const result = data.result;
+        if (!(result instanceof Uint16Array)) throw new Error("地图数据格式与页面不一致，请刷新页面");
+        let indices;
+        if (this.palette && this.palette.version === data.paletteVersion) {
+          indices = this.palette.indices ??= paletteIndices(this.palette.keys);
+        } else if (Array.isArray(data.palette)) {
+          indices = paletteIndices(data.palette);
+        } else {
+          throw new Error("地图调色板与页面不一致，请刷新页面");
+        }
+        // Ownership of this buffer transferred from the worker.
+        for (let i = 0; i < result.length; i++) {
+          const index = result[i];
+          if (index >= indices.length) throw new Error("地图包含未声明的生物群系索引");
+          result[i] = indices[index];
+        }
         request.resolve(result);
       } else request.resolve(data.result);
     } catch (error) {

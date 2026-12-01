@@ -2,9 +2,13 @@
 
 ## 使用与发布
 
-- [v0.1.0 发布说明](release-v0.1.0.md)
+- [v0.3.0 发布说明](release-v0.3.0.md)
+- [v0.2.2 发布说明（历史）](release-v0.2.2.md)
+- [v0.2.1 发布说明（历史）](release-v0.2.1.md)
+- [v0.1.0 发布说明（历史）](release-v0.1.0.md)
 - [发布源码与 Cloudflare 部署](release.md)
 - [本地包与环境重建](local-delivery.md)
+- [函数包统一工作流](worldgen-workflow.md)
 - [页面布局与交互](theme-layout.md)
 - [设备兼容性](device-compatibility-2026-09-16.md)
 

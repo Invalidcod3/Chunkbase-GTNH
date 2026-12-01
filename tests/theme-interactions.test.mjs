@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {mapCoordinateText} from '../dist/map-context-menu.js';
 import {coordinateDestination} from '../dist/theme-ui.js';
 import {resourceMatches,resourcePoints} from '../dist/engine/resources.js';
 import {collectResourceView} from '../dist/engine/resource-query.js';
@@ -24,4 +25,15 @@ test('multiple deselected resources are excluded before the map limit and from f
   const fields=['oil','gas'].map((id,i)=>({id,name:id,kind:'FLUID_FIELD',x:i*128,z:0,amounts:Array(64).fill(100)}));
   const points=resourcePoints(fields,{excludedIds:['oil'],fluidChunks:'best'},{minX:0,minZ:0,maxX:256,maxZ:128});
   assert.equal(points.length,1);assert.equal(points[0].id,'gas');
+});
+
+test('map copy actions use block coordinates and preserve Y when height is unknown', () => {
+  const biome = {x:-0.2, z:5.9};
+  assert.equal(mapCoordinateText(biome), '-1, 5');
+  assert.equal(mapCoordinateText(biome,true), '/tp -1 ~ 5');
+  assert.equal(mapCoordinateText({kind:'ORE_VEIN', x:8,z:-8,minY:5,maxY:30},true), '/tp 8 ~ -8');
+  const dungeon = {kind:'VANILLA_SPAWNER_DUNGEON',subtype:'0',x:-8,z:12};
+  assert.equal(mapCoordinateText(dungeon), '-8, 0, 12');
+  assert.equal(mapCoordinateText(dungeon,true), '/tp -8 0 12');
+  assert.equal(mapCoordinateText({kind:'WORLD_SPAWN',x:0,y:67,z:0},true), '/tp 0 67 0');
 });

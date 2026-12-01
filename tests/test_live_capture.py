@@ -61,7 +61,9 @@ public class WorkerTickHooks {
                     if (work/'ready').exists():break
                     time.sleep(.05)
                 self.assertTrue((work/'ready').exists())
-                out=work/'capture'
+                # The Windows JVM attach channel requires an ASCII config path;
+                # the UTF-8 properties must still preserve a Unicode output path.
+                out=work/('中文 空格/capture' if agent_name=='amidst-capture-entry.jar' else 'capture')
                 argument=out
                 if agent_name=='amidst-capture-entry.jar':
                     properties=(ROOT/'private-packs/live-capture.properties').read_text('utf-8')

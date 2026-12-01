@@ -1,10 +1,13 @@
 // Rendering only: integer biome samples and generator caches remain CPU-owned.
 import {GPU_MODES} from './gpu-settings.js';
 import {biomeRgb} from './biome-selection.js';
+import {addDirtyRegion} from './tile-refinement.js';
 export {GPU_MODES,readGpuPreference,writeGpuPreference} from './gpu-settings.js';
 export function gpuPalette(biomes, selection) {
   const colors=new Uint8Array(256*256*4),fallback=biomeRgb(undefined,selection);
-  for(let i=0;i<colors.length;i+=4)colors.set([fallback>>16,(fallback>>8)&255,fallback&255,255],i);
+  colors.set([fallback>>16,(fallback>>8)&255,fallback&255,255]);
+  const entries=new Uint32Array(colors.buffer);
+  entries.fill(entries[0]);
   for(const b of biomes)if(b&&Number.isInteger(b.index)&&b.index>=0&&b.index<65536){
     const rgb=biomeRgb(b,selection);colors.set([rgb>>16,(rgb>>8)&255,rgb&255,255],b.index*4);
   }
@@ -97,17 +100,32 @@ export class GpuBiomeRenderer {
     const entry=this.textures.get(tile);if(!entry)return;
     this.gl.deleteTexture(entry.texture);this.textureBytes-=entry.bytes;this.textures.delete(tile);
   }
+  markDirty(tile,region) {
+    const entry=this.textures.get(tile);
+    if(entry)addDirtyRegion(entry.dirty,region);
+  }
   texture(tile) {
     const gl=this.gl,q=tile.query;
     let entry=this.textures.get(tile);
-    if(entry&&entry.data===tile.data&&entry.width===q.width&&entry.height===q.height){this.textures.delete(tile);this.textures.set(tile,entry);return entry.texture;}
+    if(entry&&entry.data===tile.data&&entry.width===q.width&&entry.height===q.height){
+      if(entry.dirty.length){
+        gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,entry.texture);
+        gl.pixelStorei(gl.UNPACK_ROW_LENGTH,q.width);
+        try {
+          for(const {x,y,width,height} of entry.dirty)
+            gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,width,height,gl.RED_INTEGER,gl.UNSIGNED_SHORT,tile.data,y*q.width+x);
+        } finally {gl.pixelStorei(gl.UNPACK_ROW_LENGTH,0);}
+        entry.dirty.length=0;
+      }
+      this.textures.delete(tile);this.textures.set(tile,entry);return entry.texture;
+    }
     if(entry)this.deleteTexture(tile);
     if(!(tile.data instanceof Uint16Array)||tile.data.length!==q.width*q.height||q.width>this.maxSize||q.height>this.maxSize||tile.data.byteLength>this.maxTextureBytes)throw new Error('Invalid GPU tile');
     while(this.textures.size&&(this.textureBytes+tile.data.byteLength>this.maxTextureBytes||this.textures.size>=1024))this.deleteTexture(this.textures.keys().next().value);
     gl.activeTexture(gl.TEXTURE0);const texture=this.newTexture();
     gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.R16UI,q.width,q.height,0,gl.RED_INTEGER,gl.UNSIGNED_SHORT,tile.data);
-    entry={texture,data:tile.data,width:q.width,height:q.height,bytes:tile.data.byteLength};
+    entry={texture,data:tile.data,width:q.width,height:q.height,bytes:tile.data.byteLength,dirty:[]};
     this.textures.set(tile,entry);this.textureBytes+=entry.bytes;return texture;
   }
   frame(items,width,height,cssWidth,cssHeight,smooth) {

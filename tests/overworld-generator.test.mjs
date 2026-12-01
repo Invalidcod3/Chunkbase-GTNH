@@ -13,8 +13,8 @@ const pack=(id,generators,capabilities=['biomes','structures'])=>({id,apiVersion
   ...(generators?{overworldGenerators:generators}:{}),dimensions:[{key:'overworld',capabilities}],biomes:[]});
 
 test('Smooth is the default and config/preferences preserve explicit Alpha and signed long seeds',()=>{
-  assert.equal(defaults.overworldGenerator,'rwg2-smooth');
-  assert.equal(validateConfig({schemaVersion:2}).overworldGenerator,'rwg2-smooth');
+  assert.equal(defaults.overworldGenerator,'rwg2-smooth-291');
+  assert.equal(validateConfig({schemaVersion:2}).overworldGenerator,'rwg2-smooth-291');
   for(const bad of ['RWG2','auto','',null,3])assert.throws(()=>validateConfig({schemaVersion:2,overworldGenerator:bad}),/主世界/);
   const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
   const state={seed:'9007199254740993',dimension:'overworld',markerMode:'STRUCTURE',x:-512,z:1024,level:0,filtered:[],
@@ -26,7 +26,7 @@ test('Smooth is the default and config/preferences preserve explicit Alpha and s
 });
 
 test('routing separates both generators, shares resource providers and never falls back to Alpha on Smooth failure',()=>{
-  const alpha=pack('alpha'),smooth=pack('smooth',['rwg2-smooth']),resources=pack('resources',null,['resources']);
+  const alpha=pack('alpha'),smooth=pack('smooth',['rwg2-smooth-291']),resources=pack('resources',null,['resources']);
   const a={},s={},r={},installed=[{descriptor:alpha,provider:a},{descriptor:smooth,provider:s},{descriptor:resources,provider:r}];
   assert.equal(findProvider(installed,'overworld','sampleBiomes'),s);
   assert.equal(findProvider(installed,'overworld','sampleBiomes',{overworldGenerator:'rwg-alpha'}),a);
@@ -39,12 +39,12 @@ test('routing separates both generators, shares resource providers and never fal
 });
 
 test('switching metadata drops the previous palette/spawn/structure capabilities while keeping shared resources',()=>{
-  const alpha=pack('alpha',null,['biomes','structures','spawn']),smooth=pack('smooth',['rwg2-smooth']),resources=pack('resources',null,['resources']);
+  const alpha=pack('alpha',null,['biomes','structures','spawn']),smooth=pack('smooth',['rwg2-smooth-291']),resources=pack('resources',null,['resources']);
   alpha.biomes=[{key:'alpha:forest'}];smooth.biomes=[{key:'smooth:ocean'}];
   alpha.dimensions[0].structureKinds=['VANILLA_SPAWNER_DUNGEON'];
   smooth.dimensions[0].structureKinds=['VILLAGE'];smooth.dimensions[0].biomePreview='direct';
   const base={key:'overworld',map:false,structures:true},packs=[alpha,smooth,resources];
-  const a=overworldMetadata(base,packs,'rwg-alpha'),s=overworldMetadata(base,packs,'rwg2-smooth');
+  const a=overworldMetadata(base,packs,'rwg-alpha'),s=overworldMetadata(base,packs,'rwg2-smooth-291');
   assert.deepEqual(a.biomeKeys,['alpha:forest']);assert.equal(a.spawn,true);
   assert.deepEqual(s.biomeKeys,['smooth:ocean']);assert.equal(s.spawn,undefined);assert.equal(s.resources,true);
   assert.deepEqual(s.structureKinds,['VILLAGE']);assert.equal(s.biomePreview,'direct');

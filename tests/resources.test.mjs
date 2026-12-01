@@ -9,6 +9,8 @@ test('resource protocol distinguishes unavailable, empty and predictions; reject
   assert.equal(validateResources(null,'ORES'),null);assert.deepEqual(validateResources([],'FLUID'),[]);
   assert.deepEqual(validateResources([fluid],'FLUID'),[fluid]);assert.deepEqual(validateResources([ore],'ORES'),[ore]);
   for(const d of [{...fluid,source:'CURRENT/INITIAL'},{...fluid,currentAmounts:[true]},{...fluid,amounts:[1]},{...fluid,x:-127},{...fluid,color:'url(test)'},{...fluid,amounts:Array(64).fill(-1)},{...fluid,depleted:true}]) assert.throws(()=>validateResources([d],'FLUID'));
+  for (const heights of [{candidateMaxY:19},{candidateMinY:11,candidateMaxY:10},{candidateMinY:-1,candidateMaxY:7}])
+    assert.throws(()=>validateResources([{...ore,...heights}],'ORES'));
   assert.throws(()=>validateResources([ore,ore],'ORES'));assert.throws(()=>validateResources([{...ore,minY:256}],'ORES'));
   assert.throws(()=>validateResources([{...ore,icon:'https://example.test/image.png'}],'ORES'));
 });

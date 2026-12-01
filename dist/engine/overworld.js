@@ -1,10 +1,15 @@
-export const overworldGenerators = ['rwg2-smooth', 'rwg-alpha'];
-export const defaultOverworldGenerator = 'rwg2-smooth';
+export const overworldGenerators = ['rwg2-smooth-291', 'rwg2-smooth', 'rwg-alpha'];
+export const defaultOverworldGenerator = 'rwg2-smooth-291';
 
 export function overworldGenerator(config) {
   const value = config && Object.hasOwn(config, 'overworldGenerator') ? config.overworldGenerator : defaultOverworldGenerator;
   if (!overworldGenerators.includes(value)) throw new Error('无效的主世界生成模式');
   return value;
+}
+
+export function supportsOreTerrain(dimension, config) {
+  return dimension === 'nether' || dimension === 'twilight'
+    || (dimension === 'overworld' && overworldGenerator(config) === 'rwg2-smooth-291');
 }
 
 // Older packages predate generator selection and contain RWG-Alpha only.
@@ -27,7 +32,7 @@ export function overworldMetadata(base, packs, generator) {
     if (entry.capabilities.includes('biomes')) {
       result.map = true;
       result.biomePreview = entry.biomePreview || 'progressive';
-      result.biomeKeys = (pack.biomes || []).map(b => b.key);
+      result.biomeKeys = entry.biomeKeys ?? (pack.biomes || []).map(b => b.key);
     }
     if (entry.capabilities.includes('structures')) result.structures = true;
     if (entry.capabilities.includes('spawn')) result.spawn = true;

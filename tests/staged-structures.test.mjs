@@ -19,3 +19,14 @@ test('quick scan errors always release the refinement hold',async()=>{
   await assert.rejects(collectStagedStructureView(async()=>{throw Error('failure');},{bounds:{minX:0,minZ:0,maxX:1,maxZ:1}},{onQuickComplete:()=>released++}),/failure/);
   assert.equal(released,1);
 });
+
+test('a failed optional centre preview still allows the regular near-view scan',async()=>{
+  const calls=[],marker={kind:'VILLAGE',x:8,z:8};
+  const result=await collectStagedStructureView(async(_action,q)=>{
+    calls.push(q.structureGroup??'full');
+    if(q.structureGroup==='seed')throw Error('preview unavailable');
+    return [marker];
+  },{bounds:{minX:0,minZ:0,maxX:128,maxZ:128}},{firstRegionOnly:true});
+  assert.deepEqual(calls,['seed','full']);
+  assert.deepEqual(result,{items:[marker],truncated:false});
+});

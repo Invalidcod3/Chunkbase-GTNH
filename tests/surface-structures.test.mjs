@@ -1,10 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {surfaceStructures,validateSurfaceProfile,rogueTower} from '../dist/engine/surface-structures.js';
-import {roguelikeTypes,markerTypeKey} from '../dist/engine/catalog.js';
+import {roguelikeTypes,markerTypeKey,kinds} from '../dist/engine/catalog.js';
+import {createRwgProvider} from '../dist/engine/rwg-provider.js';
 const setting={weight:1,names:null,tags:null,whitelist:null,tower:'PLAINS'};
 const profile={schemaVersion:1,thaumcraft:{genAura:true,genStructure:true,genTrees:true,genCinnibar:false,genAmber:false,genInfusedStone:false,nodeRarity:5,dimensionBlacklist:-1},roguelike:{natural:true,novelty:true,frequency:10,base:setting,builtin:[setting],custom:[],blacklist:[],whitelist:[0]},biomes:{1:{name:'Test',tags:['PLAINS'],blacklist:-1,greatwood:.3,silverwood:true,hotSand:false,temple:null}}};
 const q={seed:'9007199254740993',dimension:'overworld',bounds:{minX:-513,minZ:-257,maxX:511,maxZ:767}};
+test('Alpha requests surface blocks only for visible altars, and cave blocks for point checks',async()=>{
+ const kind='THAUMCRAFT_ELDRITCH_ALTAR',excludedKinds=Object.keys(kinds).filter(k=>k!==kind);
+ const [pin]=await surfaceStructures({...q,excludedKinds},()=>1,profile);
+ const {x,z}=pin,bounds={minX:x,minZ:z,maxX:x+1,maxZ:z+1},query={...q,excludedKinds,bounds};
+ const water=new Int16Array(65536),stone=new Int16Array(65536);
+ for(let col=0;col<256;col++){water.fill(2,col*256,col*256+63);stone.fill(1,col*256,col*256+63);}
+ const seeds=[];let loads=0,surfaces=0,caves=0;
+ const provider=createRwgProvider({configure(){},finalChunk:()=>new Int32Array(256).fill(1)},
+   {groups:{snow:[1],cold:[1],hot:[1],wet:[],small:[]}}, {}, {
+     surfaceProfile:profile,spawnProfile:{schemaVersion:1,grassBiomes:[1],blocks:['minecraft:air','minecraft:stone','minecraft:water']},
+     loadStructureTerrain:async()=>{loads++;return {
+       configureSeed:seed=>seeds.push(seed),surfaceBlocks(){surfaces++;return water;},structureBlocks(){caves++;return stone;},
+     };},
+   });
+ await provider.predictStructures({...query,excludedKinds:Object.keys(kinds)});
+ assert.equal(loads,0);
+ assert.deepEqual(await provider.predictStructures(query),[]);
+ assert.deepEqual(await provider.predictStructures(query),[]);
+ assert.deepEqual([loads,surfaces,caves],[1,1,0]);
+ const check=seed=>provider.verifyStructurePoint({...query,seed,verifyStructure:{kind,subtype:''}});
+ const result=await check(q.seed);
+ assert.equal(result.basis,'altarMaze');assert.equal(result.options[1].y,63);
+ assert.ok(caves>0);
+ await check('1');await provider.predictStructures(query);
+ assert.deepEqual(seeds,[q.seed,'1',q.seed]);assert.equal(surfaces,2);
+});
 test('surface queries split at non-chunk boundaries without omissions or duplicates',async()=>{
  const p=validateSurfaceProfile(profile),all=await surfaceStructures(q,()=>1,p);
  const left=await surfaceStructures({...q,bounds:{...q.bounds,maxX:-11}},()=>1,p),right=await surfaceStructures({...q,bounds:{...q.bounds,minX:-11}},()=>1,p);

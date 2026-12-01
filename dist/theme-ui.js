@@ -1,4 +1,6 @@
 import {dimensionBiomes} from './biome-selection.js';
+import {createBiomeSearch, selectSearchResults} from './biome-search.js';
+import {createBiomeSearchUI} from './biome-search-ui.js';
 import {biomeRegistry} from './engine/catalog.js';
 import {resourceIcon} from './resource-icons.js';
 import {resourceName} from './resource-names.js';
@@ -131,6 +133,15 @@ export function createThemeUI({view, getState, onResourceChange, onBiomeChange, 
   const panel = $('filter-panel'), toggle = $('sidebar-toggle'), reopen = $('sidebar-reopen');
   let lang = 'zh', editing = null, scope = '', resourceSignature = '';
   const exclusions = new Map();
+  function syncFreeze() {
+    const frozen = !!view.frozen;
+    $('freeze-render').textContent = lang === 'zh' ? (frozen ? '恢复渲染' : '冻结渲染') : (frozen ? 'Resume rendering' : 'Freeze rendering');
+    $('freeze-render').setAttribute('aria-pressed', String(frozen));
+    $('freeze-render').title = lang === 'zh' ? '暂停底图、结构和矿脉更新，仍可缩放、拖动和点击已有点位' : 'Pause biome, structure and resource updates; keep zooming, panning and selecting loaded points';
+    $('render-frozen-status').textContent = lang === 'zh' ? '渲染已冻结' : 'Rendering frozen';
+    $('render-frozen-status').hidden = !frozen;
+  }
+  $('freeze-render').onclick = () => view.setFrozen(!view.frozen);
   function collapse(value) {
     const moveFocus=value ? panel.contains(document.activeElement) : document.activeElement===reopen;
     panel.classList.toggle('is-collapsed',value); panel.inert = value;
@@ -144,6 +155,7 @@ export function createThemeUI({view, getState, onResourceChange, onBiomeChange, 
     if(moveFocus)(value?reopen:toggle).focus({preventScroll:true});
   }
   collapse(matchMedia('(max-width:700px)').matches);
+  panel.removeAttribute('data-initializing');
   toggle.onclick = () => collapse(!panel.classList.contains('is-collapsed'));
   reopen.onclick = () => collapse(false);
   for (const button of document.querySelectorAll('.section-toggle')) {
@@ -208,27 +220,39 @@ export function createThemeUI({view, getState, onResourceChange, onBiomeChange, 
     $('biome-highlight').checked=view.biomeSelection.enabled;
     for(const row of $('biome-filters').children)row.querySelector('input').checked=view.biomeSelection.isSelected(row.dataset.key);
   }
-  function filterBiomes() {
-    const query=$('biome-search').value.trim().toLocaleLowerCase();let visible=0;
-    for(const row of $('biome-filters').children){row.hidden=!row.dataset.search.includes(query);if(!row.hidden)visible++;}
+  function filterBiomes(keys) {
+    let visible=0;
+    for(const row of $('biome-filters').children){row.hidden=!keys.has(row.dataset.key);if(!row.hidden)visible++;}
     $('biome-empty').hidden=visible>0;
     $('biome-empty').textContent=lang==='zh'?(biomeRows.length?'没有匹配的生物群系':'当前维度暂无生物群系底图'):(biomeRows.length?'No matching biomes':'No biome map for this dimension');
   }
   let biomeRows=[];
+  let biomeIndex;
   function changeBiomes() {refreshBiomeChecks();view.recolorTiles();onBiomeChange();}
+  const biomeSearch = createBiomeSearchUI({input:$('biome-search'),popup:$('biome-suggestions'),status:$('biome-search-status'),onFilter:filterBiomes,
+    onChoose:entry=>{
+      if(entry.kind!=='vegetation')return;
+      view.biomeSelection.selectAll(false);
+      selectSearchResults(view.biomeSelection,entry.keys,true);
+      view.biomeSelection.enabled=true;changeBiomes();
+    }});
   $('biome-highlight').onchange=e=>{view.biomeSelection.enabled=e.target.checked;changeBiomes();};
-  $('biomes-all').onclick=()=>{view.biomeSelection.selectAll(true);changeBiomes();};
-  $('biomes-none').onclick=()=>{view.biomeSelection.selectAll(false);changeBiomes();};
-  $('biome-search').oninput=filterBiomes;
+  function selectBiomes(value) {
+    if(biomeSearch.filtered)selectSearchResults(view.biomeSelection,biomeSearch.keys,value);
+    else view.biomeSelection.selectAll(value);
+    changeBiomes();
+  }
+  $('biomes-all').onclick=()=>selectBiomes(true);
+  $('biomes-none').onclick=()=>selectBiomes(false);
   function syncBiomes(state) {
     const d=state.dimensions.find(d=>d.key===state.dimension);
     biomeRows=dimensionBiomes(d,biomeRegistry.indices);
-    const signature=JSON.stringify([state.dimension,lang,biomeRows.map(b=>[b.key,b[lang],b.color])]);
+    const signature=JSON.stringify([state.dimension,state.overworldGenerator,lang,biomeRows.map(b=>[b.key,b[lang],b.color])]);
     if(signature!==biomeSignature){
       biomeSignature=signature;
+      biomeIndex=createBiomeSearch(biomeRows,state.dimension,state.overworldGenerator);
       $('biome-filters').replaceChildren(...biomeRows.map(b=>{
         const row=document.createElement('label');row.className='filter-row';row.dataset.key=b.key;row.title=b.key;
-        row.dataset.search=[b.zh,b.en,b.key].join(' ').toLocaleLowerCase();
         const input=document.createElement('input');input.type='checkbox';input.onchange=()=>{view.biomeSelection.toggle(b.key);changeBiomes();};
         const swatch=document.createElement('span');swatch.className='biome-swatch';swatch.style.backgroundColor=b.color;swatch.setAttribute('aria-hidden','true');
         const name=document.createElement('span');name.className='filter-name';name.textContent=b[lang] || b.en;
@@ -237,12 +261,11 @@ export function createThemeUI({view, getState, onResourceChange, onBiomeChange, 
     }
     $('biome-highlight-label').textContent=lang==='zh'?'启用生物群系筛选':'Enable biome highlighting';
     $('biome-highlight').title=lang==='zh'?'选中群系保留原色，其余群系变暗':'Selected biomes retain their color; others are dimmed';
-    $('biome-search').placeholder=lang==='zh'?'搜索生物群系…':'Search biomes…';
-    $('biome-search').setAttribute('aria-label',lang==='zh'?'搜索生物群系':'Search biomes');
-    refreshBiomeChecks();filterBiomes();
+    refreshBiomeChecks();biomeSearch.sync(biomeIndex,lang,state.dimension+':'+state.overworldGenerator);
   }
   function sync() {
     const state=getState();lang=state.language;
+    syncFreeze();
     dimensionMenu.sync();layerMenu.sync();collapse(panel.classList.contains('is-collapsed'));
     syncBiomes(state);
     const resource=view.markerMode!=='STRUCTURE';
@@ -283,5 +306,5 @@ export function createThemeUI({view, getState, onResourceChange, onBiomeChange, 
     $('filter-panel').setAttribute('aria-label',lang==='zh'?'筛选面板':'Filters');
     updateCoordinates();
   }
-  return {sync,updateCoordinates};
+  return {sync,updateCoordinates,syncFreeze};
 }

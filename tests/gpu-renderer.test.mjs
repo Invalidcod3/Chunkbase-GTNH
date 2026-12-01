@@ -17,13 +17,14 @@ function harness(options={}) {
       deleteTexture(t){this.textures.delete(t);calls.push(['deleteTexture',t]);},
       activeTexture(v){this.unit=v;},bindTexture(_,t){this.bound.set(this.unit,t);},
       texImage2D(...args){calls.push(['upload',this.unit,this.bound.get(this.unit),...args]);},
+      texSubImage2D(...args){calls.push(['patch',this.unit,this.bound.get(this.unit),...args]);},
       getParameter(p){return p===this.MAX_VIEWPORT_DIMS?[8192,8192]:8192;},
       getError(){const e=this.error;this.error=0;return e;},isContextLost(){return this.lost;},
       getExtension(){return {loseContext:()=>{this.lost=true;}};},
       readPixels(x,y,w,h,format,type,pixels){if(!options.pixelFailure)pixels.set([165,126,97,255,249,240,214,255,18,52,86,255,171,205,239,255]);},
     };
     for(const [i,key] of ['VERTEX_SHADER','FRAGMENT_SHADER','COMPILE_STATUS','LINK_STATUS','TEXTURE_2D','TEXTURE_MIN_FILTER','TEXTURE_MAG_FILTER','NEAREST','TEXTURE_WRAP_S','TEXTURE_WRAP_T','CLAMP_TO_EDGE','TEXTURE0','TEXTURE1','UNPACK_ALIGNMENT','RGBA8','RGBA','UNSIGNED_BYTE','R16UI','RED_INTEGER','UNSIGNED_SHORT','MAX_TEXTURE_SIZE','MAX_RENDERBUFFER_SIZE','MAX_VIEWPORT_DIMS','BLEND','DEPTH_TEST','STENCIL_TEST','CULL_FACE','DITHER','COLOR_BUFFER_BIT','TRIANGLES'].entries())gl[key]=i+1;
-    gl.NO_ERROR=0;
+    gl.NO_ERROR=0;gl.UNPACK_ROW_LENGTH=0x0cf2;
     for(const key of ['shaderSource','compileShader','deleteShader','attachShader','linkProgram','deleteProgram','texParameteri','pixelStorei','viewport','disable','clearColor','clear','useProgram','uniform2f','uniform1i','uniform4f','uniform2i','drawArrays'])gl[key]=(...args)=>calls.push([key,...args]);
     canvas.gl=gl;canvas.getContext=(kind,attrs)=>{calls.push(['context',kind,attrs]);return options.unavailable?null:gl;};canvases.push(canvas);return canvas;
   };
@@ -39,6 +40,24 @@ test('GPU preference is device-local, optional, validated and resilient to block
   for(const mode of ['off','auto','on']){assert.equal(writeGpuPreference(storage,mode),true);assert.equal(readGpuPreference(storage),mode);}
   assert.equal(writeGpuPreference(storage,'fastest'),false);assert.equal(values.get('existing-world-settings'),'keep');
   assert.equal(readGpuPreference({getItem(){throw Error();}}),'off');assert.equal(writeGpuPreference({setItem(){throw Error();}},'on'),false);
+});
+
+test('a dirty GPU tile updates only adjacent changed samples in its existing integer texture',()=>{
+  const h=harness();h.renderer.setMode('on');const gl=h.canvases[0].gl,t=tile(3,7);
+  h.renderer.render([t],view);const entry=h.renderer.textures.get(t);h.calls.length=0;
+  t.data[8]=11;t.data[9]=12;t.data[10]=13;t.data[15]=14;t.data[16]=15;t.data[17]=16;
+  h.renderer.markDirty(t,{x:1,y:1,width:2,height:2});
+  h.renderer.markDirty(t,{x:3,y:1,width:1,height:2});
+  assert.ok(h.renderer.render([t],view));
+  const patches=h.calls.filter(c=>c[0]==='patch');assert.equal(patches.length,1);
+  const [,unit,tex,,,x,y,w,ht,format,type,data,offset]=patches[0];
+  assert.equal(tex,entry.texture);assert.equal(unit,gl.TEXTURE0);
+  assert.deepEqual([x,y,w,ht,format,type],[1,1,3,2,gl.RED_INTEGER,gl.UNSIGNED_SHORT]);
+  assert.ok(h.calls.some(c=>c[0]==='pixelStorei'&&c[1]===gl.UNPACK_ROW_LENGTH&&c[2]===7));
+  assert.ok(h.calls.some(c=>c[0]==='pixelStorei'&&c[1]===gl.UNPACK_ROW_LENGTH&&c[2]===0));
+  assert.equal(data,t.data);assert.equal(offset,8);
+  assert.equal(h.calls.filter(c=>c[0]==='upload').length,0);
+  h.calls.length=0;h.renderer.render([t],view);assert.equal(h.calls.filter(c=>c[0]==='patch').length,0);
 });
 
 test('GPU palette preserves all 16-bit indices, explicit colors, fallback and opaque alpha',()=>{

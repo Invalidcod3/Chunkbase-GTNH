@@ -1,0 +1,132 @@
+import {mapCoordinateText} from './map-context-menu.js';
+import {verifyMapPoint} from './engine/point-verification.js';
+
+const descriptions={
+  seed:['按当前种子复算','Seed prediction'],
+  saved:['存档记录的出生点','Spawn recorded in the save'],
+  stairs:['预测的要塞起始楼梯中心','Predicted centre of the starting stairs'],
+  logical:['此版本仅保留基地的逻辑起点','This version retains only a logical base start'],
+  villageTerrain:['村庄起始区块 · 附近地表站立高度估算','Village start chunk · estimated standing height nearby'],
+  rogueTerrain:['',''],
+  nodeTerrain:['野生节点 · 高度估算','Wild node · estimated height'],
+  meteorTerrain:['陨石中心 · 地形复算','Meteorite centre · terrain replay'],
+  puzzleTerrain:['谜题核心 · 地形复算','Puzzle master · terrain replay'],
+  slimeTerrain:['岛体基底高度范围','Range of island base heights'],
+  templeNode:['遗迹关联节点','Structure-associated node'],
+  altarGround:['祭坛地基核查','Altar foundation check'],
+  altarMaze:['地基合格 · 按存档样本排序','Suitable ground · ranked by save observations'],
+  landmark:['按地标生成条件复算','Landmark placement check'],
+  villageSeed:['按种子和群系推算的村庄起始区块','Village start chunk from seed and biome'],
+  rogueSeed:['按种子和群系推算，缺少入口地形核查数据','Seed and biome candidate. Entrance terrain data unavailable.'],
+  terrain:['按 25 种首区块情形的出现次数排序（地形估算）','Ranked by estimated frequency across 25 possible first chunks'],
+  observed:['按实机首处理区块对照排序','Ranked by in-game first-chunk replays'],
+  observedPartial:['按已确认的实机结果排序，部分顺序待核实','Ranked by confirmed in-game replays. Some orders remain unresolved.'],
+};
+
+export function createVerificationPanel(panel,view,{request,getWorld,getLanguage,markerName,markerIcon}) {
+  const closeButton=panel.querySelector('button.close'),list=panel.querySelector('ol');
+  const status=panel.querySelector('.verification-status'),target=panel.querySelector('.verification-target');
+  const cache=new Map();
+  let active,pending;
+
+  function position() {
+    if(!active)return;
+    const {x,y}=view.screen(active.anchor.x,active.anchor.z);
+    panel.hidden=x<0 || x>view.width || y<0 || y>view.height;
+    if(panel.hidden)return;
+
+    // CSS pixels, relative to the canvas and panel's common map container.
+    const edge=8, clearance=24; // Leave a gap around icons up to 32px wide.
+    const width=panel.offsetWidth;
+    let left=x+clearance, top, maxHeight=view.height-2*edge;
+    if(left+width>view.width-edge)left=x-clearance-width;
+    if(left>=edge) {
+      panel.style.maxHeight=maxHeight+'px';
+      top=y-panel.offsetHeight/2;
+    } else {
+      // On narrow maps neither side may fit. Keep the icon clear vertically.
+      const above=y-clearance-edge, below=view.height-y-clearance-edge;
+      maxHeight=Math.max(above,below,0);
+      panel.style.maxHeight=maxHeight+'px';
+      left=Math.min(view.width-edge-width,Math.max(edge,x-width/2));
+      top=below>=above?y+clearance:y-clearance-panel.offsetHeight;
+    }
+    top=Math.max(edge,Math.min(top,view.height-edge-panel.offsetHeight));
+    panel.style.transform='translate('+Math.round(left)+'px,'+Math.round(top)+'px)';
+  }
+  new ResizeObserver(position).observe(panel);
+
+  function overlay(points) {
+    view.verificationMarkers=points;
+    view.dirty=true;
+  }
+  function render() {
+    if(!active)return;
+    const zh=getLanguage()==='zh', {marker,result,error}=active;
+    closeButton.ariaLabel=zh?'关闭核查结果':'Close verification results';
+    target.textContent=markerName(marker)+' · '+mapCoordinateText(marker);
+    list.replaceChildren();
+    const displaced=[];
+    if(error)status.textContent=(zh?'核查失败：':'Verification failed: ')+error;
+    else if(result===null)status.textContent=zh?'当前数据包缺少该点的核查数据':'Point verification data is unavailable for this pack.';
+    else if(!result)status.textContent=zh?'正在核查…':'Checking…';
+    else {
+      status.textContent=(descriptions[result.basis]??descriptions.seed)[zh?0:1];
+      const hasCandidate=result.options.some(point=>point!==null);
+      for(const point of result.options) {
+        const item=document.createElement('li');
+        const row=document.createElement(point?'button':'span');
+        if(point) {
+          row.type='button';
+          const src=markerIcon(point);
+          if(src){const icon=document.createElement('img');icon.src=src;icon.alt='';row.append(icon);}
+          const name=document.createElement('span'),coords=document.createElement('span');
+          name.textContent=markerName(point);coords.textContent=mapCoordinateText(point);
+          if(point.yRange)coords.textContent+=' · Y '+point.yRange.join('–');
+          if(Number.isInteger(point.groundY))coords.textContent+=(zh?' · 约 Y ':' · approx. Y ')+point.groundY;
+          coords.className='verification-coordinates';row.append(name,coords);
+          row.title=zh?'在地图上定位':'Locate on map';
+          row.onclick=()=>{active.anchor=point;view.goto(point.x,point.z);};
+          if(active.mode==='STRUCTURE' && (point.x!==marker.x || point.z!==marker.z))displaced.push(point);
+        } else if(hasCandidate)row.textContent=zh?'概率不刷新':'May not generate';
+        else row.textContent=zh?'不刷新':'Does not generate';
+        item.append(row);list.append(item);
+      }
+    }
+    status.hidden=!status.textContent;
+    overlay(displaced);
+    position();
+  }
+  function close({cancel=false,focus=false}={}) {
+    if(cancel && pending){pending.controller.abort();pending=null;}
+    if(!active)return;
+    active=null;panel.hidden=true;list.replaceChildren();overlay([]);
+    if(focus)view.canvas.focus({preventScroll:true});
+  }
+  function reset() {close({cancel:true});cache.clear();}
+  async function open(marker) {
+    const world=getWorld(),mode=view.markerMode;
+    const key=JSON.stringify([String(world.seed),world.dimension,mode,marker.kind,marker.subtype,marker.id,marker.x,marker.y,marker.z,marker.source]);
+    if(pending && pending.key!==key){pending.controller.abort();pending=null;}
+    active={key,marker,anchor:marker,mode,result:cache.get(key)};
+    render();closeButton.focus({preventScroll:true});
+    if(active.result || pending?.key===key)return;
+    const controller=new AbortController();
+    pending={key,controller};
+    try {
+      const result=await verifyMapPoint(request,world,marker,mode,controller.signal);
+      if(controller.signal.aborted)return;
+      if(result)cache.set(key,result);
+      if(active?.key===key){active.result=result;render();}
+    } catch(error) {
+      if(!controller.signal.aborted && active?.key===key){active.error=error.message;render();}
+    } finally {
+      if(pending?.controller===controller)pending=null;
+    }
+  }
+  closeButton.onclick=()=>close({focus:true});
+  panel.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close({focus:true});}
+  });
+  return {open,close,reset,render,position};
+}

@@ -1,4 +1,4 @@
-import { biomeByIndex, biomeRegistry, markerTypeKey } from "./engine/catalog.js";
+import { biomeRegistry, markerTypeKey } from "./engine/catalog.js";
 import { resourceMatches } from "./engine/resources.js";
 import { drawResources, hitResource } from "./resource-view.js";
 import { clipBiomeQuery } from "./engine/biome-query.js";
@@ -7,10 +7,14 @@ import { GpuBiomeRenderer, gpuPalette } from './gpu-biome-renderer.js';
 import {trimMapTiles,releaseTileImage} from './map-memory.js';
 import {nextAllocatedWork} from './compute-allocation.js';
 import {canvasSize,deviceHints} from './device-budget.js';
-import {BiomeSelection,biomeRgb} from './biome-selection.js';
-import {refineBiomeTile} from './tile-refinement.js';
+import {BiomeSelection} from './biome-selection.js';
+import {addDirtyRegion,expandBiomePreview,refineBiomeTile} from './tile-refinement.js';
+function structureImage(images, marker) {
+  return images.get(`${marker.kind}:${marker.subtype}`) || images.get(marker.subtype) || images.get(marker.kind);
+}
+
 export class MapView {
-  constructor(canvas, { request, previewPolicy, refinementPolicy, onMove, onSelect, onViewport, onViewportChange, onError, onMapProgress, onGpuStatus }) {
+  constructor(canvas, { request, previewPolicy, refinementPolicy, onMove, onSelect, onContextMenu, onViewport, onViewportChange, onError, onMapProgress, onGpuStatus, onFreezeChange }) {
     Object.assign(this, {
       canvas,
       request,
@@ -18,11 +22,13 @@ export class MapView {
       refinementPolicy,
       onMove,
       onSelect,
+      onContextMenu,
       onViewport,
       onViewportChange,
       onError,
       onMapProgress,
       onGpuStatus,
+      onFreezeChange,
     });
     this.ctx = canvas.getContext("2d");
     this.paletteRevision=0;
@@ -45,6 +51,7 @@ export class MapView {
     this.images = new Map();
     this.generation = 0;
     this.active = true;
+    this.frozen = false;
     this.seed = "0";
     this.dimension = "end";
     this.showBiomes = true;
@@ -72,7 +79,7 @@ export class MapView {
       { passive: false },
     );
     canvas.addEventListener("pointerdown", (e) => {
-      if(this.suspended||this.pointers.size>=2)return;
+      if (this.suspended || this.pointers.size >= 2 || e.button > 0 || (e.pointerType === 'mouse' && e.ctrlKey)) return;
       canvas.focus();
       canvas.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -165,13 +172,17 @@ export class MapView {
     canvas.addEventListener('contextrestored',()=>{this.contextLost=false;this.resize();});
     canvas.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      const rect = canvas.getBoundingClientRect();
-      this.onSelect(
-        null,
-        this.world(e.clientX - rect.left, e.clientY - rect.top),
-      );
+      if (this.drag) this.drag.moved = true;
+      this.velocity = {x:0, z:0};
+      this.onContextMenu?.(e.clientX, e.clientY);
     });
     canvas.addEventListener("keydown", (e) => {
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        this.onContextMenu?.(rect.left + rect.width/2, rect.top + rect.height/2);
+        return;
+      }
       if (
         [
           "+",
@@ -283,13 +294,30 @@ export class MapView {
     this.dimension = dimension;
     this.generation++;
     this.cancelTiles();
-    if (!retain) {for(const tile of this.tiles.values())this.releaseTile(tile);this.tiles.clear();}
+    if (!retain) {for(const tile of this.tiles.values())this.releaseTile(tile);this.tiles.clear();this.recolorTiles();}
     this.pending.clear();
     this.failedTiles.clear();
     this.markers = [];
     this.resources = [];
     this.selected = null;
+    this.setFrozen(false);
     this.changed();
+  }
+  setFrozen(frozen) {
+    if (!!this.frozen === !!frozen) return;
+    this.frozen = !!frozen;
+    // Retain sample precedence as well as data: zooming must not reveal a
+    // different overlapping cached tile merely because the target step changed.
+    this.frozenStep = this.frozen ? this.step() : null;
+    if (this.frozen) {
+      this.cancelTiles();
+      clearTimeout(this.viewTimer);
+      this.viewportPending = true;
+      this.onMapProgress?.({remaining:0, previews:0});
+    }
+    this.onFreezeChange?.(this.frozen);
+    if (!this.frozen) this.changed();
+    this.dirty = true;
   }
   changed() {
     this.x = Math.max(-29999000, Math.min(29999000, this.x));
@@ -301,7 +329,7 @@ export class MapView {
   }
   scheduleViewport() {
     clearTimeout(this.viewTimer);
-    if(!this.suspended)this.viewTimer = setTimeout(() => {this.viewportPending=false;this.onViewport(this.bounds());}, 140);
+    if(!this.suspended&&!this.frozen)this.viewTimer = setTimeout(() => {this.viewportPending=false;this.onViewport(this.bounds());}, 140);
   }
   step() {
     return 2 ** Math.max(0, Math.min(8, Math.floor(Math.log2(1 / this.scale))));
@@ -319,7 +347,7 @@ export class MapView {
     return undefined;
   }
   biomeTiles() {
-    const current=this.step();
+    const current=this.frozen ? this.frozenStep : this.step();
     // Completed target tiles win. Until then, coarse previews cannot cover
     // finer cached samples from another zoom level, even when they arrive later.
     return [...this.tiles.values()].filter(t=>t.image||t.data).sort((a,b)=>
@@ -332,7 +360,7 @@ export class MapView {
     if(this.gpuRenderer?.active){
       try{
         if(this.gpuPaletteRevision!==(this.paletteRevision||0)){
-          this.gpuRenderer.setPalette(gpuPalette(biomeRegistry.indices,this.biomeSelection));this.gpuPaletteRevision=this.paletteRevision||0;
+          this.gpuRenderer.setPalette(this.tilePalette().bytes);this.gpuPaletteRevision=this.paletteRevision||0;
         }
         const surface=this.gpuRenderer.render(tiles,this);
         if(surface){c.drawImage(surface,0,0,this.width,this.height);return;}
@@ -351,17 +379,32 @@ export class MapView {
     }});
     this.gpuRenderer.setMode(this.suspended?'off':mode);this.gpuMode=mode;this.dirty=true;
   }
+  tilePalette(){
+    const revision=this.paletteRevision||0;
+    if(this.palette?.revision!==revision){
+      const bytes=gpuPalette(biomeRegistry.indices,this.biomeSelection);
+      this.palette={revision,bytes,colors:new Uint32Array(bytes.buffer)};
+    }
+    return this.palette;
+  }
   prepareTileImage(tile){
     if(!tile.data||!tile.query)return tile.image;
     if(!tile.image){tile.image=document.createElement('canvas');tile.image.width=tile.image.height=128*tile.step/tile.query.step;tile.imageVersion=undefined;}
-    if(tile.imageVersion===(this.paletteRevision||0))return tile.image;
-    const q=tile.query,c=tile.image.getContext('2d'),pixels=c.createImageData(q.width,q.height);
-    for(let i=0;i<tile.data.length;i++){
-      const rgb=biomeRgb(biomeByIndex(tile.data[i]),this.biomeSelection);
-      pixels.data[i*4]=rgb>>16;pixels.data[i*4+1]=(rgb>>8)&255;pixels.data[i*4+2]=rgb&255;pixels.data[i*4+3]=255;
+    const q=tile.query,revision=this.paletteRevision||0;
+    const regions=tile.imageVersion===revision?tile.imageDirty:[{x:0,y:0,width:q.width,height:q.height}];
+    if(!regions?.length)return tile.image;
+    const c=tile.image.getContext('2d'),{colors}=this.tilePalette();
+    const left=(q.x-tile.tx*128*tile.step)/q.step,top=(q.z-tile.tz*128*tile.step)/q.step;
+    for(const {x,y,width,height} of regions){
+      const pixels=c.createImageData(width,height);
+      const rgba=new Uint32Array(pixels.data.buffer,pixels.data.byteOffset,width*height);
+      for(let row=0;row<height;row++){
+        let src=(y+row)*q.width+x,dst=row*width;
+        for(let col=0;col<width;col++)rgba[dst++]=colors[tile.data[src++]];
+      }
+      c.putImageData(pixels,left+x,top+y);
     }
-    c.putImageData(pixels,(q.x-tile.tx*128*tile.step)/q.step,(q.z-tile.tz*128*tile.step)/q.step);
-    tile.imageVersion=this.paletteRevision||0;return tile.image;
+    tile.imageDirty=undefined;tile.imageVersion=revision;return tile.image;
   }
   isFullyLoaded() {
     if (!this.showBiomes) return true;
@@ -397,7 +440,7 @@ export class MapView {
       ...deviceHints(),release:tile=>this.releaseTile(tile)});
   }
   ensureTiles() {
-    if(this.suspended)return;
+    if(this.suspended||this.frozen)return;
     if (!this.showBiomes || !this.width) {this.cancelTiles();this.onMapProgress?.({remaining:0,previews:0});return;}
     const step = this.step(),
       size = 128 * step,
@@ -437,7 +480,7 @@ export class MapView {
         )
           todo.push({ tx, tz, key, workClass:tile?.preview?'refine':'coverage',preview:this.progressive && this.previewPolicy?.(this.dimension,step)!==false && !tile && !failure && step<256 });
       }
-    this.onMapProgress?.({remaining,previews,failed});
+    this.onMapProgress?.({total:visible.size,remaining,previews,failed});
     todo.sort(
       (a, b) =>
         Number(b.preview)-Number(a.preview) ||
@@ -469,29 +512,33 @@ export class MapView {
       const bounded=!preview&&this.refinementPolicy?.(this.dimension,step);
       const options={signal:controller.signal,priority:bounded?2:0,workClass:bounded?'refine':workClass};
       const previous=this.tiles.get(key);
-      let initial;
-      if(bounded&&clipped&&previous?.data){
-        const q=clipped.query,p=previous.query;initial=new Uint16Array(q.width*q.height);
-        for(let y=0;y<q.height;y++)for(let x=0;x<q.width;x++)
-          initial[y*q.width+x]=previous.data[Math.floor((q.z+y*q.step-p.z)/p.step)*p.width+Math.floor((q.x+x*q.step-p.x)/p.step)];
-      }
-      const sample=clipped?(bounded?refineBiomeTile(this.request,clipped.query,options,{initial,onProgress:data=>{
-        if(!initial||generation!==this.generation||controller.signal.aborted)return;
-        const old=this.tiles.get(key);if(old)this.releaseTile(old);
-        this.tiles.set(key,{data,tx,tz,step,query:clipped.query,preview:true});this.dirty=true;
-      }}):this.request("sampleBiomes",clipped.query,options)):Promise.resolve(null);
+      const target=bounded&&clipped&&previous?.data?expandBiomePreview(previous,clipped.query):undefined;
+      let partial=target && target===previous?.data ? previous : null;
+      const sample=clipped?(bounded?refineBiomeTile(this.request,clipped.query,options,{
+        target,size:32,smallBlocks:()=>this.viewportPending||this.drag||this.pinch,
+        onProgress:(data,region)=>{
+          if(!target||generation!==this.generation||controller.signal.aborted)return;
+          if(!partial){
+            this.releaseTile(previous);
+            partial={data,tx,tz,step,query:clipped.query,preview:true};
+            this.tiles.set(key,partial);
+          }
+          if(partial.image)addDirtyRegion(partial.imageDirty??=[],region);
+          this.gpuRenderer?.markDirty(partial,region);
+          this.dirty=true;
+        }
+      }):this.request("sampleBiomes",clipped.query,options)):Promise.resolve(null);
       sample
         .then((data) => {
           if (generation !== this.generation || controller.signal.aborted) return;
-          let image = null;
-          if (data && !this.suspended && !this.gpuRenderer?.active) {
-            image = document.createElement("canvas");
-            image.width = image.height = sampleSize;
+          if(partial && data){
+            partial.preview=false;
+          } else {
+            const tile={data,tx,tz,step,query:clipped?.query,preview:!!preview && (data!==null || !clipped)};
+            if(!this.suspended&&!this.gpuRenderer?.active)this.prepareTileImage(tile);
+            const old=this.tiles.get(key);if(old)this.releaseTile(old);
+            this.tiles.set(key,tile);
           }
-          const tile={image,data,tx,tz,step,query:clipped?.query,preview:!!preview && (data!==null || !clipped)};
-          if(!this.suspended&&!this.gpuRenderer?.active)this.prepareTileImage(tile);
-          const previous=this.tiles.get(key);if(previous)this.releaseTile(previous);
-          this.tiles.set(key,tile);
           this.failedTiles.delete(key);
           this.trimTiles(visible,b);
           this.dirty = true;
@@ -533,6 +580,21 @@ export class MapView {
   visibleResources() {
     return this.resources.filter(d=>resourceMatches(d,this.resourceFilter));
   }
+  contextMarkerAt(point) {
+    if (this.markerMode === 'ORES') return hitResource(this, point);
+    if (this.markerMode !== 'STRUCTURE' || !this.showStructures) return null;
+    const cursor = this.screen(point.x, point.z);
+    // Draw order decides which icon is on top where markers overlap.
+    return this.visibleMarkers().reverse().find(marker => {
+      const p = this.screen(marker.x, marker.z);
+      if (p.x < -20 || p.y < -20 || p.x > this.width+20 || p.y > this.height+20) return false;
+      const image = structureImage(this.images, marker);
+      const loaded = image?.complete && image.naturalWidth;
+      const width = loaded ? image.naturalWidth : 10, height = loaded ? image.naturalHeight : 10;
+      const left = Math.round(p.x) - (width >> 1), top = Math.round(p.y) - (height >> 1);
+      return cursor.x >= left && cursor.x < left+width && cursor.y >= top && cursor.y < top+height;
+    }) ?? null;
+  }
   select(point) {
     if(this.markerMode !== "STRUCTURE") {
       this.selected=hitResource(this,point);this.dirty=true;this.onSelect(this.selected,point);return;
@@ -556,8 +618,10 @@ export class MapView {
     if(this.resizePending){this.resizePending=false;this.resize();}
     const dt = Math.min(3, (time - this.lastFrame) / 16.667 || 1);
     this.lastFrame = time;
-    if (Math.abs(this.scale - this.targetScale) > 1e-7) {
+    if (this.scale !== this.targetScale) {
       this.scale += (this.targetScale - this.scale) * (1 - 2 ** -dt);
+      // step() uses floor(log2(1/scale)). Finish on the exact zoom boundary from either direction.
+      if (Math.abs(this.scale - this.targetScale) <= 1e-7) this.scale = this.targetScale;
       if (this.zoomAnchor) {
         const a = this.zoomAnchor;
         this.x = a.world.x - (a.x - this.width / 2) / this.scale;
@@ -598,8 +662,11 @@ export class MapView {
     c.moveTo(origin.x, origin.y - 5);
     c.lineTo(origin.x, origin.y + 5);
     c.stroke();
-    if (this.showStructures && this.markerMode === "STRUCTURE")
-      for (const m of this.visibleMarkers()) {
+    if (this.showStructures && this.markerMode === "STRUCTURE") {
+      const markers=this.visibleMarkers(), ordinaryCount=markers.length;
+      if(this.verificationMarkers?.length)markers.push(...this.verificationMarkers);
+      for (let i=0;i<markers.length;i++) {
+        const m=markers[i];
         const p = this.screen(m.x, m.z);
         if (
           p.x < -20 ||
@@ -608,7 +675,7 @@ export class MapView {
           p.y > this.height + 20
         )
           continue;
-        const image = this.images.get(`${m.kind}:${m.subtype}`) || this.images.get(m.subtype) || this.images.get(m.kind);
+        const image = structureImage(this.images, m);
         c.imageSmoothingEnabled = false;
         if (image?.complete && image.naturalWidth)
           c.drawImage(image, Math.round(p.x) - (image.naturalWidth >> 1), Math.round(p.y) - (image.naturalHeight >> 1), image.naturalWidth, image.naturalHeight);
@@ -619,12 +686,19 @@ export class MapView {
           c.fillRect(p.x - 5, p.y - 5, 10, 10);
           c.strokeRect(p.x - 5, p.y - 5, 10, 10);
         }
+        if (i>=ordinaryCount) {
+          const w=image?.naturalWidth || 10,h=image?.naturalHeight || 10;
+          c.strokeStyle='#53acff';
+          c.lineWidth=2;
+          c.strokeRect(Math.round(p.x)-(w>>1)-2,Math.round(p.y)-(h>>1)-2,w+4,h+4);
+        }
         if (this.selected === m) {
           c.strokeStyle = "#f4d968";
           c.lineWidth = 2;
           c.strokeRect(p.x - 12, p.y - 12, 24, 24);
         }
       }
+    }
     const ideal = 200 / this.scale,
       power = 10 ** Math.floor(Math.log10(ideal));
     let unit = power;

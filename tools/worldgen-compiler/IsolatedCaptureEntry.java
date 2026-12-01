@@ -6,7 +6,7 @@ import java.util.Properties;
 /** Stable entry; every helper uses an immutable archive and an isolated loader. */
 public final class IsolatedCaptureEntry {
     public static void agentmain(String config,Instrumentation instrumentation) throws Exception {
-        Properties options=new Properties();try(java.io.InputStream in=Files.newInputStream(Paths.get(config))){options.load(in);}
+        Properties options=new Properties();try(java.io.Reader in=Files.newBufferedReader(Paths.get(config),StandardCharsets.UTF_8)){options.load(in);}
         Path output=Paths.get(options.getProperty("output"));Files.createDirectories(output);
         URL helper=Paths.get(options.getProperty("helper")).toUri().toURL();
         String mode=options.getProperty("mode","observed");

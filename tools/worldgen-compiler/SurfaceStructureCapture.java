@@ -50,6 +50,7 @@ final class SurfaceStructureCapture {
         Class<?> rogue=loader.loadClass("greymerk.roguelike.config.RogueConfig");
         Object resolver=field(loader.loadClass("greymerk.roguelike.dungeon.Dungeon"),"settingsResolver"),defaultSettings=field(resolver,"base");
         Map<String,Object> r=map("natural",invoke(rogue,"getBoolean",field(rogue,"DONATURALSPAWN")),"novelty",invoke(rogue,"getBoolean",field(rogue,"DONOVELTYSPAWN")),
+            "lowerLimit",invoke(rogue,"getInt",field(rogue,"LOWERLIMIT")),"upperLimit",invoke(rogue,"getInt",field(rogue,"UPPERLIMIT")),
             "frequency",invoke(rogue,"getInt",field(rogue,"SPAWNFREQUENCY")),"blacklist",invoke(rogue,"getIntList",field(rogue,"DIMENSIONBL")),"whitelist",invoke(rogue,"getIntList",field(rogue,"DIMENSIONWL")),"base",setting(defaultSettings,defaultSettings));
         List<Object> builtin=new ArrayList<>(),custom=new ArrayList<>();r.put("builtin",builtin);r.put("custom",custom);
         Class<?> settings=loader.loadClass("greymerk.roguelike.dungeon.settings.DungeonSettings");

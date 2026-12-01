@@ -1,0 +1,25 @@
+// GTNH 2.9.2, GT 5.09.54.277. Ordered Overworld WorldgenQuery; height bounds cross-checked
+// against GT NEI Ore Plugin. Primary material IDs seed the placement draw.
+export const oreHeightLayers = [
+  { id: 'ore.mix.lignite', weight: 160, size: 32, minY: 80, maxY: 210, primary: 538 },
+  { id: 'ore.mix.coal', weight: 80, size: 32, minY: 30, maxY: 80, primary: 535 },
+  { id: 'ore.mix.magnetite', weight: 160, size: 32, minY: 60, maxY: 180, primary: 870 },
+  { id: 'ore.mix.gold', weight: 160, size: 32, minY: 30, maxY: 60, primary: 870 },
+  { id: 'ore.mix.iron', weight: 120, size: 24, minY: 10, maxY: 40, primary: 930 },
+  { id: 'ore.mix.cassiterite', weight: 50, size: 24, minY: 60, maxY: 220, primary: 57 },
+  { id: 'ore.mix.copper', weight: 80, size: 24, minY: 5, maxY: 60, primary: 855 },
+  { id: 'ore.mix.salts', weight: 50, size: 24, minY: 50, maxY: 70, primary: 944 },
+  { id: 'ore.mix.redstone', weight: 60, size: 24, minY: 5, maxY: 40, primary: 810 },
+  { id: 'ore.mix.soapstone', weight: 40, size: 16, minY: 20, maxY: 50, primary: 877 },
+  { id: 'ore.mix.manganese', weight: 20, size: 16, minY: 20, maxY: 30, primary: 831 },
+  { id: 'ore.mix.diamond', weight: 40, size: 16, minY: 5, maxY: 20, primary: 865 },
+  { id: 'ore.mix.apatite', weight: 60, size: 16, minY: 40, maxY: 60, primary: 530 },
+  { id: 'ore.mix.lapis', weight: 40, size: 16, minY: 20, maxY: 50, primary: 524 },
+  { id: 'ore.mix.oilsand', weight: 40, size: 16, minY: 50, maxY: 80, primary: 878 },
+  { id: 'ore.mix.coppertin', weight: 80, size: 24, minY: 80, maxY: 200, primary: 855 },
+  { id: 'ore.mix.mineralsand', weight: 80, size: 24, minY: 50, maxY: 60, primary: 935 },
+  { id: 'ore.mix.garnettin', weight: 80, size: 24, minY: 50, maxY: 60, primary: 937 },
+  { id: 'ore.mix.kaolinitezeolite', weight: 60, size: 16, minY: 50, maxY: 70, primary: 929 },
+  { id: 'ore.mix.mica', weight: 20, size: 16, minY: 20, maxY: 40, primary: 924 },
+  { id: 'ore.mix.dolomite', weight: 40, size: 24, minY: 150, maxY: 200, primary: 914 },
+];

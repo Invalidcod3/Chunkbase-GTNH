@@ -1,0 +1,254 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFile} from 'node:fs/promises';
+import {collectStagedStructureView,collectStructureView} from '../dist/engine/structure-query.js';
+import {collectDungeonView,DUNGEON_KIND} from '../dist/engine/dungeon-query.js';
+import {collectResourceView} from '../dist/engine/resource-query.js';
+import {includeSavedSpawn,matchingSavedSpawn} from '../dist/saved-spawn.js';
+import {createStructureRegionCache, createResourceRegionCache} from '../dist/structure-region-cache.js';
+
+const app=await readFile(new URL('../dist/app.js',import.meta.url),'utf8');
+const appRequest=app.slice(app.indexOf('async function request('),app.indexOf('const view = new MapView'));
+function setup(predict){
+  const state={config:{},savedSpawn:null,view:{filtered:new Set()},worldRevision:0,regionWorldRevision:0,includeSavedSpawn,matchingSavedSpawn,
+    structureRegions:createStructureRegionCache(),resourceRegions:createResourceRegionCache(),workerClient:{request:predict}};
+  vm.createContext(state);vm.runInContext(appRequest,state);
+  return state;
+}
+const query={dimension:'overworld',seed:'-9223372036854775807',bounds:{minX:-1024,minZ:-1024,maxX:1024,maxZ:1024}};
+const viewport={viewportStructure:true};
+async function runView(request,base){
+  const scan=(action,q,options)=>request(action,q,{...options,...viewport});
+  const terrain=await collectStagedStructureView(scan,{...base,excludedKinds:[DUNGEON_KIND]},{centreFirst:true,concurrency:4});
+  const dungeons=await collectDungeonView(scan,base);
+  return [...terrain.items,...dungeons.items];
+}
+test('revisiting and panning reuse completed seed, terrain and dungeon regions including empty ones',async()=>{
+  const calls=[];
+  const predict=async(action,q)=>{
+    const {minX:x,minZ:z}=q.bounds;
+    const group=q.structureGroup||'terrain';
+    calls.push(group);
+    return z<0?[]:[{kind:group==='dungeons'?DUNGEON_KIND:group,subtype:'a',x,z},{kind:group==='dungeons'?DUNGEON_KIND:group,subtype:'b',x,z}];
+  };
+  const {request}=setup(predict);
+  const cold=await runView(request,query);assert.equal(calls.length,132);
+  calls.length=0;
+  assert.deepEqual(await runView(request,query),cold);assert.equal(calls.length,0);
+  const moved={...query,bounds:{...query.bounds,minX:-960,maxX:1088}};
+  const pan=await runView(request,moved);
+  assert.deepEqual(['seed','terrain','dungeons'].map(group=>calls.filter(c=>c===group).length),[4,16,16]);
+  assert.deepEqual(pan,await runView(predict,moved));
+});
+
+test('world, seed, dimension, generation settings, groups, subtypes and exact bounds isolate predictions',async()=>{
+  let calls=0;
+  const state=setup(async()=>[{kind:'LANDMARK',x:0,z:0,id:++calls}]);
+  const predict=async(q={})=>(await state.request('predictStructures',{...query,...q},viewport))[0].id;
+  assert.equal(await predict(),1);
+  assert.equal(await predict(),1);
+  assert.equal(await predict({seed:'-9223372036854775806'}),2);
+  assert.equal(await predict({dimension:'end'}),3);
+  assert.equal(await predict({bounds:{...query.bounds,minX:-1023}}),4);
+  assert.equal(await predict({structureGroup:'seed'}),5);
+  assert.equal(await predict({excludedKinds:['ROGUELIKE_DUNGEON_DESERT','VILLAGE']}),6);
+  assert.equal(await predict({excludedKinds:['VILLAGE','ROGUELIKE_DUNGEON_DESERT']}),6);
+  assert.equal(await predict({excludedKinds:['ROGUELIKE_DUNGEON_JUNGLE','VILLAGE']}),7);
+  state.config={...state.config,overworldGenerator:'rwg-alpha'};
+  assert.equal(await predict(),8);
+  state.worldRevision++;
+  assert.equal(await predict(),8);
+  state.regionWorldRevision++;
+  assert.equal(await predict(),9);
+  await state.request('retryPacks',{});
+  assert.equal(await predict(),11);
+});
+
+test('spawn replacement uses the current record and resource and export requests still reach the worker',async()=>{
+  const original={kind:'WORLD_SPAWN',x:0,z:0};
+  let calls=0;
+  const state=setup(async()=>{calls++;return [original];});
+  const predict=()=>state.request('predictStructures',query,viewport);
+  assert.deepEqual(await predict(),[original]);
+  for(const x of [41,81]){
+    state.savedSpawn={...original,seed:query.seed,x};
+    assert.deepEqual(await predict(),[state.savedSpawn]);
+  }
+  state.savedSpawn=null;
+  assert.deepEqual(await predict(),[original]);assert.equal(calls,1);
+  await state.request('predictStructures',query,{priority:2});
+  await state.request('predictStructures',query,{priority:2});
+  await state.request('predictResources',query,viewport);
+  await state.request('predictResources',query,viewport);
+  assert.equal(calls,5);
+});
+
+test('truncating a view preserves the complete provider batch for a later larger limit',async()=>{
+  let calls=0;
+  const expected=Array.from({length:8},(_,x)=>({kind:'VILLAGE',x,z:0}));
+  const state=setup(async()=>{calls++;return expected;});
+  const q={...query,bounds:{minX:0,minZ:0,maxX:256,maxZ:256}};
+  const request=(action,batch,options)=>state.request(action,batch,{...options,...viewport});
+  assert.deepEqual(await collectStructureView(request,q,{limit:2}),{items:expected.slice(0,2),truncated:true});
+  assert.deepEqual(await collectStructureView(request,q,{limit:8}),{items:expected,truncated:false});
+  assert.equal(calls,1);
+});
+
+test('resource layers reuse raw batches after filtering, truncation and switching layers', async () => {
+  const calls = [];
+  const state = setup(async (action, q) => {
+    const x = q.bounds.minX;
+    calls.push([q.mode, x]);
+    if (q.mode === 'FLUID') return [{kind:'FLUID_FIELD', id:'oil', x, z:0, amounts:Array(64).fill(125)}];
+    return {items:['iron', 'copper'].map((id, i) => ({kind:'ORE_VEIN', id, x:x+8+i*48, z:8}))};
+  });
+  const scan = (action, q) => state.request(action, q, {viewportResource:true});
+  const q = {...query, bounds:{minX:0, minZ:0, maxX:2048, maxZ:256}, mode:'ORES', includeTerrainStatus:true};
+  const limited = await collectResourceView(scan, q, {limit:1});
+  assert.equal(limited.truncated, true);
+  assert.deepEqual(limited.items.map(r => r.id), ['iron']);
+  const copper = await collectResourceView(scan, q, {select:items => items.filter(r => r.id === 'copper')});
+  assert.deepEqual(copper.items.map(r => r.x), [56, 1080]);
+  const fluidQuery = {...q, mode:'FLUID', includeTerrainStatus:false};
+  const fluid = await collectResourceView(scan, fluidQuery);
+  assert.deepEqual(fluid.items.map(r => r.amounts), [Array(64).fill(125), Array(64).fill(125)]);
+  const all = await collectResourceView(scan, q);
+  assert.deepEqual(all.items.map(r => r.id), ['iron', 'copper', 'iron', 'copper']);
+  assert.deepEqual(await collectResourceView(scan, fluidQuery), fluid);
+  assert.deepEqual(calls, [['ORES',0], ['ORES',1024], ['FLUID',0], ['FLUID',1024]]);
+});
+
+test('resource cache retries unavailable providers and isolates status, seed, dimension, settings and pack reloads', async () => {
+  const replies = [null, {items:[], terrainFallback:'biome-provider'}, {items:[], terrainFallback:'ore-table'}];
+  let calls = 0;
+  const state = setup(async (action, q) => {
+    if (action === 'retryPacks') return;
+    calls++;
+    return replies.length ? replies.shift() : q.includeTerrainStatus ? {items:[]} : [];
+  });
+  const scan = (overrides = {}) => state.request('predictResources',
+    {...query, mode:'ORES', includeTerrainStatus:true, ...overrides}, {viewportResource:true});
+  assert.equal(await scan(), null);
+  assert.equal((await scan()).terrainFallback, 'biome-provider');
+  assert.equal((await scan()).terrainFallback, 'ore-table');
+  assert.equal((await scan()).terrainFallback, 'ore-table');
+  assert.deepEqual(await scan({includeTerrainStatus:false}), []);
+  await scan({dimension:'nether'});
+  await scan({seed:'7'});
+  assert.equal(calls, 6);
+  state.config = {...state.config, oreTerrainCheck:false};
+  await scan();
+  state.regionWorldRevision++;
+  await scan();
+  await state.request('retryPacks', {});
+  await scan();
+  assert.equal(calls, 9);
+});
+
+test('a fluid field that exceeds the resource byte budget is recomputed', async () => {
+  const cache = createResourceRegionCache({maxBytes:1024});
+  let calls = 0;
+  const q = {...query, mode:'FLUID'};
+  const scan = () => cache.predict(1, q, null, () => {
+    calls++;
+    return [0,128].map(x => ({kind:'FLUID_FIELD', x, z:0, amounts:Array(64).fill(125)}));
+  });
+  await scan();
+  await scan();
+  assert.equal(calls, 2);
+});
+
+test('retry failed, malformed and cancelled batches and ignore old results after a cache reset',async()=>{
+  const cache=createStructureRegionCache(),controller=new AbortController();
+  const run=(fn,signal)=>cache.predict(1,query,signal,fn);
+  await assert.rejects(run(async()=>{throw Error('failed');}),/failed/);
+  assert.equal(await run(async()=>null),null);
+  assert.deepEqual(await run(async()=>[null]),[null]);
+  const partial=Object.assign([],{truncated:true});
+  assert.equal(await run(async()=>partial),partial);
+  let finish;
+  const pending=run(()=>new Promise(resolve=>finish=resolve),controller.signal);
+  controller.abort();finish([]);
+  await assert.rejects(pending,/CANCELLED/);
+  const old=run(()=>new Promise(resolve=>finish=resolve));
+  cache.clear();
+  const fresh=[{kind:'VILLAGE',x:0,z:0}];
+  assert.equal(await run(()=>fresh),fresh);
+  finish([]);
+  await old;
+  assert.equal(await run(assert.fail),fresh);
+  await assert.rejects(run(assert.fail,controller.signal),/CANCELLED/);
+});
+
+test('LRU bounds both the number of empty regions and the number of retained markers',async()=>{
+  const cache=createStructureRegionCache({maxRegions:2,maxMarkers:3});
+  const calls=[];
+  const run=(x,n)=>cache.predict(1,{...query,bounds:{minX:x,maxX:x+1,minZ:0,maxZ:1}},null,()=>{
+    calls.push(x);return Array.from({length:n},(_,y)=>({kind:'VILLAGE',x,y,z:0}));
+  });
+  await run(0,0);await run(1,0);await run(0,0);await run(2,0);await run(1,0);
+  assert.deepEqual(calls,[0,1,2,1]);
+  await run(3,2);await run(4,2);await run(3,2);
+  assert.deepEqual(calls.slice(-3),[3,4,3]);
+  await run(5,4);await run(5,4);await run(3,2);
+  assert.deepEqual(calls.slice(-3),[3,5,5]);
+});
+
+test('byte budget includes marker contents and filter keys even for an empty result',async()=>{
+  const cache=createStructureRegionCache({maxBytes:2048});
+  const calls=[];
+  const run=(x,source,excludedKinds=[])=>cache.predict(1,{...query,excludedKinds,bounds:{minX:x,minZ:0,maxX:x+1,maxZ:1}},null,()=>{
+    calls.push(x);return source?[{kind:'VILLAGE',x,z:0,source}]:[];
+  });
+  const medium='x'.repeat(600),large='x'.repeat(2048);
+  await run(1,medium);await run(1,medium);await run(2,medium);await run(1,medium);
+  assert.deepEqual(calls,[1,2,1]);
+  await run(3,large);await run(3,large);
+  await run(4,'',[large]);await run(4,'',[large]);await run(1,medium);
+  assert.deepEqual(calls,[1,2,1,3,3,4,4]);
+});
+
+test('a long run of cache hits lets the browser deliver cancellation',async t=>{
+  let now=0;
+  t.mock.method(performance,'now',()=>now);
+  const cache=createStructureRegionCache(),controller=new AbortController();
+  await cache.predict(1,query,controller.signal,()=>[]);
+  setTimeout(()=>controller.abort(),0);now=30;
+  await assert.rejects(cache.predict(1,query,controller.signal,assert.fail),/CANCELLED/);
+});
+
+function setupViewport(predict,onCount,toast=assert.fail){
+  const state=setup(predict);
+  Object.assign(state,{seed:query.seed,dimension:'overworld',structureRevision:0,markerController:null,loadedBounds:null,resourcesTruncated:false,
+    structuresTruncated:false,language:'zh',AbortController,Date:{now:()=>100},collectStructureView,collectDungeonView,DUNGEON_KIND,
+    kinds:{},markerTypeKey:m=>m.kind,$:()=>({}),renderFilters(){},toast,updateCount:()=>onCount(state.view.markers)});
+  Object.assign(state.view,{showStructures:true,markerMode:'STRUCTURE'});
+  const scans=app.slice(app.indexOf('function invalidateMarkers('),app.indexOf('function renderFilters('));
+  vm.runInContext(scans,state);
+  return state;
+}
+test('an entirely cached viewport publishes each phase immediately and finishes without redrawing for every region',async()=>{
+  const draws=[];
+  const state=setupViewport(async(action,q)=>[{kind:q.structureGroup==='dungeons'?DUNGEON_KIND:'VILLAGE',x:q.bounds.minX,z:q.bounds.minZ}],
+    markers=>draws.push(markers.length));
+  await state.refreshStructures(query.bounds);
+  draws.length=0;
+  await state.refreshStructures(query.bounds);
+  assert.deepEqual(draws,[1,4,5,68]);
+  assert.equal(state.view.markers.length,68);
+});
+
+test('a failed dungeon batch preserves every completed marker even between display updates',async()=>{
+  const messages=[];
+  let dungeonCalls=0;
+  const state=setupViewport(async(action,q)=>{
+    const dungeon=q.structureGroup==='dungeons';
+    if(dungeon&&++dungeonCalls===3)throw Error('Cave failed');
+    return [{kind:dungeon?DUNGEON_KIND:'VILLAGE',x:q.bounds.minX,z:q.bounds.minZ}];
+  },()=>{},message=>messages.push(message));
+  await state.refreshStructures(query.bounds);
+  assert.deepEqual(messages,['Cave failed']);assert.equal(state.loadedBounds,null);
+  assert.equal(state.view.markers.length,6);
+  assert.equal(state.view.markers.filter(m=>m.kind===DUNGEON_KIND).length,2);
+});

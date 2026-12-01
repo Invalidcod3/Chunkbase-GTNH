@@ -1,19 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MapView} from '../dist/map.js';
+import {biomeRegistry} from '../dist/engine/catalog.js';
 
 function setup(t,dimension='overworld') {
-  const previous=globalThis.document,images=[],queries=[],progress=[];
-  globalThis.document={createElement:()=>{const canvas={getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}})};images.push(canvas);return canvas;}};
+  const previous=globalThis.document,images=[],queries=[],progress=[],paints=[];
+  globalThis.document={createElement:()=>{const canvas={getContext:()=>({createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData(image,x,y){paints.push({image,x,y});}})};images.push(canvas);return canvas;}};
   t.after(()=>{globalThis.document=previous;});
   const map=Object.assign(Object.create(MapView.prototype),{dimension,seed:'0',progressive:true,showBiomes:true,width:128,height:128,scale:.25,x:256,z:256,generation:1,tiles:new Map(),pending:new Set(),failedTiles:new Map(),markers:[],resources:[],bounds:()=>({minX:0,minZ:0,maxX:512,maxZ:512}),onMapProgress:value=>progress.push(value),onError:error=>{throw error;},request:async(action,q)=>{queries.push(q);return new Uint16Array(q.width*q.height).fill(q.step===4?1:0);}});
-  return {map,queries,images,progress};
+  return {map,queries,images,progress,paints};
 }
 const settle=async map=>{while(map.pending.size)await new Promise(setImmediate);};
 
 test('bounded refinement paints completed regions while retaining preview status until the final block',async t=>{
   const {map,images}=setup(t);map.ensureTiles();await settle(map);
-  map.refinementPolicy=()=>true;const jobs=[];
+  map.refinementPolicy=()=>true;map.viewportPending=true;const jobs=[];
   map.request=(action,q,options)=>new Promise(resolve=>jobs.push({q,options,resolve}));
   map.ensureTiles();assert.equal(jobs.length,1);assert.equal(jobs[0].q.width,16);assert.equal(jobs[0].options.priority,2);
   jobs[0].resolve(new Uint16Array(256).fill(1));await new Promise(setImmediate);
@@ -23,6 +24,79 @@ test('bounded refinement paints completed regions while retaining preview status
   assert.equal(jobs.length,64);assert.equal(map.isFullyLoaded(),true);assert.equal(map.biomeAt(400,400),1);
   assert.equal(images.length,imageCount,'finishing a background batch must not recreate drawing storage');
   map.suspended=false;map.ensureTiles();assert.equal(jobs.length,64,'resume reuses completed samples');
+});
+
+test('refinement retains one canvas and paints only newly completed samples between frames',async t=>{
+  const {map,paints}=setup(t);
+  map.ensureTiles();await settle(map);
+  map.refinementPolicy=()=>true;map.viewportPending=true;
+  let job;
+  const samples=[];
+  map.request=(action,q)=>new Promise(resolve=>{job={q,resolve};});
+  const finish=async id=>{
+    samples.push({...job.q,id});
+    job.resolve(new Uint16Array(job.q.width*job.q.height).fill(id));await new Promise(setImmediate);
+  };
+  const draw=()=>map.drawBiomes({drawImage(){}});
+  map.ensureTiles();await finish(1);draw();
+  const partial=map.tiles.get('4:0:0'),image=partial.image;
+  paints.length=0;
+  await finish(2);await finish(3);
+  assert.equal(paints.length,0,'paint is deferred to the next draw');
+  draw();
+  assert.equal(map.tiles.get('4:0:0').image,image,'the same canvas survives every block');
+  assert.equal(paints.reduce((sum,p)=>sum+p.image.width*p.image.height,0),512);
+  for(const {x,y,image:patch} of paints){
+    assert.ok(patch.width<128 && patch.height<128);
+    for(let dy=0;dy<patch.height;dy++)for(let dx=0;dx<patch.width;dx++){
+      const wx=(x+dx)*4,wz=(y+dy)*4;
+      const block=samples.find(b=>wx>=b.x && wx<b.x+b.width*b.step && wz>=b.z && wz<b.z+b.height*b.step);
+      assert.ok(block && block.id>=2,'patch stays inside newly refined blocks');
+      const rgb=parseInt(biomeRegistry.at(block.id).color.slice(1),16),pos=4*(dy*patch.width+dx);
+      assert.deepEqual([...patch.data.subarray(pos,pos+4)],[rgb>>16,(rgb>>8)&255,rgb&255,255]);
+    }
+  }
+  map.recolorTiles();draw();
+  assert.equal(paints.at(-1).image.width,128);assert.equal(paints.at(-1).image.height,128);
+  map.viewportPending=false;
+  while(map.pending.size)await finish(4);
+  draw();assert.equal(map.tiles.get('4:0:0'),partial);assert.equal(partial.image,image);
+  assert.equal(map.isFullyLoaded(),true);
+});
+
+test('settled refinement batches return to small requests when the viewport starts moving',async t=>{
+  const {map}=setup(t);map.ensureTiles();await settle(map);map.refinementPolicy=()=>true;
+  const widths=[],visits=new Uint8Array(128*128);let job;
+  map.request=(action,q)=>new Promise(resolve=>{
+    widths.push(q.width);job={q,resolve};
+    for(let y=0;y<q.height;y++)for(let x=0;x<q.width;x++)visits[(q.z/q.step+y)*128+q.x/q.step+x]++;
+  });
+  map.ensureTiles();assert.equal(job.q.width,32);assert.equal(job.q.height,32);
+  map.viewportPending=true;
+  job.resolve(new Uint16Array(1024));await new Promise(setImmediate);
+  assert.equal(job.q.width,16);assert.equal(job.q.height,16);
+  map.viewportPending=false;
+  while(map.pending.size){job.resolve(new Uint16Array(job.q.width*job.q.height));await new Promise(setImmediate);}
+  assert.equal(widths.filter(w=>w===16).length,4);assert.equal(widths.filter(w=>w===32).length,15);
+  assert.ok(visits.every(count=>count===1));
+  assert.equal(map.isFullyLoaded(),true);
+});
+
+test('unrefined border pixels use the nearest valid preview column after clipping',async t=>{
+  const {map}=setup(t);
+  map.bounds=()=>({minX:-30000000,minZ:0,maxX:-29999616,maxZ:512});
+  map.request=async(_action,q)=>Uint16Array.from({length:q.width*q.height},(_,i)=>1+i%q.width);
+  map.ensureTiles();await settle(map);
+  const coarse=[...map.tiles.values()][0].query;
+  let job;map.refinementPolicy=()=>true;
+  map.request=(_action,q)=>new Promise(resolve=>{job={q,resolve};});
+  map.ensureTiles();const x=job.q.x;
+  assert.ok(x<coarse.x);
+  job.resolve(new Uint16Array(job.q.width*job.q.height).fill(7));await new Promise(setImmediate);
+  assert.equal(map.biomeAt(x,384),1);
+  assert.equal(map.biomeAt(x-4,384),undefined);
+  map.cancelTiles();job.resolve(new Uint16Array(job.q.width*job.q.height));await new Promise(setImmediate);
+  assert.equal(map.biomeAt(x,0),7);assert.equal(map.isFullyLoaded(),false);
 });
 
 test('quality allocation refines an existing preview while other tiles still need coverage',async t=>{

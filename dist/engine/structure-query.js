@@ -69,11 +69,25 @@ export async function collectStructureView(request,query,{
 
 // Seed-only candidates appear first. The complete scan replaces each covered
 // region, so preview density never consumes the final terrain markers' limit.
-export async function collectStagedStructureView(request,query,{onBatch=()=>{},onQuickComplete=()=>{},...options}={}) {
+export async function collectStagedStructureView(request,query,{onBatch=()=>{},onQuickComplete=()=>{},firstRegionOnly=false,...options}={}) {
   let quick;
   try {
-    quick=await collectStructureView(request,{...query,structureGroup:'seed'}, {...options,
+    let bounds=query.bounds;
+    if(firstRegionOnly){
+      validateBounds(bounds,3600000000000000);
+      // Preview one aligned region at the view centre, using a single worker.
+      const size=options.batchSize??1024;
+      const x=Math.floor((bounds.minX+bounds.maxX-1)/(2*size))*size;
+      const z=Math.floor((bounds.minZ+bounds.maxZ-1)/(2*size))*size;
+      bounds={minX:Math.max(x,bounds.minX),minZ:Math.max(z,bounds.minZ),
+        maxX:Math.min(x+size,bounds.maxX),maxZ:Math.min(z+size,bounds.maxZ)};
+    }
+    quick=await collectStructureView(request,{...query,bounds,structureGroup:'seed'}, {...options,
       onBatch:(items,progress)=>onBatch(items,{...progress,phase:'seed'})});
+  } catch(error) {
+    if(!firstRegionOnly||options.signal?.aborted||options.isCancelled?.()||error.message==='CANCELLED')throw error;
+    // The centre preview is optional. Let the regular provider finish the view.
+    quick={items:[]};
   } finally {onQuickComplete();}
   let remaining=quick.items;
   return collectStructureView(request,query,{batchSize:256,...options,onBatch:(items,progress)=>{

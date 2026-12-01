@@ -26,6 +26,9 @@ def main():
             biomes[key]={'name':b['name'],'tags':b['tags'],'blacklist':-1,
                 'greatwood':.2 if any(t in b['tags'] for t in ['FOREST','PLAINS','SWAMP']) else 0,
                 'silverwood':False,'hotSand':False,'temple':None}
+    # Older captures omit the two values in the pinned GTNH roguelike.cfg.
+    surface['roguelike'].setdefault('lowerLimit',60)
+    surface['roguelike'].setdefault('upperLimit',100)
     surface['biomes']=biomes
     surface['provenance']={'environment':'GTNH 2.9.0 / RWG2 2.0.6',
         'sharedConfig':'Reviewed calibrated Roguelike and Thaumcraft rules; new RWG2 base biome metadata derived from native constructors and Thaumcraft 4.2.3.5 Config.initBiomes/BiomeHandler.',

@@ -1,4 +1,4 @@
-import {deviceBudget} from './device-budget.js';
+import {deviceBudget,deviceHints} from './device-budget.js';
 export const GPU_MODES=['off','auto','on','aggressive','maximum'];
 export function gpuModeAtLevel(value) {
   if(value===''||value===null||typeof value==='boolean')return 'off';
@@ -10,20 +10,39 @@ export const MAX_PARALLELISM=64;
 export function normalizeParallelism(value) {
   const n=Number(value);return Number.isInteger(n)&&n>=1&&n<=MAX_PARALLELISM?n:1;
 }
-export function readParallelism(storage) {
-  try{return normalizeParallelism(storage.getItem('amidst-compute-parallelism-v1'));}catch{return 1;}
+export function readParallelism(storage,hints) {
+  try {
+    const saved=storage?.getItem('amidst-compute-parallelism-v1');
+    if(saved!=null)return normalizeParallelism(saved);
+  } catch {}
+  const {hardwareConcurrency,deviceMemory,finePointer,mobile}=hints??{
+    ...deviceHints(),
+    finePointer:globalThis.matchMedia?.('(pointer: fine)')?.matches,
+    mobile:globalThis.navigator?.userAgentData?.mobile,
+  };
+  const desktop=finePointer===true&&!mobile;
+  const enoughCores=Number.isInteger(hardwareConcurrency)&&hardwareConcurrency>=4;
+  const enoughMemory=Number.isFinite(deviceMemory)&&deviceMemory>=8;
+  return desktop&&enoughCores&&enoughMemory?2:1;
 }
 export function writeParallelism(storage,value) {
   try{storage.setItem('amidst-compute-parallelism-v1',String(normalizeParallelism(value)));return true;}catch{return false;}
 }
 export const parallelismBudget=hints=>deviceBudget(hints).workers;
-export function readParallelismSelection(storage) {
-  const threads=readParallelism(storage);
+export function readParallelismSelection(storage,hints) {
+  let savedCustom,customSelected=false;
   try {
-    const saved=storage.getItem('amidst-compute-custom-v1');
-    return {level:storage.getItem('amidst-compute-selection-v1')==='custom'||threads>4?5:threads,
-      custom:saved===null||saved===undefined?(threads>4?threads:8):normalizeParallelism(saved),threads};
-  } catch{return {level:threads>4?5:threads,custom:threads>4?threads:8,threads};}
+    storage??=globalThis.localStorage;
+    savedCustom=storage?.getItem('amidst-compute-custom-v1');
+    customSelected=storage?.getItem('amidst-compute-selection-v1')==='custom';
+  } catch {}
+  if(customSelected&&savedCustom!=null) {
+    const custom=normalizeParallelism(savedCustom);
+    return {level:5,custom,threads:custom};
+  }
+  const threads=readParallelism(storage,hints);
+  if(customSelected||threads>4)return {level:5,custom:threads,threads};
+  return {level:threads,custom:savedCustom==null?8:normalizeParallelism(savedCustom),threads};
 }
 export function writeParallelismSelection(storage,level,custom) {
   const threads=level===5?normalizeParallelism(custom):normalizeParallelism(level);

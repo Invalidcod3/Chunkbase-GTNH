@@ -1,12 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {deviceBudget,canvasSize} from '../dist/device-budget.js';
-import {parallelismBudget} from '../dist/gpu-settings.js';
+import {parallelismBudget,readParallelismSelection,writeParallelismSelection} from '../dist/gpu-settings.js';
 import {observePageLifecycle} from '../dist/page-lifecycle.js';
 import {MapView} from '../dist/map.js';
 import {ComputePool} from '../dist/engine/compute-pool.js';
 import {WorkerClient} from '../dist/engine/worker-client.js';
 import {trimMapTiles} from '../dist/map-memory.js';
+
+test('first-run worker selection uses two on a capable desktop and one for mobile, low or unknown capabilities',()=>{
+  const desktop={hardwareConcurrency:4,deviceMemory:8,finePointer:true};
+  const storage={getItem:()=>null};
+  assert.deepEqual(readParallelismSelection(storage,desktop),{level:2,custom:8,threads:2});
+  for(const changes of [{hardwareConcurrency:2},{hardwareConcurrency:undefined},{deviceMemory:4},
+    {deviceMemory:undefined},{deviceMemory:Infinity},{finePointer:false},{finePointer:undefined},{mobile:true}]) {
+    assert.deepEqual(readParallelismSelection(storage,{...desktop,...changes}),{level:1,custom:8,threads:1});
+  }
+  assert.deepEqual(readParallelismSelection({getItem(){throw Error('Storage unavailable');}},desktop),
+    {level:2,custom:8,threads:2});
+});
+
+test('saving a preset or legacy single worker overrides desktop defaults across reloads',()=>{
+  const values=new Map(),storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+  const desktop={hardwareConcurrency:8,deviceMemory:8,finePointer:true};
+  readParallelismSelection(storage,desktop);
+  assert.equal(values.size,0,'automatic choices should be recalculated on the next visit');
+  values.set('amidst-compute-parallelism-v1','1');
+  assert.deepEqual(readParallelismSelection(storage,desktop),{level:1,custom:8,threads:1});
+  writeParallelismSelection(storage,5,1);
+  assert.deepEqual(readParallelismSelection(storage,desktop),{level:5,custom:1,threads:1});
+  values.delete('amidst-compute-parallelism-v1');
+  assert.deepEqual(readParallelismSelection(storage,desktop),{level:5,custom:1,threads:1});
+  writeParallelismSelection(storage,1,12);
+  assert.deepEqual(readParallelismSelection(storage,desktop),{level:1,custom:12,threads:1});
+});
 
 test('missing/invalid memory hints and touch devices cannot inherit a many-core desktop budget',()=>{
   for(const deviceMemory of [undefined,NaN,Infinity,0,-1,'8'])
@@ -73,6 +100,23 @@ function mapHarness(t) {
   t.after(()=>{clearTimeout(map.viewTimer);for(const [k,d] of saved)d?Object.defineProperty(globalThis,k,d):delete globalThis[k];});
   return {map,canvas,send,selected,rafs,transforms,viewport,notifyResize:()=>onResize()};
 }
+
+test('returning to a zoom boundary restores its original sample grid from either direction', t => {
+  const {map} = mapHarness(t);
+  map.ensureTiles = () => {};
+  map.draw = () => {};
+  const bounds = map.bounds(), initialStep = map.step();
+  let time = 0;
+  for (const delta of [-1, 1, 1, -1]) {
+    map.zoom(delta);
+    for (let i = 0; i < 40; i++) map.frame(time += 17);
+    assert.equal(map.scale, map.targetScale);
+    if (map.level === 0) {
+      assert.equal(map.step(), initialStep);
+      assert.deepEqual(map.bounds(), bounds);
+    }
+  }
+});
 
 test('sidebar resizing never clears the presented canvas between drawing frames',t=>{
   const {map,canvas,notifyResize}=mapHarness(t),events=[];
@@ -179,4 +223,24 @@ test('paused pool holds exports, cancels obsolete viewport jobs, and resumes wit
     assert.deepEqual(await exported,['kept']);assert.equal(pool.clients[0],primary);
     assert.equal(messages.some(m=>m.action==='reset'),false);
   } finally {pool.close();}
+});
+
+test('right clicks hit the topmost visible structure icon without dragging or forcing a detail selection', t => {
+  const {map,canvas,selected} = mapHarness(t);
+  const village = {kind:'VILLAGE',x:1900,z:0}, mine = {...village,kind:'MINESHAFT'};
+  map.markers = [village,mine];
+  map.images.set('VILLAGE',{complete:true,naturalWidth:20,naturalHeight:26});
+  assert.equal(map.contextMarkerAt(village),mine);
+  map.filtered.add(mine.kind);
+  assert.equal(map.contextMarkerAt({x:1900,z:12/map.scale}),village);
+  assert.equal(map.contextMarkerAt({x:1900,z:14/map.scale}),null);
+  const hits = [];
+  map.onContextMenu = (x,y) => hits.push([x,y]);
+  for (const type of ['pointerdown','contextmenu','pointerup']) {
+    canvas.dispatchEvent(Object.assign(new Event(type),{button:2,pointerId:1,clientX:195,clientY:300}));
+  }
+  assert.deepEqual(hits,[[195,300]]);
+  assert.deepEqual(selected,[]);
+  map.showStructures = false;
+  assert.equal(map.contextMarkerAt(village),null);
 });
