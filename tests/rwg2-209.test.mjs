@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import * as engine from '../dist/packs/rwg2-209/selection.js';
 import * as legacy from '../dist/packs/rwg2/selection.js';
@@ -11,6 +12,20 @@ const read = async path => JSON.parse(await readFile(new URL(path,import.meta.ur
 const terrain = await read('./fixtures/rwg2-209-reference.json');
 const reference = await read('./fixtures/rwg2-209-structures-reference.json');
 const profile = await read('../dist/packs/rwg2-209/profile.json');
+
+test('both Smooth engines and raw JVM fixtures retain their published SHA-256 after checkout',async()=>{
+  for(const pack of ['rwg2','rwg2-209']){
+    const hashes=await read(`../dist/packs/${pack}/provenance.json`);
+    for(const [file,expected] of [
+      [`../dist/packs/${pack}/selection.js`,hashes.engineSha256],
+      [`./fixtures/${pack}-reference.json`,hashes.referenceSha256],
+      [`./fixtures/${pack}-structures-reference.json`,hashes.structuresReferenceSha256],
+    ]){
+      const bytes=await readFile(new URL(file,import.meta.url));
+      assert.equal(createHash('sha256').update(bytes).digest('hex'),expected,file);
+    }
+  }
+});
 
 test('the same coordinates resolve to the correct biome for each Smooth version',()=>{
   engine.configure('0');
