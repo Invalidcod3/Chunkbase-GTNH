@@ -31,6 +31,7 @@ for (const [key, field] of Object.entries({
 for (const [key, field] of Object.entries({
   chaosEnabled: "Generate Chaos Islands",
   mineshaftsEnabled: "Generate Mineshafts",
+  mineshaftFastRandom: "fastRandom",
 }))
   if (settings.has(field)) values[key] = settings.get(field) === "true";
 if (settings.has("Disable Moon Village Gen"))

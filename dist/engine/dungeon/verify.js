@@ -13,7 +13,7 @@ export function verifyDungeon(engine, q, {loot = pool, source = 'Minecraft / RWG
   const cx = (minX-8)/16, cz = (minZ-8)/16;
   let mines;
   const mineAt = replayMines && q.config?.mineshaftsEnabled!==false ? (x,z)=>{
-    mines ??= mineshaftsForPoint(seed,cx,cz);
+    mines ??= mineshaftsForPoint(seed,cx,cz,q.config?.mineshaftFastRandom);
     return mines.get(x+','+z);
   } : undefined;
   const population = createDungeonPopulation(engine,seed,mineAt);

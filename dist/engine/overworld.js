@@ -20,6 +20,12 @@ export function usesStagedStructureScan(dimension, generator) {
   return dimension === 'overworld' && generatorCapabilities.get(generator)?.stagedStructureScan === true;
 }
 
+// All three calibrated GTNH environments enable Hodgepodge fastRandom.
+// Unversioned native requests retain the original java.util.Random reference.
+export function usesMineshaftFastRandom(config) {
+  return config?.mineshaftFastRandom ?? generatorCapabilities.has(config?.overworldGenerator);
+}
+
 export function supportsOreTerrain(dimension, config) {
   return dimension === 'nether' || dimension === 'twilight'
     || (dimension === 'overworld' && overworldGenerator(config) === 'rwg2-smooth-291');

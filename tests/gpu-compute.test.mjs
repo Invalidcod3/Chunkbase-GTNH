@@ -85,6 +85,23 @@ test('48-bit limb multiplication, rejection sampling and exact probability match
   assert.ok(rejection.reference().every(v=>v===1));
 });
 
+test('GPU mineshaft salts, chunk seeds and CPU fallback agree with calibrated starts',()=>{
+  const bounds={minX:0,minZ:-1024,maxX:1024,maxZ:1024};
+  for(const overworldGenerator of ['rwg2-smooth-291','rwg2-smooth','rwg-alpha']) {
+    const q={...mineQuery,seed:'-47',bounds,config:{overworldGenerator}};
+    const plan=mineshaftPlan(q);
+    const flags=interpret('mineshafts',plan.params,plan.input);
+    assert.deepEqual(flags,plan.reference());
+    const markers=plan.markers(flags);
+    assert.ok(markers.some(m=>m.x===440&&m.z===248));
+    assert.ok(!markers.some(m=>m.x===984&&m.z===-584));
+    const vanilla=mineshaftPlan({...q,config:{overworldGenerator,mineshaftFastRandom:false}});
+    assert.deepEqual(vanilla.params,mineshaftPlan({...q,config:{}}).params);
+    assert.deepEqual(interpret('mineshafts',vanilla.params,vanilla.input),vanilla.reference());
+    assert.equal(mineshaftPlan({...q,config:{overworldGenerator,mineshaftsEnabled:false}}),null);
+  }
+});
+
 // API lifecycle double executes the integer interpretation. The production
 // enable path separately runs all self-tests on the actual WebGPU device.
 function harness(options={}) {

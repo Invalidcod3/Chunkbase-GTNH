@@ -1,4 +1,4 @@
-import {JavaRandom} from '../random.js';
+import {mineshaftStarts} from '../random.js';
 
 // Based on the seed tool's MineshaftLayout. Component creation order also
 // determines population RNG order. Boxes are inclusive in all three axes.
@@ -102,25 +102,21 @@ function layout(random, cx, cz) {
 
 // A room and its surrounding lake sources need at most the 3x3 population
 // windows around the clicked source. Group pieces by mine and keep their order.
-export function mineshaftsForPoint(seed, cx, cz) {
-  return mineshaftsForArea(seed,cx-1,cz-1,cx+1,cz+1);
+export function mineshaftsForPoint(seed, cx, cz, fastRandom = true) {
+  return mineshaftsForArea(seed,cx-1,cz-1,cx+1,cz+1,fastRandom);
 }
 
 // Inclusive source chunk bounds. Clip component writes to their population windows.
-export function mineshaftsForArea(seed, firstX, firstZ, lastX, lastZ) {
+export function mineshaftsForArea(seed, firstX, firstZ, lastX, lastZ, fastRandom = true) {
   const grid = new Map();
   const minX = firstX*16+8, minZ = firstZ*16+8, maxX = lastX*16+24, maxZ = lastZ*16+24;
-  const random = new JavaRandom(0), world = BigInt(seed);
-  // Hodgepodge's MapGenBase StdLCG takes the seed bits directly.
-  random.state = BigInt.asUintN(48,world);
-  const xSalt = random.nextLong(), zSalt = random.nextLong();
+  const mines = mineshaftStarts(seed, fastRandom);
   // A component can extend 80+19 blocks from its root, offset from the marker by 6.
   const reach = 106;
   for (let x=Math.ceil((minX-reach-8)/16); x<=Math.floor((maxX+reach-9)/16); x++) {
     for (let z=Math.ceil((minZ-reach-8)/16); z<=Math.floor((maxZ+reach-9)/16); z++) {
-      random.state = BigInt.asUintN(48, BigInt(x)*xSalt ^ BigInt(z)*zSalt ^ world);
-      random.nextInt();
-      if (random.nextDouble()>=0.004 || random.nextInt(80)>=Math.max(Math.abs(x),Math.abs(z))) continue;
+      const random = mines.at(x,z);
+      if (!random) continue;
       const origin = x+','+z;
       for (const box of layout(random,x,z)) {
         const x0 = Math.floor((Math.max(minX,box.x)-8)/16), x1 = Math.floor((Math.min(maxX-1,box.right)-8)/16);

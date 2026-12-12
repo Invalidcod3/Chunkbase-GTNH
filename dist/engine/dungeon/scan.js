@@ -11,7 +11,7 @@ export function createDungeonRoomScan(engine,{yieldTask,now,configure}) {
   // Area scans revisit whole chunks. Keep the 64 KiB material masks instead of
   // retaining a point sampler's base blocks and metadata for every open chunk.
   const readChunk=engine.mask?.bind(engine);
-  let currentSeed, minesEnabled;
+  let currentSeed, minesEnabled, currentFastRandom;
   function trim(limit) {
     while (completed.size>limit) completed.delete(completed.keys().next().value);
   }
@@ -25,11 +25,13 @@ export function createDungeonRoomScan(engine,{yieldTask,now,configure}) {
     const minZ=Math.floor((b.minZ-8)/16), maxZ=Math.floor((b.maxZ-9)/16);
     if ((maxX-minX+1)*(maxZ-minZ+1)>262144) throw Error('刷怪笼扫描范围过大，请放大地图');
     const seed=parseSeed(q.seed), mines=q.config?.mineshaftsEnabled!==false;
-    if (seed!==currentSeed || mines!==minesEnabled) {
+    const fastRandom=q.config?.mineshaftFastRandom ?? true;
+    if (seed!==currentSeed || mines!==minesEnabled || fastRandom!==currentFastRandom) {
       completed.clear();
       if (seed!==currentSeed) configure?.(seed);
       currentSeed=seed;
       minesEnabled=mines;
+      currentFastRandom=fastRandom;
     }
     // Build small layout tiles on demand. A warm pan needs only the new sources.
     const layouts=new Map();
@@ -37,7 +39,7 @@ export function createDungeonRoomScan(engine,{yieldTask,now,configure}) {
       const x=Math.floor(cx/8)*8, z=Math.floor(cz/8)*8, key=x+','+z;
       let layout=layouts.get(key);
       if (!layout) {
-        layout=mineshaftsForArea(seed,x,z,x+7,z+7);
+        layout=mineshaftsForArea(seed,x,z,x+7,z+7,fastRandom);
         if (layouts.size>=8) layouts.delete(layouts.keys().next().value);
         layouts.set(key,layout);
       }

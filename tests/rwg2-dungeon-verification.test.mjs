@@ -54,6 +54,7 @@ test('2.9.1 right-click replays the mine before the seventh dungeon attempt',asy
   const marker={kind,x:248,z:-56};
   const verify=config=>verifyMapPoint(request,{...world,config},marker,'STRUCTURE');
   assert.deepEqual(await verify({mineshaftsEnabled:false}),{basis:'dungeonNoRoom',options:[null]});
+  assert.deepEqual(await verify({mineshaftFastRandom:false}),{basis:'dungeonNoRoom',options:[null]});
   const room=await verify({});
   assert.deepEqual(room.options.map(p=>[p.x,p.y,p.z]),[[252,18,-56]]);
   assert.deepEqual(room.chests.map(p=>[p.x,p.y,p.z]),[[252,18,-59],[255,18,-58]]);
@@ -160,25 +161,30 @@ test('2.9.0 mine replay restores three saved rooms and marks unsupported populat
   }
 });
 
-for(const [pack,create,terrain,missingExport] of [
-  ['rwg2',create206,engine206,'mask'],['rwg2-209',createProvider,engine,'rawHeight'],
+for(const [pack,create,terrain,missingExport,bounds,fastRandom] of [
+  ['rwg2',create206,engine206,'mask',{minX:-8,minZ:-168,maxX:24,maxZ:-136},false],
+  ['rwg2',create206,engine206,'mask',{minX:-104,minZ:-280,maxX:-72,maxZ:-248},true],
+  ['rwg2-209',createProvider,engine,'rawHeight',{minX:248,minZ:-56,maxX:264,maxZ:-40},true],
 ]){
-  test(`${pack} shares dungeon terrain across cancellation and seed changes, matching the dedicated replay`,async()=>{
+  test(`${pack} (fastRandom=${fastRandom}) shares dungeon terrain across cancellation and seed changes, matching the dedicated replay`,async()=>{
     const dir=new URL('../dist/packs/'+pack+'/',import.meta.url);
     const config=JSON.parse(await readFile(new URL('profile.json',dir)));
     const fixtures=JSON.parse(await readFile(new URL('fixtures/'+pack+'-reference.json',import.meta.url)));
     const grid=fixtures.find(row=>row.seed==='9007199254740993');
     const tile={...world,seed:grid.seed,x:grid.chunk[0]*16,z:grid.chunk[1]*16,step:1,width:16,height:16};
     const expectedBiomes=grid.ids.map(id=>biomeRegistry.get(config.keys[id]).index);
-    const scan={...world,structureGroup:'dungeons',bounds:pack==='rwg2'
-      ? {minX:-8,minZ:-168,maxX:24,maxZ:-136}
-      : {minX:248,minZ:-56,maxX:264,maxZ:-40}};
+    const scan={...world,structureGroup:'dungeons',bounds,config:{mineshaftFastRandom:fastRandom}};
     const point={kind,x:0,y:37,z:-151,subtype:'37'};
 
     // Exercise the external-pack fallback when either of the required exports is missing.
     const dedicated=create({...terrain,[missingExport]:undefined},config,new URL('selection.js',dir));
     const expected=await dedicated.predictStructures(scan);
     assert.ok(expected.length>0);
+    if(!fastRandom) {
+      // The original positive control is inside the calibrated mine's exclusion at (56,-152).
+      assert.deepEqual(expected.map(m=>[m.x,m.y,m.z]),[[0,37,-151]]);
+      assert.deepEqual(await dedicated.predictStructures({...scan,config:{}}),[]);
+    }
     const expectedOther=await dedicated.predictStructures({...scan,seed:tile.seed});
     const verify=p=>verifyMapPoint((_action,q,opts)=>p.verifyStructurePoint(q,opts),world,point,'STRUCTURE');
     const reference=create(terrain,config);
@@ -221,6 +227,8 @@ test('area replay caches the first center before clipping and respects the world
   map.releaseCaches();
   assert.deepEqual(await map.predictStructures(adjacent),expected);
   assert.equal(reads,firstReads);
+  assert.deepEqual(await map.predictStructures({...adjacent,config:{mineshaftFastRandom:false}}),[]);
+  assert.deepEqual(await map.predictStructures(adjacent),expected);
   assert.deepEqual(await map.predictStructures({...adjacent,config:{mineshaftsEnabled:false}}),[]);
   assert.deepEqual(await map.predictStructures(adjacent),expected);
   const pointOnly=createProvider({...engine,mask:null},profile);

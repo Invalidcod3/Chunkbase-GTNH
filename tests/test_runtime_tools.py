@@ -93,6 +93,16 @@ class RuntimeToolsTest(unittest.TestCase):
                 self.assertTrue(result['complete']);self.assertEqual(request.call_args.kwargs['seed'],9007199254740993)
             with self.assertRaises(ValueError):collector.collect('unused',{'schemaVersion':1,'cases':[{'id':'bad','command':'import_waypoints'}]},output)
 
+    def test_inspect_hodgepodge_mineshaft_setting(self):
+        inspector=module('inspect-environment')
+        with tempfile.TemporaryDirectory() as directory:
+            config=Path(directory)/'config';config.mkdir()
+            settings=config/'hodgepodge.cfg'
+            for value in ('true','false'):
+                settings.write_text(f'  B:fastRandom={value}\nB:unrelatedBiome=true\n','utf-8')
+                report=inspector.collect(directory)
+                self.assertEqual(report['selectedSettings']['hodgepodge.cfg'],[f'B:fastRandom={value}'])
+
     def test_probe_requires_successful_protocol_response(self):
         inspector=module('inspect-environment')
         with tempfile.TemporaryDirectory(dir=ROOT/'.test-work') as directory:

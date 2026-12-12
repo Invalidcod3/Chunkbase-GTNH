@@ -1,4 +1,5 @@
-import {JavaRandom, parseSeed} from './random.js';
+import {JavaRandom, parseSeed, mineshaftStarts} from './random.js';
+import {usesMineshaftFastRandom} from './overworld.js';
 import {islandInRegion, endBiomes} from './end.js';
 import {predictStructures, validateBounds} from './native.js';
 import {predictModStructures,validateModConfig} from './mod-structures.js';
@@ -30,15 +31,17 @@ export function mineshaftPlan(q) {
   const x=Math.ceil((b.minX-8)/16),z=Math.ceil((b.minZ-8)/16);
   const width=Math.floor((b.maxX-9)/16)-x+1,height=Math.floor((b.maxZ-9)/16)-z+1;
   if(width<1||height<1||width*height>MAX_PIXELS)return null;
-  const r=new JavaRandom(seed),a=limbs(r.nextLong()),c=limbs(r.nextLong());
+  const mineshaftFastRandom=usesMineshaftFastRandom(q.config);
+  const {mineSeed,xSalt,zSalt}=mineshaftStarts(seed,mineshaftFastRandom);
   // nextDouble is an exact integer / 2^53. Compare against ceil(.004 * 2^53)
   // in 26+27 bits, avoiding any GPU floating-point probability rounding.
   const threshold=BigInt(Math.ceil(.004*9007199254740992));
-  const params=new Int32Array([x,z,width,height,...a,0,...c,0,...limbs(seed),0,Number(threshold>>27n),Number(threshold&134217727n),0,0]);
+  const params=new Int32Array([x,z,width,height,...limbs(xSalt),0,...limbs(zSalt),0,...limbs(mineSeed),0,
+    Number(threshold>>27n),Number(threshold&134217727n),0,0]);
   return {kernel:'mineshafts',count:width*height,params,input:new Uint32Array(4),
     reference:()=>{
       const flags=new Uint32Array(width*height);
-      for(const m of predictStructures({...q,config:{mineshaftsEnabled:true}}))if(m.kind==='MINESHAFT')
+      for(const m of predictStructures({...q,config:{mineshaftFastRandom}}))if(m.kind==='MINESHAFT')
         flags[((m.z-8)/16-z)*width+(m.x-8)/16-x]=1;
       return flags;
     },

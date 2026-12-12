@@ -24,6 +24,7 @@ export function validateConfig(value, knownDimensions = dimensions) {
     "moonVillagesEnabled",
     "villagesEnabled",
     "mineshaftsEnabled",
+    "mineshaftFastRandom",
   ])
     if (key in value) {
       if (typeof value[key] !== "boolean") throw new Error(`无效配置：${key}`);

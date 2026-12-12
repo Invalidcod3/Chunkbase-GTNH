@@ -38,6 +38,9 @@ export function createProvider(engine, profile, engineURL = new URL('./selection
       return {...await base.predictSpawn(query,options),source:'RWG2'};
     },
     async predictStructures(query, options) {
+      // Direct pack callers may omit the generator that the map normally supplies.
+      if(!query.config?.overworldGenerator && query.config?.mineshaftFastRandom===undefined)
+        query={...query,config:{...query.config,mineshaftFastRandom:true}};
       // The ordinary LootGames subtype is specific to RWG2. Its visibility must
       // not suppress the Alpha marker or alter RWG2 lava/river decoration choices.
       if(query.excludedKinds?.includes('LOOTGAMES_DUNGEON_NORMAL'))query={...query,config:{...query.config,

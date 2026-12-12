@@ -1,4 +1,5 @@
 import {validateBounds} from './native.js';
+import {usesMineshaftFastRandom} from './overworld.js';
 
 const blockingKinds = new Set(['STRONGHOLD', 'VILLAGE', 'MINESHAFT']);
 
@@ -15,8 +16,9 @@ export function createDungeonNeighbours(scan) {
     validateBounds(bounds);
     // These are the only runtime settings used by the three blocking structures.
     // Their visibility in the map is independent of their presence in the world.
-    const config = {villagesEnabled:q.config?.villagesEnabled!==false, mineshaftsEnabled:q.config?.mineshaftsEnabled!==false};
-    const key = JSON.stringify([String(q.seed), q.dimension, config.villagesEnabled, config.mineshaftsEnabled]);
+    const config = {villagesEnabled:q.config?.villagesEnabled!==false, mineshaftsEnabled:q.config?.mineshaftsEnabled!==false,
+      mineshaftFastRandom:usesMineshaftFastRandom(q.config)};
+    const key = JSON.stringify([String(q.seed), q.dimension, config]);
     const cached = previous?.key===key ? previous : null;
     const check = () => { if (signal?.aborted) throw new Error('CANCELLED'); };
     check();
