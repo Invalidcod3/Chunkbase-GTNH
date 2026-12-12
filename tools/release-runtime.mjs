@@ -5,6 +5,34 @@ import {createHash} from 'node:crypto';
 import {mkdir,readFile,readdir,unlink,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
+export const sourceDirectories=['dist','docs','tests','tools'];
+export const sourceFiles=['README.md','LICENSE','.gitignore','.gitattributes','package.json','reference-lock.json'];
+
+// Compare the archive itself with committed blobs. Git status can hide EOL conversions.
+export function verifyGitSource(files,tree){
+  const committed=new Map(),errors=[];
+  for(const record of tree.split('\0')){
+    if(!record)continue;
+    const tab=record.indexOf('\t'),name=record.slice(tab+1);
+    const [mode,type,id]=record.slice(0,tab).split(' ');
+    assert.ok(type==='blob'&&/^100(644|755)$/.test(mode),'Not a regular file in HEAD: '+name);
+    committed.set(name,id);
+  }
+  const count=committed.size;
+  for(const [name,bytes] of files){
+    if(name.startsWith('runtime/'))continue;
+    const id=committed.get(name);
+    if(!id){errors.push('Missing from HEAD: '+name);continue;}
+    committed.delete(name);
+    // A Git blob ID includes the object type and byte length before the file data.
+    const hash=createHash(id.length===64?'sha256':'sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+    if(hash!==id)errors.push('Differs from HEAD: '+name);
+  }
+  for(const name of committed.keys())errors.push('Missing from source ZIP: '+name);
+  if(errors.length)throw new Error(errors.join('\n'));
+  return count;
+}
+
 export async function releaseFiles(dir,prefix=''){
   const result=[];
   for(const entry of await readdir(dir,{withFileTypes:true})){

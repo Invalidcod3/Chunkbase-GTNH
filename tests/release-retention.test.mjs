@@ -3,7 +3,27 @@ import test from 'node:test';
 import {mkdtemp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {versionRelease} from '../tools/release-runtime.mjs';
+import {verifyGitSource,versionRelease} from '../tools/release-runtime.mjs';
+
+// git ls-tree -rz HEAD for the bytes "hello\n" in SHA-1 and SHA-256 repositories.
+const hello='ce013625030ba8dba906f756967f9e9ca394464a';
+const blob=(name,id=hello)=>`100644 blob ${id}\t${name}\0`;
+
+test('source verification compares Git blobs by path and excludes the runtime attachment',()=>{
+  const name='docs/样本 1.md';
+  const files=new Map([[name,Buffer.from('hello\n')],['runtime/retained/app.js',Buffer.from('old')]]);
+  for(const id of [hello,'2cf8d83d9ee29543b34a87727421fdecb7e3f3a183d337639025de576db9ebb4'])
+    assert.equal(verifyGitSource(files,blob(name,id)),1);
+  assert.throws(()=>verifyGitSource(files,`120000 blob ${hello}\t${name}\0`),/Not a regular file/);
+});
+
+test('source verification reports uncommitted, omitted and line-ending changes together',()=>{
+  const files=new Map([['dist/new.js',Buffer.from('hello\n')],['README.md',Buffer.from('hello\r\n')]]);
+  const tree=blob('tests/old.mjs')+blob('README.md');
+  assert.throws(()=>verifyGitSource(files,tree),{message:[
+    'Missing from HEAD: dist/new.js','Differs from HEAD: README.md','Missing from source ZIP: tests/old.mjs',
+  ].join('\n')});
+});
 
 test('rebuild, rotation and rollback preserve the outgoing runtime at its original URLs',async t=>{
   const root=await mkdtemp(path.join(tmpdir(),'release-retention-'));

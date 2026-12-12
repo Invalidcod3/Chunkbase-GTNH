@@ -51,7 +51,9 @@ node tools/verify-release.mjs
 
 GitHub 自动生成的 Source code ZIP 只包含 Git 已跟踪文件；它不等同于另附的完整源码 ZIP。完整包的 `runtime/` 已保留生成后代码与校准来源；Java 原始游戏文件不随包提供。重新采集而非重复打包需要本机游戏环境及相关工具，见 [本地重建](local-delivery.md)。
 
-普通源码统一使用 LF 换行；`.gitattributes` 对逐字节校验的桌面快照和 RWG2 参考数据禁用换行转换，确保 Git 克隆、源码 ZIP 与来源记录中的校验值一致。不要对这些快照进行自动格式化。
+维护者在 Web 仓库中提交准备发布的改动、重新构建后，运行 `node tools/verify-release.mjs --check-git`。除常规发布校验外，该命令还会把源码 ZIP 中的文件与当前提交（`HEAD`）逐字节比较，列出未提交、漏打包或内容不同的文件。随附件提供的 `runtime/` 不参与 Git 比较。独立解压源码包后仍可运行 `npm run verify:release`，无需 Git。
+
+普通源码统一使用 LF 换行。`.gitattributes` 对逐字节校验的桌面快照、RWG2 和 RWG-Alpha 参考数据禁用换行转换。请保留这些文件的原始格式，以便 Git 克隆、源码 ZIP 与来源记录的校验值一致。
 
 ## Cloudflare Pages
 

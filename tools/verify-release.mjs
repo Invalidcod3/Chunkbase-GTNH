@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
-import {runtimeHash,runtimePrefix,isRuntimeFile} from './release-runtime.mjs';
+import {parseArgs} from 'node:util';
+import {runtimeHash,runtimePrefix,isRuntimeFile,sourceDirectories,sourceFiles,verifyGitSource} from './release-runtime.mjs';
 import {crc32} from '../dist/export.js';
 import {dimensions} from '../dist/engine/catalog.js';
 const root=fileURLToPath(new URL('../',import.meta.url)),out=path.join(root,'artifacts');
+const {values}=parseArgs({options:{'check-git':{type:'boolean'}}});
 const report=JSON.parse(await readFile(path.join(out,'release-report.json'),'utf8'));
+if(values['check-git'])assert.ok(report.archives['chunkbase-gtnh-source.zip'],'Missing source ZIP in build report');
 const pkg=JSON.parse(await readFile(path.join(root,'package.json'),'utf8'));
 assert.equal(report.version,pkg.version,'Build report version must match package metadata');
 const hashes=await readFile(path.join(out,'RELEASE-SHA256SUMS.txt'),'utf8');
@@ -132,6 +136,13 @@ for(const [name,summary] of Object.entries(report.archives)){
     const display=JSON.parse(files.get('tools/desktop-display/manifest.json'));
     for(const [file,record] of Object.entries(display.files))
       assert.equal(createHash('sha256').update(files.get('tools/desktop-display/'+file)).digest('hex'),record.sha256,'Archived display snapshot changed: '+file);
+    const alpha=JSON.parse(files.get('runtime/packs/rwg/spawn-provenance.json'));
+    for(const file of ['tools/spawn-reference/alpha-2.8.4-terrain.json','tools/worldgen-compiler/dungeon-reach.js.inc'])
+      assert.equal(createHash('sha256').update(files.get(file)).digest('hex'),alpha.hashes[file],'Archived Alpha calibration changed: '+file);
+    if(values['check-git']){
+      const tree=execFileSync('git',['ls-tree','-r','-z','HEAD','--',...sourceDirectories,...sourceFiles],{cwd:root,encoding:'utf8'});
+      console.log(`Source ZIP matches Git HEAD: ${verifyGitSource(files,tree)} files (runtime/ excluded).`);
+    }
   }
   console.log(`${name}: ${files.size} files, hashes/CRC/path and content checks passed.`);
 }

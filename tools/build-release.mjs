@@ -8,7 +8,7 @@ import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {zipStore} from '../dist/export.js';
 import {writeReleaseAssets} from './release-assets.mjs';
-import {releaseFiles as files,versionRelease} from './release-runtime.mjs';
+import {releaseFiles as files,sourceDirectories,sourceFiles,versionRelease} from './release-runtime.mjs';
 import {mergePackRegistries} from './merge-pack-registry.mjs';
 import {NAMED_DISPLAY_COLORS} from '../dist/engine/biome-display-colors.js';
 
@@ -48,8 +48,8 @@ await mkdir(out,{recursive:true});
 const stage=await mkdtemp(path.join(out,'release-build-'));
 const source=path.join(stage,'source'),web=path.join(stage,'cloudflare');
 await mkdir(source,{recursive:true});await mkdir(web,{recursive:true});
-for(const name of ['dist','docs','tests','tools'])await copyTree(path.join(root,name),path.join(source,name));
-for(const name of ['README.md','LICENSE','.gitignore','.gitattributes','package.json','reference-lock.json'])await copy(root,name,source);
+for(const name of sourceDirectories)await copyTree(path.join(root,name),path.join(source,name));
+for(const name of sourceFiles)await copy(root,name,source);
 
 // Only the already-built browser payload is carried into the source archive.
 // Keeping it with the source makes this specific deployment reproducible without Minecraft.
