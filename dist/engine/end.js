@@ -23,6 +23,26 @@ export function islandInRegion(seed, rx, rz) {
   b.nextInt(25);
   return { x, z, cx, cz, biome: 3002 + b.nextInt(3) };
 }
+
+export function chaosExcludes(cx,cz,{chaosEnabled,chaosRadius,chaosSeparation:s}) {
+  if(!chaosEnabled||chaosRadius<=0)return false;
+  // DE rounds absolute coordinates; negative half-spacing ties round away from zero.
+  const nearest=v=>Math.sign(v)*(Math.abs(v)-Math.abs(v)%s+(Math.abs(v)%s>=Math.trunc(s/2)?s:0));
+  const x=nearest(cx*16),z=nearest(cz*16);
+  return Boolean(x||z)&&(cx*16+8-x)**2+(cz*16+8-z)**2<=chaosRadius**2;
+}
+
+export function freshIslandExcludes(seed,cx,cz,lookup=islandInRegion) {
+  // GT's scanner stores the island start at index +7 then checks a +/-7 window.
+  // Thus the exclusion is an inclusive 15x15 chunk square starting at the island start.
+  for(let rx=Math.floor((cx-14)/28);rx<=Math.floor(cx/28);rx++)
+    for(let rz=Math.floor((cz-14)/28);rz<=Math.floor(cz/28);rz++) {
+      const i=lookup(seed,rx,rz);
+      if(i&&cx>=i.cx&&cx<=i.cx+14&&cz>=i.cz&&cz<=i.cz+14)return true;
+    }
+  return false;
+}
+
 export function islands(seed, b) {
   const found = [];
   for (

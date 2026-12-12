@@ -1,10 +1,11 @@
 // GalacticGreg selector from reference EndAsteroidPredictor (GPL-3.0).
 // Exclusions model a fresh End for the requested seed, without a loaded game world.
-import {long,parseSeed} from './random.js';
-import {XstrRandom} from './prospecting.js';
-import {islandInRegion} from './end.js';
+import {long,parseSeed,XstrRandom} from './random.js';
+import {chaosExcludes,freshIslandExcludes,islandInRegion} from './end.js';
 import {predictStructures,validateBounds} from './native.js';
 import {validateAsteroidResources,selectAsteroidResource,createFreshEndClassifier} from './asteroid-resources.js';
+
+export {chaosExcludes,freshIslandExcludes};
 
 export const asteroidKinds=Object.freeze({
   'ore.mix.naquadah':'END_NAQUADAH_ASTEROID',
@@ -42,23 +43,6 @@ export function selectAsteroid(seed,cx,cz,p) {
   if(!kind)return null;
   const x=cx*16+random.nextInt(16);random.nextInt(p.maxY-p.minY);
   return {kind,x,z:cz*16+random.nextInt(16)};
-}
-export function chaosExcludes(cx,cz,{chaosEnabled,chaosRadius,chaosSeparation:s}) {
-  if(!chaosEnabled||chaosRadius<=0)return false;
-  // DE rounds absolute coordinates; negative half-spacing ties round away from zero.
-  const nearest=v=>Math.sign(v)*(Math.abs(v)-Math.abs(v)%s+(Math.abs(v)%s>=Math.trunc(s/2)?s:0));
-  const x=nearest(cx*16),z=nearest(cz*16);
-  return Boolean(x||z)&&(cx*16+8-x)**2+(cz*16+8-z)**2<=chaosRadius**2;
-}
-export function freshIslandExcludes(seed,cx,cz,lookup=islandInRegion) {
-  // GT's scanner stores the island start at index +7 then checks a +/-7 window.
-  // Thus the exclusion is an inclusive 15x15 chunk square starting at the island start.
-  for(let rx=Math.floor((cx-14)/28);rx<=Math.floor(cx/28);rx++)
-    for(let rz=Math.floor((cz-14)/28);rz<=Math.floor(cz/28);rz++) {
-      const i=lookup(seed,rx,rz);
-      if(i&&cx>=i.cx&&cx<=i.cx+14&&cz>=i.cz&&cz<=i.cz+14)return true;
-    }
-  return false;
 }
 export function createAsteroidProvider(input,{resourceProfile,yieldTask=()=>new Promise(r=>setTimeout(r,0)),now=()=>performance.now()}={}) {
   const legacyProfile=validateAsteroidProfile(structuredClone(input));

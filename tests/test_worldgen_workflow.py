@@ -83,6 +83,22 @@ class WorkflowTest(unittest.TestCase):
     def test_missing_runtime_is_reported_without_packaging(self):
         issues, _ = workflow.inspect({'mode':'release','runtime':str(self.base/'missing')})
         self.assertTrue(any('runtime' in message for message, _ in issues))
+        self.assertFalse(any('编译缓存' in message for message, _ in issues))
+
+    def test_refresh_reports_missing_files_in_configured_compiler_cache(self):
+        cache = self.base/'离线 缓存'
+        mappings = self.base/'mcp'
+        mappings.mkdir()
+        (mappings/'fields.csv').touch()
+        config = {**workflow.template('refresh', ROOT), 'compilerCache':str(cache), 'mappings':str(mappings)}
+        issues, _ = workflow.inspect(config)
+        reasons = '\n'.join(reason for reason, _ in issues)
+        for path in (cache/'apache-maven-3.9.9/boot/plexus-classworlds-*.jar',
+                     cache/'repository/org/ow2/asm/asm-commons/9.8/asm-commons-9.8.jar',
+                     cache/'repository/org/teavm/teavm-maven-plugin/0.15.0/teavm-maven-plugin-0.15.0.jar',
+                     mappings/'methods.csv'):
+            self.assertIn(str(path), reasons)
+        self.assertNotIn(str(mappings/'fields.csv'), reasons)
 
     @unittest.skipUnless(sys.platform=='win32', 'Windows JVM attach path constraint')
     def test_refresh_reports_windows_attach_path_limit_before_capture(self):
@@ -171,9 +187,14 @@ class WorkflowTest(unittest.TestCase):
         (runtime/'packs/registry.json').write_text('{}')
         for name in ['environment.json', 'build-info.json', 'display-revision.json', 'cpu-optimization.json']:
             (runtime/name).write_text('{}')
+        (runtime/'retained').mkdir()
+        (runtime/'retained.json').write_text('{}')
+        (runtime/'retained/app.js').write_text('export {}')
         work = workflow.prepare(source, self.base/'new-run', dict(mode='release',runtime=str(runtime)))
         self.assertFalse((work/'private-packs/stale.json').exists())
         self.assertTrue((work/'runtime/packs/registry.json').exists())
+        self.assertTrue((work/'runtime/retained.json').exists())
+        self.assertEqual((work/'runtime/retained/app.js').read_text(), 'export {}')
         (work/'dist/example.txt').write_text('changed')
         self.assertEqual((source/'dist/example.txt').read_text(), 'dist')
 

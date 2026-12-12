@@ -43,6 +43,24 @@ export class JavaRandom {
     return this.next(24) / 16777216;
   }
 }
+
+// GT XSTR keeps the seed directly; nextInt uses signed remainder, not Random's rejection loop.
+export class XstrRandom extends JavaRandom {
+  setSeed(seed) { this.state = long(seed); }
+  advance() {
+    let value = long(this.state ^ (this.state << 21n));
+    value = long(value ^ (BigInt.asUintN(64, value) >> 35n));
+    this.state = long(value ^ (value << 4n));
+    return this.state;
+  }
+  next(bits) { return Number(BigInt.asIntN(32, this.advance() & ((1n << BigInt(bits)) - 1n))); }
+  nextInt(bound) {
+    if (bound === undefined) return this.next(32);
+    if (!Number.isInteger(bound) || bound < 1 || bound > 2147483647) throw new Error('Invalid XSTR bound');
+    return Math.abs(Number(BigInt.asIntN(32, this.advance())) % bound);
+  }
+}
+
 export function regionRandom(seed, x, z, salt = 0) {
   return new JavaRandom(
     long(

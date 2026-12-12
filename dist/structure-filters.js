@@ -3,6 +3,10 @@ import {markerTypeKey,roguelikeTypes} from './engine/catalog.js';
 const parent='ROGUELIKE_DUNGEON';
 const subtypeKeys=roguelikeTypes.map(type=>type.key);
 
+export function isScannedStructureFilter(kind, advertised) {
+  return advertised.includes(kind) || (advertised.includes(parent) && subtypeKeys.includes(kind));
+}
+
 export function restoreStructureFilters(saved){
   const filtered=new Set(saved);
   // The former single checkbox hid every entrance type.

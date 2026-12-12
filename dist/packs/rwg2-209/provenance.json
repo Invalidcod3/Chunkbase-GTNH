@@ -6,7 +6,7 @@
   "sourceUrl": "https://github.com/GTNewHorizons/Realistic-World-Gen-2/tree/2.0.9",
   "jarSha256": "72b9b0c11ac21620311214389c6ad53ca40771e0c22b23be82546a572a91049d",
   "environment": "GTNH 2.9.1; RWG2 2.0.9; default continental parameters; Perlin; biome scale 1; climate bands off; per-continent Tainted Land on; BOP and Thaumcraft support",
-  "engineSha256": "a10f22288b213925ce5e4715a1270cccf4b90f41363e25a7934fe8ef6d852df4",
+  "engineSha256": "88c3a46addaa49d954cc6286848802738d9426c1ec6653c0cdfc07771bc9cc8e",
   "referenceSha256": "ac7701763419094df435ae7d4641d29fa6c3e1dfa34b32acf3dd924a4ee190ea",
   "structuresReferenceSha256": "040c199846628334e559d42612ef7a9aa8ed462017ee5034e418518ee0f5bbee",
   "caveClasses": {

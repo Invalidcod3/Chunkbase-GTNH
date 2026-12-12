@@ -17,6 +17,8 @@ python tools/worldgen-workflow.py run --config private-packs/release-workflow.js
 
 `init` 自动选择项目中的 `runtime/` 或 `private-packs/rwg-local-preview/`，可在配置中修改。检查会拒绝只有 RWG2 的基础 `dist/`，要求完整函数包和环境元数据。执行会运行所有 Node 测试、Python 的运行时工具和工作流测试、完整打包和归档校验。需要采集器 JAR 的 JVM 集成测试在 `refresh` 中重新构建辅助程序后执行；重新发布现有运行时不依赖这些采集工具。
 
+`release` 和 `refresh` 均支持可选的 `previousDeploy` 配置项。更新已有站点时填写当前在线部署包的解压目录，构建将保留这个版本的运行文件。使用同版源码附件重建时，工作流也会携带 `runtime/` 自带的历史文件。[版本保留与回滚](release.md#保留上一版与回滚)
+
 ## 更新整合包：从实例重新采集
 
 ```text
@@ -30,7 +32,7 @@ python tools/worldgen-workflow.py init --mode refresh --config private-packs/ref
 | `environment` | 当前已审查配方为 `GTNH 2.9.0-beta-3`；新环境会明确停止，需先扩展适配及环境元数据 |
 | `instance` | 包含 `.minecraft/mods` 和 `.minecraft/config` 的实例目录 |
 | `pid` | 已启动的对应游戏 Java 进程 ID；必须自行核对，不自动猜测 |
-| `compilerCache` | 原 `.test-work/noise-compiler`，包含 Maven 3.9.9、TeaVM 0.15.0、ASM 9.8 的已有缓存 |
+| `compilerCache` | 已有离线缓存目录，默认 `.test-work/noise-compiler`。重采集开始前会检查 Maven 启动器、配置、编译插件及 TeaVM、ASM 的关键文件。单独编译 RWG2 时可用 `--compiler-cache` 指定同一目录。 |
 | `referenceSource` | 已审查的 Amidst-GTNH 源码根目录，包含 `gtnh-worker/` |
 | `rwg2Sources` / `rwg2Jar` | RWG2 源码 JAR 和原始 JAR；当前适配固定 2.0.6 的哈希 |
 | `mappings` | MCP stable 12 CSV 目录（`methods.csv`、`fields.csv`） |
@@ -48,6 +50,8 @@ python tools/worldgen-workflow.py run --config private-packs/refresh-workflow.js
 ```
 
 `check` 只检查本地输入；`--probe-worker` 只发送只读 hello。`plan` 不执行任何命令。`run` 才会对明确指定的 JVM 附加现有采集器：读取生效配置、注册表和生成类，并随后发送校准查询；不启动游戏、不修改启动参数、不进行部署。保持实例的模组和配置不变。
+
+单独采集资源时，前置检查使用协议 21 的只读 `prospecting_catalog`。该接口可避开通用 `hello` 枚举扩展群系时遇到的 255 上限。全量工作流仍需通过群系相关检查。[资源采集器](../tools/capture-resources.py)
 
 阶段顺序：
 

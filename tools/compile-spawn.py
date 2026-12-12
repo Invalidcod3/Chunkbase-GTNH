@@ -4,6 +4,21 @@ import hashlib, json, os, shutil, subprocess, zipfile, importlib.util, re
 ROOT=Path(__file__).resolve().parents[1]
 def run(args,**kw): return subprocess.run(list(map(str,args)),check=True,**kw)
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def install_dungeon_points(path):
+ source=path.read_text('utf-8')
+ # TeaVM may reorder unrelated static biome fields between builds. Pin the
+ # actual terrain and cave instructions that the sampler calls or instruments.
+ methods=re.findall(r'^(?:let )?(?:nmwg_MapGen(?:Caves|Base)_func_\w+|aw_SpawnExports_(?:blockIds|replay)) = \([^\n]*?\) => \{[\s\S]*?^\}',source,re.M)
+ if hashlib.sha256('\n'.join(methods).encode()).hexdigest()!='02041f71aa016466086f300b9546ab98c45db5852292d7a2e2880f57b40c4086':
+  print('Uncalibrated Alpha cave walker. Using full structure terrain for dungeons.')
+  return
+ near='if ($p_151541_6_ >= var$26 - $d13 && $p_151541_10_ >= var$27 - $d13'
+ assert source.count(near)==1
+ capture='if (dungeonReach) recordDungeonReach($p_151541_6_, $p_151541_8_, $p_151541_10_, $d6, $d7);\n                else '
+ reach=(ROOT/'tools/worldgen-compiler/dungeon-reach.js.inc').read_text('utf-8')
+ extension=(ROOT/'tools/spawn-reference/dungeon-point-terrain.js.inc').read_text('utf-8')
+ path.write_bytes((source.replace(near,capture+near)+extension.replace('/* DUNGEON_REACH */',reach)).encode())
+
 def build():
  work=ROOT/'.test-work/spawn-compiler';work.mkdir(parents=True,exist_ok=True)
  cache=ROOT/'.test-work/noise-compiler';source=ROOT/'private-packs/runtime-session'
@@ -133,6 +148,7 @@ def build():
  run(java+['Slice','round-directory',work/'target/classes'])
  run(maven+['org.teavm:teavm-maven-plugin:0.15.0:compile'],cwd=work)
  shutil.copyfile(work/'target/browser/selection.js',output/'selection.js')
+ install_dungeon_points(output/'selection.js')
  run(['node',ROOT/'tools/optimize-generated.mjs',output/'selection.js','--cell-noise'])
  (output/'profile.json').write_text(json.dumps({'schemaVersion':2,'provider':profile['provider'],'spawnBiomes':profile['spawnBiomes'],'blocks':names,'generateCaves':profile['generateCaves'],'caveClass':profile['caveClass'],'runtimeProfileSha256':digest(source/'spawn-runtime-profile.json'),'terrainProfileSha256':digest(ROOT/'private-packs/rwg-terrain-browser/profile.json')},indent=2),'utf-8')
  (output/'manifest.json').write_text(json.dumps({'schemaVersion':1,'stage':'seed-only-spawn','inputClasses':{**pins,**cavepins},'engineSha256':digest(output/'selection.js'),'profileSha256':digest(output/'profile.json'),'excluded':['Forge ReplaceBiomeBlocks events','population','structures','saved-world coordinates'],'validation':'pending'},indent=2),'utf-8')

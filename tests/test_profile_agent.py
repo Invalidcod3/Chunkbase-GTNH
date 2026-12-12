@@ -1,6 +1,7 @@
 """Exercise the built constructor hook against controlled JVM fixtures, not GTNH."""
 import hashlib
 import json
+from os import pathsep
 from pathlib import Path
 import subprocess
 import tempfile
@@ -10,6 +11,43 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ProfileAgentTest(unittest.TestCase):
+    def test_resource_capture_records_per_dimension_ore_generation(self):
+        with tempfile.TemporaryDirectory(dir=ROOT/'.test-work') as directory:
+            work = Path(directory)
+            source = work/'OreCaptureFixture.java'
+            source.write_text('''package amidst.web.profile;
+import java.util.Arrays;
+
+public class OreCaptureFixture {
+  static class Material { public int getId() { return 535; } }
+  static class Layer {
+    short mSize = 32, mDensity = 4;
+    Material mPrimary = new Material();
+    public int getWeight() { return 80; }
+    public int getMinY(String dimension) { return dimension.equals("Twilight Forest") ? 15 : 30; }
+    public int getMaxY(String dimension) { return dimension.equals("Twilight Forest") ? 40 : 80; }
+  }
+
+  public static void main(String[] args) throws Exception {
+    Layer layer = new Layer();
+    System.out.println(RuntimeProfileAgent.json(Arrays.asList(
+        ResourceCapture.oreCandidate(layer, "Overworld", "ore.mix.coal", "0:ore.mix.coal"),
+        ResourceCapture.oreCandidate(layer, "Twilight Forest", "ore.mix.coal", "7:ore.mix.coal"),
+        ResourceCapture.oreCandidate(layer, "Twilight Forest", "ore.mix.hidden", null))));
+  }
+}''', 'utf-8')
+            agent = ROOT/'artifacts/profile-agent/amidst-rwg-observed.jar'
+            subprocess.run(['javac', '-cp', str(agent), '-d', str(work), str(source)], check=True)
+            classpath = pathsep.join(map(str, (work, agent)))
+            result = subprocess.run(['java', '-cp', classpath, 'amidst.web.profile.OreCaptureFixture'],
+                                    check=True, text=True, capture_output=True)
+            coal = dict(id='ore.mix.coal', size=32, density=4, primary=535)
+            self.assertEqual(json.loads(result.stdout), [
+                dict(weight=80, display='0:ore.mix.coal', generation=dict(coal, minY=30, maxY=80)),
+                dict(weight=80, display='7:ore.mix.coal', generation=dict(coal, minY=15, maxY=40)),
+                dict(weight=80, display=None, generation=dict(coal, id='ore.mix.hidden', minY=15, maxY=40)),
+            ])
+
     def test_constructor_capture_preserves_execution_and_weighted_lists(self):
         with tempfile.TemporaryDirectory(dir=ROOT/'.test-work') as directory:
             work=Path(directory)

@@ -59,6 +59,22 @@ export class BiomeRegistry {
   get(key) {
     return this.entries.get(key);
   }
+  registerWorkerBiomes(rows) {
+    if (!Array.isArray(rows)) throw new Error('无效计算线程群系目录');
+    const keys = new Set();
+    for (const [key,en] of rows) {
+      assertResourceKey(key);
+      if (typeof en !== 'string' || keys.has(key) || this.entries.has(key))
+        throw new Error('无效计算线程群系目录：' + key);
+      keys.add(key);
+    }
+    if (this.indices.length + rows.length > 65535) throw new Error('生物群系目录超出渲染索引上限');
+    for (const [key,en] of rows) {
+      const record = {key,en,index:this.indices.length};
+      this.entries.set(key, record);
+      this.indices.push(record);
+    }
+  }
   at(index) {
     return this.indices[index];
   }

@@ -1,19 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import {readFile} from 'node:fs/promises';
+import {testViewportScan} from './helpers/viewport-scan.mjs';
 import {collectStagedStructureView,collectStructureView} from '../dist/engine/structure-query.js';
 import {collectDungeonView,DUNGEON_KIND} from '../dist/engine/dungeon-query.js';
 import {collectResourceView} from '../dist/engine/resource-query.js';
-import {includeSavedSpawn,matchingSavedSpawn} from '../dist/saved-spawn.js';
+import {requestMapData} from '../dist/map-request.js';
 import {createStructureRegionCache, createResourceRegionCache} from '../dist/structure-region-cache.js';
 
-const app=await readFile(new URL('../dist/app.js',import.meta.url),'utf8');
-const appRequest=app.slice(app.indexOf('async function request('),app.indexOf('const view = new MapView'));
 function setup(predict){
-  const state={config:{},savedSpawn:null,view:{filtered:new Set()},worldRevision:0,regionWorldRevision:0,includeSavedSpawn,matchingSavedSpawn,
+  const state={config:{},savedSpawn:null,view:{filtered:new Set()},worldRevision:0,regionWorldRevision:0,
     structureRegions:createStructureRegionCache(),resourceRegions:createResourceRegionCache(),workerClient:{request:predict}};
-  vm.createContext(state);vm.runInContext(appRequest,state);
+  state.request=(action,query,options)=>requestMapData(action,query,options,state);
   return state;
 }
 const query={dimension:'overworld',seed:'-9223372036854775807',bounds:{minX:-1024,minZ:-1024,maxX:1024,maxZ:1024}};
@@ -113,10 +110,27 @@ test('resource layers reuse raw batches after filtering, truncation and switchin
   const fluidQuery = {...q, mode:'FLUID', includeTerrainStatus:false};
   const fluid = await collectResourceView(scan, fluidQuery);
   assert.deepEqual(fluid.items.map(r => r.amounts), [Array(64).fill(125), Array(64).fill(125)]);
+  state.view.filtered.add('VILLAGE');
   const all = await collectResourceView(scan, q);
   assert.deepEqual(all.items.map(r => r.id), ['iron', 'copper', 'iron', 'copper']);
   assert.deepEqual(await collectResourceView(scan, fluidQuery), fluid);
   assert.deepEqual(calls, [['ORES',0], ['ORES',1024], ['FLUID',0], ['FLUID',1024]]);
+});
+
+test('cached structure regions keep the active provider warning alongside empty results',async()=>{
+  let requests=0;
+  const state=setup(async(action,q)=>{
+    requests++;
+    return q.includeStructureStatus?{items:[],thaumcraftOresEnabled:true}:[];
+  });
+  assert.deepEqual(await state.request('predictStructures',query,viewport),[]);
+  assert.equal(state.view.thaumcraftOresEnabled,true);
+  state.view.thaumcraftOresEnabled=false;
+  assert.deepEqual(await state.request('predictStructures',query,viewport),[]);
+  assert.equal(state.view.thaumcraftOresEnabled,true);
+  assert.equal(requests,1);
+  assert.deepEqual(await state.request('predictStructures',query),[]);
+  assert.equal(requests,2);
 });
 
 test('resource cache retries unavailable providers and isolates status, seed, dimension, settings and pack reloads', async () => {
@@ -218,37 +232,36 @@ test('a long run of cache hits lets the browser deliver cancellation',async t=>{
   await assert.rejects(cache.predict(1,query,controller.signal,assert.fail),/CANCELLED/);
 });
 
-function setupViewport(predict,onCount,toast=assert.fail){
-  const state=setup(predict);
-  Object.assign(state,{seed:query.seed,dimension:'overworld',structureRevision:0,markerController:null,loadedBounds:null,resourcesTruncated:false,
-    structuresTruncated:false,language:'zh',AbortController,Date:{now:()=>100},collectStructureView,collectDungeonView,DUNGEON_KIND,
-    kinds:{},markerTypeKey:m=>m.kind,$:()=>({}),renderFilters(){},toast,updateCount:()=>onCount(state.view.markers)});
-  Object.assign(state.view,{showStructures:true,markerMode:'STRUCTURE'});
-  const scans=app.slice(app.indexOf('function invalidateMarkers('),app.indexOf('function renderFilters('));
-  vm.runInContext(scans,state);
-  return state;
+function setupViewport(predict, onBatch, onError=assert.fail) {
+  const state = setup(predict);
+  const scan = testViewportScan({
+    request:state.request, now:()=>100, onBatch, onError,
+    onComplete:result=>{ state.completed = result.items; },
+  });
+  const refresh = () => scan.refresh({...query,mode:'STRUCTURE'}, {showStructures:true,filtered:state.view.filtered});
+  return {scan, refresh, state};
 }
 test('an entirely cached viewport publishes each phase immediately and finishes without redrawing for every region',async()=>{
   const draws=[];
-  const state=setupViewport(async(action,q)=>[{kind:q.structureGroup==='dungeons'?DUNGEON_KIND:'VILLAGE',x:q.bounds.minX,z:q.bounds.minZ}],
+  const {refresh,state}=setupViewport(async(action,q)=>[{kind:q.structureGroup==='dungeons'?DUNGEON_KIND:'VILLAGE',x:q.bounds.minX,z:q.bounds.minZ}],
     markers=>draws.push(markers.length));
-  await state.refreshStructures(query.bounds);
+  await refresh();
   draws.length=0;
-  await state.refreshStructures(query.bounds);
+  await refresh();
   assert.deepEqual(draws,[1,4,5,68]);
-  assert.equal(state.view.markers.length,68);
+  assert.equal(state.completed.length,68);
 });
 
 test('a failed dungeon batch preserves every completed marker even between display updates',async()=>{
-  const messages=[];
+  let failure, retained;
   let dungeonCalls=0;
-  const state=setupViewport(async(action,q)=>{
+  const {scan,refresh}=setupViewport(async(action,q)=>{
     const dungeon=q.structureGroup==='dungeons';
     if(dungeon&&++dungeonCalls===3)throw Error('Cave failed');
     return [{kind:dungeon?DUNGEON_KIND:'VILLAGE',x:q.bounds.minX,z:q.bounds.minZ}];
-  },()=>{},message=>messages.push(message));
-  await state.refreshStructures(query.bounds);
-  assert.deepEqual(messages,['Cave failed']);assert.equal(state.loadedBounds,null);
-  assert.equal(state.view.markers.length,6);
-  assert.equal(state.view.markers.filter(m=>m.kind===DUNGEON_KIND).length,2);
+  },()=>{},(error,partial)=>{ failure = error.message; retained = partial; });
+  await refresh();
+  assert.equal(failure,'Cave failed');assert.equal(scan.loadedBounds,null);
+  assert.equal(retained.length,6);
+  assert.equal(retained.filter(m=>m.kind===DUNGEON_KIND).length,2);
 });

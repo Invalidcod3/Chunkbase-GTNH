@@ -3,20 +3,25 @@ import {createRwg2Structures} from '../../engine/rwg2-structures.js';
 import {gpuCompute} from '../../engine/gpu-compute.js';
 import {createRwg2GpuSampler} from '../../engine/rwg2-gpu-blend.js';
 
-export function createProvider(engine, profile, engineURL = new URL('./selection.js', import.meta.url)) {
+export function createProvider(engine, profile, engineURL = new URL('./selection.js', import.meta.url), loadDungeonVerifier, loadRoomScan) {
   const base = createRwgProvider(engine, {noise:'perlin', groups:{snow:[],cold:[],hot:[],wet:[],small:[]}}, profile.keys, {
     compactSampling: true,
+    loadRoomScan,
+    loadDungeonVerifier: loadDungeonVerifier ?? (engine.dungeonLakeIsLava
+      ? async()=>(await import('../../engine/dungeon/verify.js')).verifyRwg206Dungeon : undefined),
     prepareSamples: createRwg2GpuSampler(engine,gpuCompute),
     villageProfile: profile.villages,
     villageDiscoveryBiome: (x,z)=>engine.previewSamples(x,z,1,1,1)[0],
     surfaceProfile: profile.surface,
     spawnProfile: profile.spawn,
-    // Separate module instances keep each replay's mutable seed and caches isolated.
+    // RWG2 supports full spawn surfaces on the map engine. Its provider owns seed changes.
+    shareSpawnTerrain:true,
     loadSpawnEngine: async()=>{
       const replay=await import(new URL('?spawn',engineURL));
       return {configureSeed:replay.configure,surfaces:replay.surfaces};
     },
     dungeonProfile: profile.structures,
+    shareDungeonTerrain:true,
     loadCaveEngine: async()=>{
       const replay=await import(new URL('?dungeons',engineURL));
       return {...replay,configure:seed=>replay.configure(String(seed))};
@@ -25,6 +30,8 @@ export function createProvider(engine, profile, engineURL = new URL('./selection
   });
   return {
     apiVersion: 1,
+    releaseCaches: base.releaseCaches,
+    thaumcraftOresEnabled: base.thaumcraftOresEnabled,
     verifyStructurePoint: base.verifyStructurePoint,
     sampleBiomes: (query, options) => base.sampleBiomes(query, options),
     async predictSpawn(query,options) {

@@ -16,6 +16,52 @@ def module(name):
 
 
 class RuntimeToolsTest(unittest.TestCase):
+    def test_preview_installs_the_exact_calibrated_resource_profile(self):
+        builder = module('build-rwg-preview')
+        with tempfile.TemporaryDirectory() as directory, patch.object(builder, 'ROOT', Path(directory)):
+            session = Path('private-packs/runtime-session')
+            folder = Path(directory)/session
+            folder.mkdir(parents=True)
+            base, enriched = folder/'resource-profile.json', folder/'resource-preview-profile.json'
+            base.write_bytes(b'{"weight":1}')
+            enriched.write_bytes(b'{"weight":1,"generation":{}}')
+            hashes = {(session/base.name).as_posix(): builder.digest(base)}
+            validation = {'hashes': hashes}
+            self.assertEqual(builder.calibrated_resource_bytes(validation), base.read_bytes())
+            (folder/'ore-generation').mkdir()
+            with self.assertRaisesRegex(ValueError, 'needs calibration'):
+                builder.calibrated_resource_bytes(validation)
+            hashes[(session/enriched.name).as_posix()] = builder.digest(enriched)
+            self.assertEqual(builder.calibrated_resource_bytes(validation), enriched.read_bytes())
+            enriched.write_bytes(base.read_bytes())
+            with self.assertRaisesRegex(ValueError, 'differs from its calibration'):
+                builder.calibrated_resource_bytes(validation)
+
+    def test_resource_capture_uses_catalog_when_hello_rejects_extended_biome_ids(self):
+        capture = module('capture-resources')
+        client, builder = MagicMock(), MagicMock()
+        client.query.side_effect = lambda _, command: {
+            'hello': {'ok': False, 'protocol': 21, 'error': 'runtime biome id is outside the Minecraft 1.7 range: 300'},
+            'prospecting_catalog': {'ok': True, 'protocol': 21},
+        }[command]
+        with tempfile.TemporaryDirectory(dir=ROOT/'.test-work') as directory:
+            root = Path(directory)
+            output = root/'private-packs/runtime-session'
+            output.mkdir(parents=True)
+            (output.parent/'live-capture.properties').write_text('helper=helper.jar\nmode=observed\noutput=initial\n', 'utf-8')
+            for name in ('resource-profile.json', 'surface-structure-profile.json', 'asteroid-profile.json', 'asteroid-oracle.json'):
+                (output/name).write_text('{}', 'utf-8')
+            with (
+                patch.object(capture, 'ROOT', root),
+                patch.object(capture, 'module', side_effect=[client, builder]),
+                patch.object(capture.subprocess, 'run') as attach,
+            ):
+                capture.capture(root/'instance', 42)
+            client.query.assert_called_once_with(root/'instance', 'prospecting_catalog')
+            builder.build.assert_called_once_with()
+            attach.assert_called_once()
+            self.assertTrue((output/'resource-capture-receipt.json').is_file())
+
     def test_query_preserves_dimension_full_seed_and_read_only_boundary(self):
         client=module('worker-query')
         with tempfile.TemporaryDirectory(dir=ROOT/'.test-work') as directory:

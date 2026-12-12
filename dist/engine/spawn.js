@@ -1,7 +1,7 @@
 import {parseSeed} from './random.js';
 import {rwgSpawn,SPAWN_PROVIDERS,unavailableSpawn} from './navigation.js';
 
-// A separate, lazily loaded replay engine. Worker serialization owns its mutable state.
+// Load the replay interface on demand. The worker serializes terrain access.
 export function createSpawnPredictor(profile,loadEngine,{yieldTask=()=>new Promise(resolve=>setTimeout(resolve,0)),cacheLimit=64}={}){
   if(profile?.schemaVersion!==2||!Object.values(SPAWN_PROVIDERS).includes(profile.provider)
     ||!Array.isArray(profile.blocks)||!profile.blocks.length||profile.blocks.length>65536

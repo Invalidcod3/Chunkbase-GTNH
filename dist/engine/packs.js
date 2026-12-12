@@ -1,6 +1,6 @@
 // Packs are installed by the site maintainer, never executed from user uploads.
 // A JVM extraction archive cannot pass this browser-pack contract.
-import { biomeRegistry } from "./catalog.js";
+import { biomeRegistry, legacyDisplayKeys } from "./catalog.js";
 import { BiomeRegistry } from "./biome-registry.js";
 import { overworldGenerators, overworldGenerator, supportsOverworldGenerator } from './overworld.js';
 const registryUrl = new URL("../packs/registry.json", import.meta.url);
@@ -68,16 +68,55 @@ export async function readRegistry() {
   return validateRegistry(await response.json());
 }
 export function registerPackBiomes(descriptor,registry=biomeRegistry) {
-  // Validate a whole pack before committing any of its palette entries.
-  const check=new BiomeRegistry();for(const b of registry.indices)check.register(b);
-  for(const b of descriptor.biomes || [])check.register(b);
-  return (descriptor.biomes || []).map(b=>registry.register(b));
+  const entries = descriptor.biomes || [];
+  if (!Array.isArray(entries)) throw Error('无效生物群系目录');
+  const added = [];
+  try {
+    for (const b of entries) added.push(registry.register(b));
+  } catch (error) {
+    // register validates each entry before mutation. Roll back only this pack.
+    for (const b of added) {
+      registry.entries.delete(b.key);
+      for (const a of b.legacy || []) registry.legacy.delete(JSON.stringify([a.environment,a.dimension,a.id]));
+    }
+    registry.indices.length -= added.length;
+    throw error;
+  }
+  return added;
 }
-export async function prepareProviders({descriptors,registry=biomeRegistry,importer=url=>import(url)}={}) {
+
+const workerDirectories = new WeakMap();
+export function workerDirectory(descriptors) {
+  let directory = workerDirectories.get(descriptors);
+  if (directory) return directory;
+  const packs = descriptors.map(({id,apiVersion,browserExecutable,entry,parallelInputs,overworldGenerators,dimensions,biomes}) =>
+    ({id,apiVersion,browserExecutable,entry,parallelInputs,overworldGenerators,biomes,
+      dimensions:dimensions.map(({key,capabilities})=>({key,capabilities}))}));
+  directory = {packs};
+  // Providers share one palette. Even one provider using full records needs all packs' metadata.
+  if (descriptors.every(p=>p.workerBiomeFields === 'key-en')) {
+    const check = new BiomeRegistry();
+    for (const key of Object.values(legacyDisplayKeys)) check.register(biomeRegistry.get(key));
+    try {
+      const biomeTables = packs.map(p=>registerPackBiomes(p,check).map(b=>[b.key,b.en]));
+      for (const p of packs) delete p.biomes;
+      directory.biomeTables = biomeTables;
+    } catch {
+      // Let workers report invalid palettes per pack using the original records.
+    }
+  }
+  workerDirectories.set(descriptors,directory);
+  return directory;
+}
+
+export async function prepareProviders({descriptors,registry=biomeRegistry,importer=url=>import(url),biomeTables}={}) {
   try{descriptors=await (descriptors??readRegistry());}catch(error){return Object.assign([],{registryError:error});}
   const installed=descriptors.map(descriptor=>({descriptor}));
   // Palette order stays deterministic even when module loading fails.
-  for(const p of installed)try{registerPackBiomes(p.descriptor,registry);}catch(error){p.error=error;p.invalidPalette=true;}
+  for(const [i,p] of installed.entries())try{
+    if (biomeTables) registry.registerWorkerBiomes(biomeTables[i]);
+    else registerPackBiomes(p.descriptor,registry);
+  }catch(error){p.error=error;p.invalidPalette=true;}
   for(const p of installed){
     let pending;
     p.load=()=>pending??=importProvider(p,importer).finally(()=>{pending=undefined;});
@@ -87,20 +126,21 @@ export async function prepareProviders({descriptors,registry=biomeRegistry,impor
 async function importProvider(p,importer) {
     try{
       const attempt=p.attempts||0;p.attempts=attempt+1;
-      const loadModule=source=>{
+      const moduleUrl=source=>{
         const url=new URL(source);
         if(attempt)url.searchParams.set('retry',String(attempt));
-        return importer(url.href);
+        return url;
       };
       let provider;
       const inputs=p.descriptor.parallelInputs;
       if(inputs){
+        const engineUrl=moduleUrl(inputs.engine);
         const [factory,engine,profile]=await Promise.all([
-          loadModule(inputs.factory),loadModule(inputs.engine),readPackProfile(inputs.profile),
+          importer(moduleUrl(inputs.factory).href),importer(engineUrl.href),readPackProfile(inputs.profile),
         ]);
-        provider=factory.createProvider(engine,profile);
+        provider=factory.createProvider(engine,profile,engineUrl);
       }else{
-        ({provider}=await loadModule(p.descriptor.url));
+        ({provider}=await importer(moduleUrl(p.descriptor.url).href));
       }
       if(provider?.apiVersion!==1)throw new Error('Invalid provider API: '+p.descriptor.id);
       for(const action of new Set(p.descriptor.dimensions.flatMap(d=>d.capabilities.map(c=>({biomes:'sampleBiomes',structures:'predictStructures',resources:'predictResources',spawn:'predictSpawn'})[c]))))

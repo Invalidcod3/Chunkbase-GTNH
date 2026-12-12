@@ -48,6 +48,19 @@ def checked_report(name):
     return report
 
 
+def calibrated_resource_bytes(validation):
+    session=Path('private-packs/runtime-session')
+    enriched=(session/'resource-preview-profile.json').as_posix()
+    hashes=validation['hashes']
+    if (ROOT/session/'ore-generation').exists() and enriched not in hashes:
+        raise ValueError('Ore generation capture needs calibration: run tools/calibrate-resources.mjs')
+    path=enriched if enriched in hashes else (session/'resource-profile.json').as_posix()
+    data=(ROOT/path).read_bytes()
+    if hashlib.sha256(data).hexdigest()!=hashes[path]:
+        raise ValueError('Resource profile differs from its calibration: '+path)
+    return data
+
+
 def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=False,space=False):
     # Validate every optional input before replacing any currently served preview files.
     optimized={}
@@ -74,7 +87,8 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
     names_by_key={v[0]:v for v in dimension_names.values()}
     environment=json.loads((ROOT/'dist/environment.json').read_text('utf-8'))
     if resources:
-        resource_profile=json.loads((ROOT/'private-packs/runtime-session/resource-profile.json').read_text('utf-8'))
+        resource_bytes=calibrated_resource_bytes(validation)
+        resource_profile=json.loads(resource_bytes)
         for d in resource_profile['dimensions']:
             if d['name'] not in dimension_names:raise ValueError('Review new resource dimension name: '+d['name'])
             key=dimension_names[d['name']][0]
@@ -216,7 +230,6 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
         descriptor['dimensions'][0]['note']+=' 刷怪笼候选可勾选扫描，建议先放大地图；位置及 Y 已通过实例样本对照。'
     if space:descriptor['dimensions'][0].setdefault('structureKinds',[]).append('WORLD_SPAWN')
     if resources:
-        resource_profile=json.loads((ROOT/'private-packs/runtime-session/resource-profile.json').read_text('utf-8'))
         environment=json.loads((ROOT/'dist/environment.json').read_text('utf-8'))
         dimension_ids=dict(environment['dimensionIds'])
         dimension_names=json.loads((ROOT/'tools/dimension-names.json').read_text('utf-8'))
@@ -250,7 +263,7 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
         installed_resources=out/'packs/resources';installed_resources.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(ROOT/'private-packs/runtime-session/asteroid-resource-profile.json',installed_resources/'asteroids.json')
         (installed_resources/'provider.js').write_text('import {createProspectingProvider} from "../../engine/prospecting.js";\nconst response=await fetch(new URL("./profile.json",import.meta.url)),asteroids=await fetch(new URL("./asteroids.json",import.meta.url));\nif(!response.ok||!asteroids.ok)throw new Error("Cannot load resource profile");\nexport const provider=createProspectingProvider(await response.json(),'+json.dumps(dimension_ids)+',{asteroidProfile:await asteroids.json()});\n','utf-8')
-        shutil.copyfile(ROOT/'private-packs/runtime-session/resource-profile.json',installed_resources/'profile.json')
+        (installed_resources/'profile.json').write_bytes(resource_bytes)
         (installed_resources/'provenance.json').write_text(json.dumps({'scope':'local-only; initialized GT and VP data and textures; no save records','validation':validation,'asteroidResources':asteroid_resources_report,'structures':live_structures},indent=2),'utf-8')
         packs.append({'id':'local-resources-calibrated','apiVersion':1,'browserExecutable':True,'entry':'./resources/provider.js','dimensions':capabilities})
     extra_output=out/'packs/extra'
@@ -290,7 +303,9 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
         if extra_output.is_symlink() or extra_output.resolve()!=ROOT.resolve()/'private-packs/rwg-local-preview/packs/extra':raise ValueError('Unexpected extra output path')
         shutil.rmtree(extra_output)
     environment_id=hashlib.sha256(json.dumps({'engine':actual,'reports':[r.get('hashes',{}) for r in [spawn_report,extra_report,uniform_report,validation] if r]},sort_keys=True).encode()).hexdigest()
-    for p in packs:p['environmentId']=environment_id
+    for p in packs:
+        p['environmentId']=environment_id
+        p['workerBiomeFields']='key-en'
     display_revision={'source':json.loads((ROOT/'tools/desktop-display/manifest.json').read_text('utf-8')),'paletteSha256':palette_hash,'namesSha256':digest(ROOT/'tools/dimension-names.json')}
     (out/'display-revision.json').write_text(json.dumps(display_revision,ensure_ascii=False,indent=2),'utf-8')
     bundled=json.loads((ROOT/'dist/packs/registry.json').read_text('utf-8'))['packs']

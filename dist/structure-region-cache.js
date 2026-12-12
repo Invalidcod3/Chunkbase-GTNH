@@ -51,13 +51,15 @@ function createRegionCache({maxRegions, maxMarkers, maxBytes}, resources) {
     const reply = await compute();
     if (signal?.aborted) throw Error('CANCELLED');
     if (active !== regions || !reply || reply.truncated === true) return reply;
-    const wrapped = resources && !Array.isArray(reply);
+    const wrapped = !Array.isArray(reply);
     // Missing terrain providers may recover on a later request. A mismatched
     // ore table is stable within this world/configuration and retains its notice.
-    if (wrapped) {
+    if (wrapped && resources) {
       if (reply.terrainFallback != null && reply.terrainFallback !== 'ore-table') return reply;
       if (Object.keys(reply).some(key => key !== 'items' && key !== 'terrainFallback')) return reply;
     }
+    if (wrapped && !resources && (reply.thaumcraftOresEnabled!==true ||
+        Object.keys(reply).some(key=>key!=='items' && key!=='thaumcraftOresEnabled'))) return reply;
     const items = wrapped ? reply.items : reply;
     if (!Array.isArray(items) || items.truncated === true || items.length > maxMarkers) return reply;
     yieldAt = performance.now()+16;

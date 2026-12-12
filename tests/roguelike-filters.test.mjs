@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {stat} from 'node:fs/promises';
 import {roguelikeTypes,markerTypeKey} from '../dist/engine/catalog.js';
 import {restoreStructureFilters,structureFilterCounts} from '../dist/structure-filters.js';
-import {MapView} from '../dist/map.js';
-import {collectStructureView} from '../dist/engine/structure-query.js';
+import {mapHarness} from './helpers/map-view.mjs';
+import {exportFixture} from './helpers/map-exports.mjs';
 
 const marker=(subtype,x=0)=>({kind:'ROGUELIKE_DUNGEON',subtype,x,z:0});
 
@@ -36,21 +36,33 @@ test('counts split entrances and retain zero-count options in desktop order',()=
   assert.equal(markerTypeKey(marker('CUSTOM')),'ROGUELIKE_DUNGEON');
 });
 
-test('old hidden-category preference migrates and an entrance can be independently restored',()=>{
-  const saved=['ROGUELIKE_DUNGEON','MINESHAFT'],filtered=restoreStructureFilters(saved);
+test('old hidden-category preference migrates and an entrance can be independently restored',t=>{
+  const {map}=mapHarness(t);
+  map.setWorld('0','overworld');
+  const saved=['ROGUELIKE_DUNGEON','MINESHAFT'];
+  map.filtered=restoreStructureFilters(saved);
   assert.deepEqual(saved,['ROGUELIKE_DUNGEON','MINESHAFT']);
-  const markers=[marker('DESERT'),marker('FOREST'),{kind:'VILLAGE'},{kind:'MINESHAFT'}];
-  const visible=()=>MapView.prototype.visibleMarkers.call({markers,filtered});
-  assert.deepEqual(visible(),[{kind:'VILLAGE'}]);
-  filtered.delete('ROGUELIKE_DUNGEON_FOREST');
-  assert.deepEqual(visible(),[marker('FOREST'),{kind:'VILLAGE'}]);
-  assert.deepEqual(restoreStructureFilters([...filtered]),filtered);
+  map.markers=[marker('DESERT'),marker('FOREST'),{kind:'VILLAGE'},{kind:'MINESHAFT'}];
+  assert.deepEqual(map.visibleMarkers(),[{kind:'VILLAGE'}]);
+  map.filtered.delete('ROGUELIKE_DUNGEON_FOREST');
+  assert.deepEqual(map.visibleMarkers(),[marker('FOREST'),{kind:'VILLAGE'}]);
+  assert.deepEqual(restoreStructureFilters([...map.filtered]),map.filtered);
 });
 
 test('export filtering applies entrance selection before its result limit',async()=>{
-  const excluded=new Set(['ROGUELIKE_DUNGEON_DESERT']);
-  const result=await collectStructureView(async()=>[marker('DESERT'),marker('FOREST',1),marker('SWAMP',2)],
-    {dimension:'overworld',bounds:{minX:0,minZ:0,maxX:16,maxZ:16}},
-    {limit:1,select:values=>values.filter(m=>!excluded.has(m.kind)&&!excluded.has(markerTypeKey(m)))});
-  assert.deepEqual(result.items,[marker('FOREST',1)]);
+  const pending=Promise.withResolvers();
+  const {view,$,downloads}=exportFixture({
+    bounds:{minX:0,minZ:0,maxX:16,maxZ:16},
+    request:()=>pending.promise,
+  });
+  view.filtered.add('ROGUELIKE_DUNGEON_DESERT');
+  $('export-limit').value='1';
+  const exporting=$('export-json').onclick();
+  view.filtered.clear();
+  pending.resolve([marker('DESERT'),marker('FOREST',1),marker('SWAMP',2)]);
+  await exporting;
+  assert.equal(downloads.length,1);
+  const result=JSON.parse(downloads[0].content);
+  assert.deepEqual(result.structures,[marker('FOREST',1)]);
+  assert.equal(result.truncated,true);
 });

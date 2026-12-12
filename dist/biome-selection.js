@@ -19,6 +19,17 @@ export function biomeRgb(biome, selection) {
   return (Math.floor((r+sum)/30)<<16) | (Math.floor((g+sum)/30)<<8) | Math.floor((b+sum)/30);
 }
 
+// Configuration colors affect display only. Keep worker indices and the
+// registered records intact, including palette entries shared by several views.
+export function biomeDisplayCatalog(registry, colors) {
+  if (!colors || !Object.keys(colors).length) return registry;
+  const indices = registry.indices.map(biome => {
+    const color = colors[biome.key];
+    return color && color !== biome.color ? {...biome,color} : biome;
+  });
+  return {indices, at:index=>indices[index], get:key=>indices[registry.get(key)?.index]};
+}
+
 export function dimensionBiomes(dimension, biomes) {
   const fixed=dimension?.uniformBiome || dimension?.biome;
   if (fixed) return biomes.filter(b=>b.key===fixed);

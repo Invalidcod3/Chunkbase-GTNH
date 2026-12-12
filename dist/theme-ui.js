@@ -1,9 +1,9 @@
 import {dimensionBiomes} from './biome-selection.js';
 import {createBiomeSearch, selectSearchResults} from './biome-search.js';
 import {createBiomeSearchUI} from './biome-search-ui.js';
-import {biomeRegistry} from './engine/catalog.js';
 import {resourceIcon} from './resource-icons.js';
 import {resourceName} from './resource-names.js';
+import {MAP_CENTER_LIMIT} from './map-viewport.js';
 const iconRoot = './assets/ui/';
 const layerIcons = {STRUCTURE: 'map-pin.svg', ORES: 'box.svg', FLUID: 'droplet.svg'};
 // GT5 DimensionHelper.INTERNAL_TO_ABBR, also used by Amidst's worker.
@@ -13,7 +13,7 @@ export function coordinateDestination(axis, text, centre) {
   const raw = String(text).trim();
   if (!['x','z'].includes(axis) || !/^-?\d+$/.test(raw)) return null;
   const value = Number(raw);
-  if (!Number.isSafeInteger(value) || Math.abs(value) > 29999000) return null;
+  if (!Number.isSafeInteger(value) || Math.abs(value) > MAP_CENTER_LIMIT) return null;
   return {...centre, [axis]: value};
 }
 
@@ -246,7 +246,7 @@ export function createThemeUI({view, getState, onResourceChange, onBiomeChange, 
   $('biomes-none').onclick=()=>selectBiomes(false);
   function syncBiomes(state) {
     const d=state.dimensions.find(d=>d.key===state.dimension);
-    biomeRows=dimensionBiomes(d,biomeRegistry.indices);
+    biomeRows=dimensionBiomes(d,view.displayBiomes.indices);
     const signature=JSON.stringify([state.dimension,state.overworldGenerator,lang,biomeRows.map(b=>[b.key,b[lang],b.color])]);
     if(signature!==biomeSignature){
       biomeSignature=signature;

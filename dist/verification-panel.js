@@ -3,6 +3,7 @@ import {verifyMapPoint} from './engine/point-verification.js';
 
 const descriptions={
   seed:['按当前种子复算','Seed prediction'],
+  oreFirstDraw:['当前主世界地形无法核查，仅列出首次抽选。','Overworld terrain verification is unavailable. Showing the first ore draw only.'],
   saved:['存档记录的出生点','Spawn recorded in the save'],
   stairs:['预测的要塞起始楼梯中心','Predicted centre of the starting stairs'],
   logical:['此版本仅保留基地的逻辑起点','This version retains only a logical base start'],
@@ -15,6 +16,9 @@ const descriptions={
   templeNode:['遗迹关联节点','Structure-associated node'],
   altarGround:['祭坛地基核查','Altar foundation check'],
   altarMaze:['地基合格 · 按存档样本排序','Suitable ground · ranked by save observations'],
+  dungeonWater:['已重放地牢房间并核对地下湖','Replayed the dungeon room and checked underground lakes'],
+  dungeonUnresolved:['此区块的前序生成过程尚不能确定','Earlier generation in this chunk could not be resolved'],
+  dungeonNoRoom:['已核对该区块的八次地牢生成尝试','Checked the eight dungeon placement attempts in this chunk'],
   landmark:['按地标生成条件复算','Landmark placement check'],
   villageSeed:['按种子和群系推算的村庄起始区块','Village start chunk from seed and biome'],
   rogueSeed:['按种子和群系推算，缺少入口地形核查数据','Seed and biome candidate. Entrance terrain data unavailable.'],
@@ -61,6 +65,17 @@ export function createVerificationPanel(panel,view,{request,copy,getWorld,getLan
     view.verificationMarkers=points;
     view.dirty=true;
   }
+  function appendCopyActions(item,name,coordinates,command,zh,display=coordinates) {
+    const actions=copyActions.content.cloneNode(true);
+    for(const button of actions.querySelectorAll('button')) {
+      const teleport=button.dataset.copy==='tp';
+      const label=teleport?(zh?'复制 TP 指令':'Copy TP command'):(zh?'复制坐标':'Copy coordinates');
+      button.title=label;
+      button.setAttribute('aria-label',label+' · '+name+' · '+display);
+      button.onclick=()=>copy(teleport?command:coordinates);
+    }
+    item.append(actions);
+  }
   function render() {
     if(!active)return;
     const zh=getLanguage()==='zh', {marker,result,error}=active;
@@ -73,6 +88,11 @@ export function createVerificationPanel(panel,view,{request,copy,getWorld,getLan
     else if(!result)status.textContent=zh?'正在核查…':'Checking…';
     else {
       status.textContent=(descriptions[result.basis]??descriptions.seed)[zh?0:1];
+      if(result.supplementalCount) {
+        const n=result.supplementalCount;
+        status.textContent=zh ? `按 25 种首区块情形估算，末尾 ${n} 项由逐格试放补充`
+          : `Estimated across 25 possible first chunks, with ${n} additional ${n===1?'outcome':'outcomes'} from block-by-block placement.`;
+      }
       const hasCandidate=result.options.some(point=>point!==null);
       for(const point of result.options) {
         const item=document.createElement('li');
@@ -90,18 +110,21 @@ export function createVerificationPanel(panel,view,{request,copy,getWorld,getLan
           coords.className='verification-coordinates';row.append(name,coords);
           row.title=zh?'在地图上定位':'Locate on map';
           row.onclick=()=>{active.anchor=point;view.goto(point.x,point.z);};
-          const actions=copyActions.content.cloneNode(true);
-          for(const button of actions.querySelectorAll('button')) {
-            const teleport=button.dataset.copy==='tp';
-            const label=teleport?(zh?'复制 TP 指令':'Copy TP command'):(zh?'复制坐标':'Copy coordinates');
-            button.title=label;
-            button.setAttribute('aria-label',label+' · '+name.textContent+' · '+coords.textContent);
-            button.onclick=()=>copy(mapCoordinateText(point,teleport));
-          }
-          item.append(actions);
+          appendCopyActions(item,name.textContent,mapCoordinateText(point),mapCoordinateText(point,true),zh,coords.textContent);
           if(active.mode==='STRUCTURE' && (point.x!==marker.x || point.z!==marker.z))displaced.push(point);
-        } else if(hasCandidate)row.textContent=zh?'概率不刷新':'May not generate';
+        } else if(result.basis==='dungeonWater')row.textContent=zh?'加载顺序未知，刷怪笼可能被地下湖覆盖':'Unknown load order · underground lake may overwrite spawner';
+        else if(result.basis==='dungeonNoRoom')row.textContent=zh?'本次重放未找到房间':'No room found in this replay';
+        else if(hasCandidate)row.textContent=zh?'概率不刷新':'May not generate';
         else row.textContent=zh?'不刷新':'Does not generate';
+        list.append(item);
+      }
+      if(result.basis==='dungeonWater' && Array.isArray(result.chests))for(const chest of result.chests) {
+        const item=document.createElement('li'),info=document.createElement('span');
+        const state=chest.retained ? (zh?'地下湖未覆盖':'outside checked lakes') : (zh?'存留未定':'retention uncertain');
+        const name=zh?'箱子':'Chest',coordinates=[chest.x,chest.y,chest.z];
+        info.textContent=name+' · '+coordinates.join(', ')+' · '+state;
+        item.append(info);
+        appendCopyActions(item,name,coordinates.join(', '),'/tp '+coordinates.join(' '),zh);
         list.append(item);
       }
     }
@@ -128,7 +151,7 @@ export function createVerificationPanel(panel,view,{request,copy,getWorld,getLan
     try {
       const result=await verifyMapPoint(request,world,marker,mode,controller.signal);
       if(controller.signal.aborted)return;
-      if(result)cache.set(key,result);
+      if(result && result.basis!=='oreFirstDraw')cache.set(key,result);
       if(active?.key===key){active.result=result;render();}
     } catch(error) {
       if(!controller.signal.aborted && active?.key===key){active.error=error.message;render();}

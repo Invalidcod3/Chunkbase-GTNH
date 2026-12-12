@@ -28,6 +28,21 @@ test('only the intersection of an ore band with Y 0–127 can contain Nether roc
   assert.equal(canHostOre(8, 8, -9), false);
 });
 
+test('BOP surface materials change the native nine-block host probe at observed Nether sites',()=>{
+  // The first column held four flesh blocks, three netherrack and two lava.
+  // The second held four ash, three netherrack and two air.
+  for(const [seed,x,z,y,biome] of [
+    ['2026120203141592653',-7481,-29911,15,'Visceral Heap'],
+    ['3310148732949477122',-6537,7097,74,'Phantasmagoric Inferno'],
+  ]) {
+    const terrain=createNetherOreTerrain(seed);
+    assert.equal(terrain.rockCount(x,z,y,y+8),7);
+    assert.equal(terrain.hasHostColumn(x,z,y,biome),false);
+    assert.equal(terrain.hasHostColumn(x,z,y,undefined),true);
+    assert.equal(terrain.hasHostColumn(x,z,y,'Hell'),true);
+  }
+});
+
 test('Nether rerolls keep the selection stream, toggle and seed isolated from other worlds',async()=>{
   const profile={schemaVersion:1,orePattern:'EQUAL_SPACING',
     dimensions:[{id:-1,oreChance:100,ores:netherOreLayers.map(l=>({weight:l.weight,display:l.id}))}],
@@ -36,6 +51,12 @@ test('Nether rerolls keep the selection stream, toggle and seed isolated from ot
   };
   const q=(seed,x,z,config={})=>({seed,config,dimension:'nether',mode:'ORES',bounds:{minX:x,minZ:z,maxX:x+1,maxZ:z+1}});
   const provider=createProspectingProvider(profile,{nether:-1});
+  // Frozen holdout predictions. The second site favoured tetrahedrite in two of three worlds.
+  const holdout='2026120203141592653';
+  for(const [x,z,id] of [[25224,-6360,'ore.mix.sulfur'],[-15192,-18744,'ore.mix.copper']]) {
+    const [marker]=await provider.predictResources(q(holdout,x,z));
+    assert.equal(marker.id,id);
+  }
   const [a]=await provider.predictResources(q(seed,8280,-20712,{oreTerrainCheck:false}));
   // The native trace reports placement bases 28 and 12 for these two draws.
   assert.deepEqual([a.id,a.minY,a.maxY,a.candidateMinY,a.candidateMaxY],['ore.mix.copper',5,60,27,35]);

@@ -4,6 +4,68 @@ import { createRwgProvider } from "../dist/engine/rwg-provider.js";
 import { rwgStructures } from "../dist/engine/rwg-structures.js";
 const profile={noise:"wrapped-perlin",groups:{snow:[1],cold:[1],hot:[1],wet:[],small:[]}};
 
+const grassSpawnProfile={schemaVersion:2,provider:'net.minecraft.world.WorldProviderSurface',blocks:['minecraft:grass'],
+  spawnBiomes:[],generateCaves:true,caveClass:'net.minecraft.world.gen.MapGenCaves'};
+function grassSurfaces(){
+  const raw=new Int32Array(1024);
+  for(let i=2;i<raw.length;i+=4)raw[i]=64;
+  return raw;
+}
+
+for(const deviceMemory of [2,8]){
+  test(`RWG2 resumes a cancelled spawn replay on the correct terrain seed at ${deviceMemory} GiB`,async t=>{
+    t.mock.getter(globalThis,'navigator',()=>({deviceMemory,hardwareConcurrency:4}));
+    await checkSpawnRetry();
+  });
+}
+
+async function checkSpawnRetry(){
+  const controller=new AbortController(), configured=[];
+  let interrupt=true;
+  const engine={
+    configure(seed){configured.push(seed);},
+    finalChunk(){return new Int32Array(256);},
+    surfaces(){
+      assert.equal(configured.at(-1),'123');
+      if(interrupt){interrupt=false;controller.abort();}
+      return grassSurfaces();
+    },
+  };
+  const provider=createRwgProvider(engine,profile,{0:'test:biome'},{
+    shareSpawnTerrain:true,loadSpawnEngine:()=>assert.fail('loaded a second terrain engine'),
+    spawnProfile:grassSpawnProfile,
+    registry:{get:()=>({index:0})},yieldTask:async()=>{},
+  });
+  const q={dimension:'overworld',seed:'123'}, grid={...q,seed:'456',x:0,z:0,width:1,height:1,step:1};
+  await assert.rejects(provider.predictSpawn(q,{signal:controller.signal}),/CANCELLED/);
+  await provider.sampleBiomes(grid);
+  assert.equal((await provider.predictSpawn(q)).viable,true);
+  await provider.sampleBiomes(grid);
+  await provider.predictSpawn(q); // A completed result does not touch the map's warm seed.
+  assert.deepEqual(configured,['123','456','123','456']);
+}
+
+test('packs without shared surface support use their dedicated spawn engine',async()=>{
+  for(const shareSpawnTerrain of [true,false]){
+    let loads=0;
+    const seeds=[];
+    const engine={configure:()=>assert.fail('configured the map engine for spawn'),finalChunk:()=>new Int32Array(256)};
+    if(!shareSpawnTerrain)engine.surfaces=()=>assert.fail('pack did not opt in to shared terrain');
+    const provider=createRwgProvider(engine,profile,{},{
+      shareSpawnTerrain,spawnProfile:grassSpawnProfile,yieldTask:async()=>{},
+      loadSpawnEngine(){
+        loads++;
+        return {configureSeed:seed=>seeds.push(seed),surfaces:grassSurfaces};
+      },
+    });
+    for(const seed of ['5','9007199254740993','5']){
+      assert.equal((await provider.predictSpawn({dimension:'overworld',seed})).viable,true);
+    }
+    assert.equal(loads,1);
+    assert.deepEqual(seeds,['5','9007199254740993']);
+  }
+});
+
 test('dungeon-only groups leave ordinary output and biome cache intact',async()=>{
   let samples=0,heights=0;
   const engine={configure(){},finalChunk(){samples++;return new Int32Array(256).fill(1);},villageViable:()=>true,rawHeight:()=>{heights++;return 0;}};
@@ -39,6 +101,69 @@ test("RWG cache is bounded and resets for a new full-width seed",async()=>{
   await provider.sampleBiomes(q);await provider.sampleBiomes({...q,x:16});await provider.sampleBiomes(q);
   assert.equal(calls.length,3);await provider.sampleBiomes({...q,seed:"9007199254740993"});
   assert.deepEqual(seeds,["9007199254740992","9007199254740993"]);
+});
+
+test('leaving RWG releases both the sample raster and raw chunks without changing its seed',async()=>{
+  const {provider,calls,seeds}=setup();
+  const q={dimension:'overworld',seed:'5',x:0,z:0,width:16,height:16,step:1};
+  const first=await provider.sampleBiomes(q);
+  assert.deepEqual(await provider.sampleBiomes(q),first);
+  assert.equal(calls.length,1);
+  provider.releaseCaches();
+  assert.deepEqual(await provider.sampleBiomes(q),first);
+  assert.equal(calls.length,2);
+  assert.deepEqual(seeds,['5']);
+});
+
+const villageAtOrigin={seed:'5',dimension:'overworld',bounds:{minX:4,minZ:4,maxX:5,maxZ:5}};
+function namedVillageRules(biomeNamesById) {
+  return {schemaVersion:1,algorithm:'village-names-4',distance:2,separation:1,originRadius:0,
+    biomeNames:['Plains'],biomeNamesById};
+}
+
+test('map and village queries share one chunk without confusing aliased, signed or wide biome IDs',async()=>{
+  for(const plains of [65535,65536,-1]){
+    let seed,generated=0;
+    const engine={configure(value){seed=value;},finalChunk(){
+      generated++;
+      const ids=new Int32Array(256).fill(12);
+      if(seed==='5')ids[8*16+8]=plains;
+      return ids;
+    }};
+    const provider=createRwgProvider(engine,profile,{12:'test:shared',[plains]:'test:shared'},{
+      registry:{get:key=>key==='test:shared'?{index:0}:undefined},rasterCacheBytes:0,
+      villageProfile:namedVillageRules({12:'Forest',[plains]:'Plains'}),
+    });
+    const tile={seed:'5',dimension:'overworld',x:7,z:8,width:2,height:1,step:1};
+    assert.deepEqual([...await provider.sampleBiomes(tile)],[0,0]);
+    const villages=async q=>(await provider.predictStructures(q)).filter(p=>p.kind==='VILLAGE');
+    assert.equal((await villages(villageAtOrigin)).length,1);
+    assert.equal(generated,1);
+    assert.equal((await villages({...villageAtOrigin,seed:'6'})).length,0);
+    await provider.sampleBiomes({...tile,seed:'6'});
+    assert.equal(generated,2);
+  }
+});
+
+test('a structure can use an unmapped biome and the first map read still checks the entire cached chunk',async()=>{
+  const raw=new Int32Array(256).fill(1);raw[255]=2;
+  let generated=0;
+  const palette=new Map([['test:a',{index:4}]]);
+  const provider=createRwgProvider({configure(){},finalChunk(){generated++;return raw;}},profile,{1:'test:a',2:'test:b'},{
+    registry:palette,villageProfile:namedVillageRules({1:'Plains'}),cacheLimit:1,rasterCacheBytes:0,
+  });
+  assert.ok((await provider.predictStructures(villageAtOrigin)).some(p=>p.kind==='VILLAGE'));
+  raw.fill(55); // The engine can reuse its output buffer after the call.
+  const tile={seed:'5',dimension:'overworld',x:0,z:0,width:1,height:1,step:1};
+  await assert.rejects(provider.sampleBiomes(tile),/未登记的群系：2/);
+  palette.set('test:b',{index:9});
+  assert.deepEqual([...await provider.sampleBiomes(tile)],[4]);
+  assert.deepEqual([...await provider.sampleBiomes({...tile,x:15,z:15})],[9]);
+  assert.equal(generated,1);
+  raw.fill(1);
+  await provider.predictStructures({...villageAtOrigin,bounds:{minX:-28,minZ:4,maxX:-27,maxZ:5}});
+  await provider.sampleBiomes(tile);
+  assert.equal(generated,3,'a structure-only chunk uses the same eviction budget as a rendered chunk');
 });
 
 test('sparse exact sampling preserves quarter offsets and avoids whole-chunk generation',async()=>{

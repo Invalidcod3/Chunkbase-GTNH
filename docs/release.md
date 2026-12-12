@@ -1,8 +1,8 @@
 # 源码与网页发布
 
-当前版本为 0.3.0。[源码仓库](https://github.com/Invalidcod3/Chunkbase-GTNH)
+当前版本为 0.3.1。[源码仓库](https://github.com/Invalidcod3/Chunkbase-GTNH)
 
-本版内容见 [v0.3.0 发布说明](release-v0.3.0.md)。发布附件由维护者在完成验证后手动上传。
+本版内容见 [v0.3.1 发布说明](release-v0.3.1.md)。发布附件由维护者在完成验证后手动上传。
 
 ## 生成与检查
 
@@ -17,11 +17,33 @@
 
 发布包同时包含 RWG2 Smooth 与 RWG-Alpha。构建合并 `dist/packs/` 与指定运行时的目录，同 ID 采用当前仓库版本；旧运行时不能覆盖新增的 Smooth 入口。设置中的默认模式是 Smooth，旧存档可手动选择 Alpha。RWG2 的固定环境与支持范围见 [模式说明](rwg2-smooth.md)。
 
+### 保留上一版与回滚
+
+更新已有站点时，将**实际在线版本的部署包**解压到单独目录，作为 `--previous-deploy` 传入。若使用当次发布保存的 staging，也可以直接填写其 `deploymentDirectory`。
+
+```sh
+node tools/build-release.mjs --runtime-dir private-packs/rwg-local-preview --previous-deploy <当前在线部署的解压目录>
+node tools/verify-release.mjs
+```
+
+部署包共用一份界面素材，保留当前及紧邻上一代的完整 JS 和 JSON。每代以全部运行文件的路径和字节计算 SHA-256，页面模块、Worker 和函数包一起放入 `r/<SHA-256>/`。首次迁移从旧部署逐字节保留平铺地址；下一代升级后保留上一个版本目录。页签跨过两个不同运行版本后，若首次打开已移除的模块，需要刷新页面。仅重打同一代会继续保留已有上一代。总数超过 1,000 时构建会在写出发布 ZIP 前停止。
+
+构建报告的 `layout.current` 和 `layout.previous` 记录两个版本，部署目录中的 `release-layout.json` 可用来定位当前的函数包目录和构建信息。未传 `--previous-deploy` 时，同版源码重建优先使用源码包内归档的上一代，再考虑工作区最近的构建报告。全新站点没有历史输入时只打包当前代。
+
+**回滚 B 到 A** 时，解压 A 的完整源码包，从 A 运行下列命令，把当前在线的 B 作为上一代带入回滚包。这样新打开的页面运行 A，仍开着的 B 标签页可以首次加载 B 的模块。直接重新上传当年的 A 部署包只包含当时保留的历史。
+
+```sh
+node tools/build-release.mjs --previous-deploy <B 部署包的解压目录>
+node tools/verify-release.mjs
+```
+
+相同站点路径和环境的视图偏好随版本保留。磁盘瓦片沿用运行版本、环境和调色板隔离。只对包内版本目录下的 JS 设置一年浏览器缓存，首页、JSON 和平铺地址均重新验证。Pages 对重叠规则按顺序处理，生成的规则先移除通用缓存头，再设置 `immutable`。[Cloudflare 响应头规则](https://developers.cloudflare.com/pages/configuration/headers/)
+
 ## GitHub
 
 仓库保留 `dist/`、`tests/`、`tools/`、`docs/`、README、LICENSE 和包元数据。不要提交 `.openai/`、`.github/`、`deploy/`、`artifacts/`、`private-packs/`、运行凭据或游戏实例。前三个目录也不收录进源码 ZIP；本地副本可保留。Cloudflare 响应头和 404 页面由 `tools/release-assets.mjs` 在打包时生成，构建不依赖本地部署目录。GitHub Actions 工作流不再随仓库发布。
 
-以 `v0.3.0` 创建版本发布，附上：
+以 `v0.3.1` 创建版本发布，附上：
 
 - `chunkbase-gtnh-source.zip`：完整可重建源码，含本次部署的浏览器函数包。
 - `chunkbase-gtnh-cloudflare.zip`：完整静态部署包。

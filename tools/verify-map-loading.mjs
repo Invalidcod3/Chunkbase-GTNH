@@ -58,7 +58,7 @@ const dungeonParts=await collectDungeonView((_,query)=>provider.predictStructure
 assert.ok(standard.items.every(m=>m.kind!==DUNGEON_KIND));
 assert.deepEqual(canonical([...standard.items,...dungeonParts.items]),canonical(full));
 report.rwgStructures.independentGroupsMatch=true;
-for(const path of ['dist/map.js','dist/app.js','dist/engine/worker.js','dist/engine/worker-client.js','dist/engine/structure-query.js','dist/engine/twilight-provider.js','dist/engine/dungeon-query.js','dist/engine/dungeons.js','dist/engine/rwg-provider.js'])
+for(const path of ['dist/map.js','dist/map-viewport.js','dist/tile-scheduler.js','dist/app.js','dist/engine/worker.js','dist/engine/worker-queue.js','dist/engine/worker-client.js','dist/engine/structure-query.js','dist/engine/twilight-provider.js','dist/engine/dungeon-query.js','dist/engine/dungeons.js','dist/engine/rwg-provider.js'])
   report.hashes[path]=createHash('sha256').update(await readFile(new URL(path,root))).digest('hex');
 await mkdir(new URL('.test-work/',root),{recursive:true});
 await writeFile(new URL('.test-work/map-loading-verification.json',root),JSON.stringify(report,null,2));

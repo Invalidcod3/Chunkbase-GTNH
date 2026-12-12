@@ -1,12 +1,19 @@
+import {useSmallWorkerCache} from '../device-budget.js';
+
+export function defaultRasterCacheBytes(compactMemory = false) {
+  return (useSmallWorkerCache(compactMemory) ? 1 : 8) * 1024 * 1024;
+}
+
 // Provider-local, bounded cache of completed samples. Store indices, not colors.
 // Callers supply an identity covering seed, dimension and sampling semantics.
-export function createBiomeRasterCache(maxBytes = 8 * 1024 * 1024) {
+export function createBiomeRasterCache(maxBytes = defaultRasterCacheBytes()) {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) throw new Error('Invalid biome raster cache size');
   const entries = new Map();
   let bytes = 0;
   const keyOf = (space, q) => `${space}/${q.x}/${q.z}/${q.width}/${q.height}/${q.step}`;
   function touch(key, entry) { entries.delete(key); entries.set(key, entry); }
   return {
+    clear() { entries.clear(); bytes = 0; },
     get(space, q) {
       const key = keyOf(space, q), exact = entries.get(key);
       if (exact) { touch(key, exact); return exact.data.slice(); }

@@ -1,16 +1,87 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MapView} from '../dist/map.js';
+import {mapHarness} from './helpers/map-view.mjs';
 import {biomeRegistry} from '../dist/engine/catalog.js';
+import {usesBoundedBiomeRefinement} from '../dist/engine/overworld.js';
+import {tileStorageForInstallation} from '../dist/biome-tile-store.js';
 
 function setup(t,dimension='overworld') {
   const previous=globalThis.document,images=[],queries=[],progress=[],paints=[];
   globalThis.document={createElement:()=>{const canvas={getContext:()=>({createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData(image,x,y){paints.push({image,x,y});}})};images.push(canvas);return canvas;}};
   t.after(()=>{globalThis.document=previous;});
-  const map=Object.assign(Object.create(MapView.prototype),{dimension,seed:'0',progressive:true,showBiomes:true,width:128,height:128,scale:.25,x:256,z:256,generation:1,tiles:new Map(),pending:new Set(),failedTiles:new Map(),markers:[],resources:[],bounds:()=>({minX:0,minZ:0,maxX:512,maxZ:512}),onMapProgress:value=>progress.push(value),onError:error=>{throw error;},request:async(action,q)=>{queries.push(q);return new Uint16Array(q.width*q.height).fill(q.step===4?1:0);}});
+  const {map}=mapHarness(t,{width:128,height:128,request:async(_action,q)=>{
+    queries.push(q);return new Uint16Array(q.width*q.height).fill(q.step===4?1:0);
+  }});
+  map.restorePosition({x:256,z:256,level:0});
+  map.setWorld('0',dimension);
+  clearTimeout(map.viewTimer);
+  map.viewportPending=false; // Begin with a settled viewport.
+  map.onMapProgress=value=>progress.push(value);
+  map.onError=assert.fail;
   return {map,queries,images,progress,paints};
 }
-const settle=async map=>{while(map.pending.size)await new Promise(setImmediate);};
+const settle=async map=>{while(map.tileScheduler.pendingCount)await new Promise(setImmediate);};
+
+test('only distant Smooth overworld tiles split exact biome samples into smaller requests', async t => {
+  const {map, queries} = setup(t);
+  for (const generator of ['rwg2-smooth-291', 'rwg2-smooth', 'rwg-alpha']) {
+    map.refinementPolicy = (dimension, step) => usesBoundedBiomeRefinement(dimension, generator, step);
+    for (const dimension of ['overworld', 'twilight']) {
+      map.setWorld('0', dimension);
+      clearTimeout(map.viewTimer);
+      map.viewportPending = false;
+      for (const step of [4, 8, 32]) {
+        queries.length = 0;
+        await map.loadTile({key:`${step}:0:0`, tx:0, tz:0, step}, new AbortController().signal);
+        const split = dimension === 'overworld' && generator !== 'rwg-alpha' && step >= 8;
+        assert.equal(queries.length, split ? 16 : 1, `${generator} / ${dimension} / ${step}`);
+        assert.ok(queries.every(q => q.width === (split ? 32 : 128) && q.height === q.width && q.step === step));
+      }
+    }
+  }
+});
+
+test('live map sampling succeeds when IndexedDB is unavailable',async t=>{
+  const saved=Object.getOwnPropertyDescriptor(globalThis,'indexedDB');
+  Object.defineProperty(globalThis,'indexedDB',{configurable:true,get(){throw new Error('Storage unavailable');}});
+  t.after(()=>saved ? Object.defineProperty(globalThis,'indexedDB',saved) : delete globalThis.indexedDB);
+  const {map,queries}=setup(t);
+  map.tileStore=tileStorageForInstallation({directory:'/map/',build:{type:'native-static'},packs:[],palette:['a:a','a:b']})('0','overworld',{});
+  await map.loadTile({key:'4:0:0',tx:0,tz:0,step:4},new AbortController().signal);
+  assert.equal(queries.length,1);
+  assert.equal(map.tiles.get('4:0:0').data.length,128*128);
+});
+
+test('only completed biome tiles reach persistent storage and cancelled reads cannot install tiles',async t=>{
+  const {map,queries}=setup(t);
+  const writes=[], job={key:'4:0:0',step:4,tx:0,tz:0}, signal=new AbortController().signal;
+  map.tileStore={read:async()=>null,write:(key,data)=>writes.push([key,data.length])};
+  await map.loadTile({...job,preview:true},signal);
+  assert.equal(writes.length,0);
+  await map.loadTile(job,signal);
+  assert.deepEqual(writes,[[job.key,128*128]]);
+  const controller=new AbortController(), oldRead=Promise.withResolvers();
+  map.tileStore.read=()=>oldRead.promise;
+  const loading=map.loadTile({...job,key:'4:1:0',tx:1},controller.signal);
+  controller.abort();
+  oldRead.resolve(new Uint16Array(128*128));
+  await loading;
+  assert.equal(queries.length,2);
+  assert.equal(map.tiles.has('4:1:0'),false);
+});
+
+test('disabling the disk cache during a tile read finishes the tile in memory',async t=>{
+  const {map,queries}=setup(t);
+  const pendingRead=Promise.withResolvers();
+  const job={key:'4:0:0',step:4,tx:0,tz:0};
+  map.tileStore={read:()=>pendingRead.promise,write:()=>assert.fail('Wrote to the disabled cache')};
+  const loading=map.loadTile(job,new AbortController().signal);
+  map.tileStore=null;
+  pendingRead.resolve(new Uint16Array(128*128));
+  await loading;
+  assert.equal(queries.length,1);
+  assert.equal(map.tiles.get(job.key).data[0],1);
+});
 
 test('bounded refinement paints completed regions while retaining preview status until the final block',async t=>{
   const {map,images}=setup(t);map.ensureTiles();await settle(map);
@@ -20,7 +91,7 @@ test('bounded refinement paints completed regions while retaining preview status
   jobs[0].resolve(new Uint16Array(256).fill(1));await new Promise(setImmediate);
   assert.equal(map.biomeAt(0,0),1);assert.equal(map.biomeAt(400,400),0);assert.equal(map.isFullyLoaded(),false);
   map.suspended=true;const imageCount=images.length;
-  let index=1;while(map.pending.size){const job=jobs[index++];assert.ok(job);job.resolve(new Uint16Array(job.q.width*job.q.height).fill(1));await new Promise(setImmediate);}
+  let index=1;while(map.tileScheduler.pendingCount){const job=jobs[index++];assert.ok(job);job.resolve(new Uint16Array(job.q.width*job.q.height).fill(1));await new Promise(setImmediate);}
   assert.equal(jobs.length,64);assert.equal(map.isFullyLoaded(),true);assert.equal(map.biomeAt(400,400),1);
   assert.equal(images.length,imageCount,'finishing a background batch must not recreate drawing storage');
   map.suspended=false;map.ensureTiles();assert.equal(jobs.length,64,'resume reuses completed samples');
@@ -59,7 +130,7 @@ test('refinement retains one canvas and paints only newly completed samples betw
   map.recolorTiles();draw();
   assert.equal(paints.at(-1).image.width,128);assert.equal(paints.at(-1).image.height,128);
   map.viewportPending=false;
-  while(map.pending.size)await finish(4);
+  while(map.tileScheduler.pendingCount)await finish(4);
   draw();assert.equal(map.tiles.get('4:0:0'),partial);assert.equal(partial.image,image);
   assert.equal(map.isFullyLoaded(),true);
 });
@@ -76,7 +147,7 @@ test('settled refinement batches return to small requests when the viewport star
   job.resolve(new Uint16Array(1024));await new Promise(setImmediate);
   assert.equal(job.q.width,16);assert.equal(job.q.height,16);
   map.viewportPending=false;
-  while(map.pending.size){job.resolve(new Uint16Array(job.q.width*job.q.height));await new Promise(setImmediate);}
+  while(map.tileScheduler.pendingCount){job.resolve(new Uint16Array(job.q.width*job.q.height));await new Promise(setImmediate);}
   assert.equal(widths.filter(w=>w===16).length,4);assert.equal(widths.filter(w=>w===32).length,15);
   assert.ok(visits.every(count=>count===1));
   assert.equal(map.isFullyLoaded(),true);
@@ -99,6 +170,23 @@ test('unrefined border pixels use the nearest valid preview column after clippin
   assert.equal(map.biomeAt(x,0),7);assert.equal(map.isFullyLoaded(),false);
 });
 
+test('a shared tile finishing after a pan keeps the newly visible tile canvas',async t=>{
+  const {map}=setup(t), jobs=new Map();
+  map.progressive=false;
+  map.goto(512,256);
+  map.request=(_action,q)=>new Promise(resolve=>jobs.set(q.x,()=>resolve(new Uint16Array(q.width*q.height))));
+  map.ensureTiles();
+  map.goto(1024,256);
+  map.ensureTiles();
+  jobs.get(1024)();await new Promise(setImmediate);
+  const tile=map.tiles.get('4:2:0'), image=tile.image;
+  assert.equal(image.width,128);
+  jobs.get(512)();await new Promise(setImmediate);
+  assert.equal(tile.image,image);
+  assert.equal(image.width,128);
+  jobs.get(0)();await settle(map);
+});
+
 test('quality allocation refines an existing preview while other tiles still need coverage',async t=>{
   const {map}=setup(t),jobs=[];map.allocation=50;map.allocationWorkers=4;map.tileConcurrency=4;
   map.bounds=()=>({minX:0,minZ:0,maxX:4096,maxZ:512});
@@ -119,7 +207,7 @@ test('a provider can bypass redundant preview work while preserving tiles and ot
   map.ensureTiles();await settle(map);
   assert.equal(queries.length,1);assert.equal(queries[0].width,128);assert.equal(queries[0].step,4);assert.equal(map.isFullyLoaded(),true);
   const tile=map.tiles.get('4:0:0');map.ensureTiles();assert.equal(queries.length,1);assert.equal(map.tiles.get('4:0:0'),tile);
-  map.changed=()=>{};map.setWorld('0','overworld');map.ensureTiles();await settle(map);
+  map.setWorld('0','overworld');map.ensureTiles();await settle(map);
   assert.equal(queries[1].width,64);assert.equal(map.isFullyLoaded(),false);
   map.ensureTiles();await settle(map);assert.equal(map.isFullyLoaded(),true);
 });
@@ -128,34 +216,51 @@ test('higher tile concurrency feeds custom worker counts and lowering it preserv
   const {map}=setup(t),jobs=[];
   map.bounds=()=>({minX:0,minZ:0,maxX:5120,maxZ:512});map.tileConcurrency=8;
   map.request=(action,q,options)=>new Promise(resolve=>jobs.push({q,options,resolve}));
-  map.ensureTiles();assert.equal(map.pending.size,8);
+  map.ensureTiles();assert.equal(map.tileScheduler.pendingCount,8);
   map.tileConcurrency=4;map.ensureTiles();assert.equal(jobs.length,8);assert.ok(jobs.every(j=>!j.options.signal.aborted));
   jobs.forEach(j=>j.resolve(new Uint16Array(j.q.width*j.q.height)));await settle(map);
 });
-test('terminal tile failures report failure and retry retains successful tiles and generation',async t=>{
-  const {map,queries,progress}=setup(t);map.progressive=false;map.ensureTiles();await settle(map);
-  const good=map.tiles.get('4:0:0'),generation=map.generation;
-  map.bounds=()=>({minX:0,minZ:0,maxX:1024,maxZ:512});map.failedTiles.set('4:1:0',{attempts:3,retryAfter:Infinity});
-  map.ensureTiles();assert.equal(progress.at(-1).failed,1);assert.equal(queries.length,1);assert.equal(map.isFullyLoaded(),false);
+test('manual retry only resamples the failed tile and preserves its successful neighbour',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date']});
+  const {map,progress}=setup(t),calls=[];
+  map.progressive=false;
+  map.goto(512,256);
+  let unavailable=true;
+  map.onError=()=>{};
+  map.request=async (_action,q)=>{
+    calls.push(q.x);
+    if(unavailable && q.x===512)throw Error('unavailable');
+    return new Uint16Array(q.width*q.height);
+  };
+  for(const delay of [500,1000,0]){
+    map.ensureTiles();await settle(map);t.mock.timers.tick(delay);
+  }
+  map.ensureTiles();
+  assert.equal(progress.at(-1).failed,1);
+  assert.equal(map.isFullyLoaded(),false);
+  const good=map.tiles.get('4:0:0');
+  unavailable=false;
   map.retryFailedTiles();map.ensureTiles();await settle(map);
-  assert.equal(queries.length,2);assert.equal(map.tiles.get('4:0:0'),good);assert.equal(map.generation,generation);assert.equal(map.isFullyLoaded(),true);
-  map.recolorTiles();assert.equal(queries.length,2);assert.equal(map.tiles.get('4:0:0'),good);
+  assert.equal(calls.filter(x=>x===0).length,1);
+  assert.equal(calls.filter(x=>x===512).length,4);
+  assert.equal(map.tiles.get('4:0:0'),good);assert.equal(map.isFullyLoaded(),true);
+  map.recolorTiles();assert.equal(map.tiles.get('4:0:0'),good);
 });
 
 test('panning releases obsolete tile slots immediately and ignores even uncancellable late replies',async t=>{
   const {map}=setup(t),jobs=[];
   map.request=(action,q,options)=>new Promise(resolve=>jobs.push({q,...options,resolve}));
-  map.ensureTiles();assert.equal(map.pending.size,1);
+  map.ensureTiles();assert.equal(map.tileScheduler.pendingCount,1);
   map.bounds=()=>({minX:4096,minZ:0,maxX:4608,maxZ:512});map.ensureTiles();
-  assert.equal(jobs[0].signal.aborted,true);assert.equal(jobs[1].priority,0);assert.equal(map.pending.size,1);
+  assert.equal(jobs[0].signal.aborted,true);assert.equal(jobs[1].priority,0);assert.equal(map.tileScheduler.pendingCount,1);
   jobs[0].resolve(new Uint16Array(4096));await new Promise(setImmediate);
-  assert.equal(map.tiles.has('4:0:0'),false);assert.equal(map.pending.size,1);
-  map.showBiomes=false;map.ensureTiles();assert.equal(jobs[1].signal.aborted,true);assert.equal(map.pending.size,0);
+  assert.equal(map.tiles.has('4:0:0'),false);assert.equal(map.tileScheduler.pendingCount,1);
+  map.showBiomes=false;map.ensureTiles();assert.equal(jobs[1].signal.aborted,true);assert.equal(map.tileScheduler.pendingCount,0);
   jobs[1].resolve(new Uint16Array(4096));await new Promise(setImmediate);assert.equal(map.tiles.size,0);
 });
 
 test('the same viewport gets a labelled preview then exact tiles for every dimension',async t=>{
-  for(const dimension of ['overworld','twilight','end','moon']) {
+  for(const dimension of ['overworld','twilight','end','moon']) await t.test(dimension,async t=>{
     const {map,queries,images,progress}=setup(t,dimension);
     map.ensureTiles();await settle(map);
     assert.equal(queries[0].width,64);assert.equal(queries[0].step,8);assert.equal(images[0].width,64);
@@ -166,7 +271,7 @@ test('the same viewport gets a labelled preview then exact tiles for every dimen
     assert.equal(queries[1].preview,undefined);
     assert.equal(map.biomeAt(300,300),1);assert.equal(map.isFullyLoaded(),true);
     map.ensureTiles();assert.equal(queries.length,2);assert.equal(progress.at(-1).remaining,0);
-  }
+  });
 });
 
 test('newly visible empty tiles are scheduled before refinement of existing previews',async t=>{
@@ -178,17 +283,18 @@ test('newly visible empty tiles are scheduled before refinement of existing prev
 
 test('layer-only refresh keeps completed biomes but cancels stale in-flight tiles; seed changes discard them',async t=>{
   const {map}=setup(t);map.progressive=false;map.ensureTiles();await settle(map);
-  const tile=map.tiles.get('4:0:0');map.changed=()=>{};
+  const tile=map.tiles.get('4:0:0');
   map.setWorld('0','overworld',{preserveBiomes:true});assert.equal(map.tiles.get('4:0:0'),tile);
   map.setWorld('1','overworld',{preserveBiomes:true});assert.equal(map.tiles.size,0);
 });
 
 test('missing biome implementations finish without endless refinement; coarse failures can retry exact',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date']});
   const {map,queries}=setup(t);map.request=async()=>null;
   map.ensureTiles();await settle(map);map.ensureTiles();assert.equal(map.isFullyLoaded(),true);
   map.tiles.clear();map.onError=()=>{};
   map.request=async(action,q)=>{queries.push(q);if(q.step===8)throw new Error('coarse failed');return new Uint16Array(q.width*q.height);};
-  map.ensureTiles();await settle(map);map.failedTiles.get('4:0:0').retryAfter=0;
+  map.ensureTiles();await settle(map);t.mock.timers.tick(500);
   map.ensureTiles();await settle(map);assert.equal(queries.at(-1).step,4);assert.equal(map.isFullyLoaded(),true);
 });
 
@@ -206,9 +312,9 @@ test('preview and refinement independently crop the world edge and use their own
 });
 
 test('zoom previews cannot cover sharper cached terrain; rendering and hover agree until refinement',async t=>{
-  for(const oldStep of [2,8]) {
+  for(const oldStep of [2,8]) await t.test('retained step '+oldStep,async t=>{
     const {map}=setup(t);
-    const old={step:oldStep,tx:0,tz:0,preview:false,imageVersion:0,image:{name:'retained'},data:new Uint16Array(128*128).fill(2),query:{x:0,z:0,step:oldStep,width:128,height:128}};
+    const old={step:oldStep,tx:0,tz:0,preview:false,imageVersion:map.paletteRevision,image:{name:'retained'},data:new Uint16Array(128*128).fill(2),query:{x:0,z:0,step:oldStep,width:128,height:128}};
     map.tiles.set(`${oldStep}:0:0`,old);
     const drawOrder=()=>{const drawn=[];map.drawBiomes({drawImage:(image,...position)=>drawn.push({image,position})});return drawn;};
     assert.equal(drawOrder().at(-1).image,old.image);assert.equal(map.biomeAt(100,100),2);
@@ -226,7 +332,7 @@ test('zoom previews cannot cover sharper cached terrain; rendering and hover agr
     map.x+=40;
     const moved=drawOrder().find(d=>d.image===old.image);
     assert.equal(moved.position[0],-10); // world-anchored while panning
-    map.changed=()=>{};map.setWorld('1','overworld');
+    map.setWorld('1','overworld');
     assert.equal(drawOrder().length,0);assert.equal(map.biomeAt(100,100),undefined);
-  }
+  });
 });

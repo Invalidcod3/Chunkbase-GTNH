@@ -1,5 +1,4 @@
-import {JavaRandom,parseSeed,long} from './random.js';
-import {XstrRandom} from './prospecting.js';
+import {JavaRandom,XstrRandom,parseSeed,long} from './random.js';
 import {validateBounds} from './native.js';
 import {biomeRegistry} from './catalog.js';
 import {regionalSpaceStructures} from './space-structures.js';
@@ -12,7 +11,7 @@ export function asteroidPointRandom(x,z){
   n=(Math.imul(n,(Math.imul(Math.imul(n,n),15731)+789221)|0)+1376312589)&0x3fffffff;
   return f(1-f(f(n)/1073741824));
 }
-export function createExtraProvider(engine,input,keys,{registry=biomeRegistry,yieldTask=()=>new Promise(r=>setTimeout(r,0)),now=()=>performance.now(),rasterCacheBytes=8*1024*1024}={}){
+export function createExtraProvider(engine,input,keys,{registry=biomeRegistry,yieldTask=()=>new Promise(r=>setTimeout(r,0)),now=()=>performance.now(),rasterCacheBytes}={}){
   const profile=structuredClone(input),palette={...keys};let layerKey,noiseSeed;
   const rasters=createBiomeRasterCache(rasterCacheBytes);
   if(!profile.dimensions||!Number.isInteger(profile.rossRuinChance)||profile.rossRuinChance<1)throw new Error('扩展维度配置无效');
@@ -25,7 +24,7 @@ export function createExtraProvider(engine,input,keys,{registry=biomeRegistry,yi
   function configure(graph,seed){const key=graph+':'+seed;if(key!==layerKey){layerKey=undefined;engine.configure(graph,seed);layerKey=key;}}
   function raster(x,z,w,h){w=Math.ceil(w/4)*4;h=Math.ceil(h/4)*4;const a=engine.biomes(x,z,w,h,false);if(a?.length!==w*h)throw new Error('扩展底图返回不完整');return {a,w};}
   const index=id=>{const b=registry.get(palette[id]);if(!b)throw new Error('扩展底图返回未登记群系：'+id);return b.index;};
-  return {apiVersion:1,async sampleBiomes(q,{signal}={}){
+  return {apiVersion:1,releaseCaches:rasters.clear,async sampleBiomes(q,{signal}={}){
     check(signal);const {d,seed}=context(q);
     if(!Number.isSafeInteger(q.x)||!Number.isSafeInteger(q.z)||!Number.isInteger(q.width)||!Number.isInteger(q.height)||q.width<1||q.height<1||q.width*q.height>262144||!Number.isInteger(q.step)||q.step<1||q.step>256)throw new Error('扩展底图请求无效');
     validateBounds({minX:q.x,minZ:q.z,maxX:q.x+(q.width-1)*q.step+1,maxZ:q.z+(q.height-1)*q.step+1},17179869184);

@@ -17,12 +17,13 @@ import time
 import uuid
 from contextlib import contextmanager
 
+from rwg2_dependencies import DEFAULT_CACHE, MAPPING_FILES, MAVEN_DIR, Rwg2CompilerCache
 from worldgen_steps import STAGES, SESSION, steps
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIRS = ('dist', 'tools', 'tests', 'docs')
 SOURCE_FILES = ('package.json', 'README.md', 'LICENSE', '.gitignore', '.gitattributes', 'reference-lock.json')
-PATH_KEYS = ('instance', 'runtime', 'compilerCache', 'referenceSource', 'rwg2Sources', 'rwg2Jar', 'mappings', 'coverageTargets', 'extraTargets')
+PATH_KEYS = ('instance', 'runtime', 'previousDeploy', 'compilerCache', 'referenceSource', 'rwg2Sources', 'rwg2Jar', 'mappings', 'coverageTargets', 'extraTargets')
 SUPPORTED_ENVIRONMENT = 'GTNH 2.9.0-beta-3'
 
 
@@ -118,6 +119,8 @@ def instance_hash(c):
 
 def identity(c, root=ROOT):
     external = [c['runtime']] if c['mode']=='release' else [c[k] for k in ('referenceSource', 'rwg2Sources', 'rwg2Jar', 'mappings', 'coverageTargets', 'extraTargets')]
+    if c.get('previousDeploy'):
+        external.append(c['previousDeploy'])
     if c['mode']=='refresh':
         external.extend(Path(c['compilerCache'])/name for name in ['repository', 'apache-maven-3.9.9'])
     return {'config': c, 'source': tree_hash([root/n for n in (*SOURCE_DIRS, *SOURCE_FILES)]),
@@ -153,8 +156,13 @@ def inspect(c, root=ROOT, probe=False):
         if not match or int(match[1]) < 17:
             issues.append(('JDK 编译器版本不足', '需要 JDK 17 或更高版本，以编译现有辅助程序和记录类型。'))
     required = ['runtime'] if c['mode']=='release' else ['instance', 'compilerCache', 'referenceSource', 'rwg2Sources', 'rwg2Jar', 'mappings', 'coverageTargets', 'extraTargets']
+    if c.get('previousDeploy') and not (Path(c['previousDeploy'])/'index.html').is_file():
+        issues.append(('上一部署目录缺少 index.html', '请将 previousDeploy 指向当前在线部署包的解压目录。'))
     for key in required:
-        if not c.get(key) or not Path(c[key]).exists():
+        if key in ('rwg2Sources', 'rwg2Jar') and c.get(key):
+            if not Path(c[key]).is_file():
+                issues.append((key+' 需要 JAR 文件：'+str(c[key]), '请选择固定版本的 RWG2 归档文件。'))
+        elif not c.get(key) or not Path(c[key]).exists():
             issues.append(('缺少 '+key+' 路径', '在配置文件中填写现有路径；相对路径以配置文件所在目录为基准。'))
     if c['mode']=='refresh':
         if os.name=='nt' and not str(root.resolve()).isascii():
@@ -177,20 +185,18 @@ def inspect(c, root=ROOT, probe=False):
             for name in ['RwgStructurePredictor.java', 'TwilightForestFeaturePredictor.java']:
                 if not (Path(c['referenceSource'])/'gtnh-worker/src/main/java/amidst/gtnh/worker'/name).is_file():
                     issues.append(('桌面参考源码缺少 '+name, 'referenceSource 应指向已审查的 Amidst-GTNH 源码根目录。'))
-        cache = Path(c.get('compilerCache') or root/'.test-work/noise-compiler')
-        for rel in ['apache-maven-3.9.9/bin/m2.conf', 'repository/org/ow2/asm/asm/9.8/asm-9.8.jar',
-                    'repository/org/ow2/asm/asm-tree/9.8/asm-tree-9.8.jar', 'repository/org/ow2/asm/asm-commons/9.8/asm-commons-9.8.jar',
-                    'repository/org/teavm/teavm-maven-plugin/0.15.0/teavm-maven-plugin-0.15.0.jar']:
-            if not (cache/rel).is_file():
-                issues.append(('编译缓存缺少 '+rel, '按 docs/rwg-selection.md 准备现有固定版本工具链；检查命令不会联网下载。'))
+        cache = Rwg2CompilerCache(c.get('compilerCache') or root/DEFAULT_CACHE)
+        for path in cache.missing_files():
+            issues.append(('编译缓存缺少 '+str(path), '请核对 compilerCache，按 docs/rwg2-smooth.md 补齐离线编译工具。'))
         profile = read(root/'tools/rwg2-compiler/profile.json')
         for key, pin in [('rwg2Sources', 'sourceSha256'), ('rwg2Jar', 'jarSha256')]:
             if c.get(key) and Path(c[key]).is_file() and digest(c[key]) != profile[pin]:
                 issues.append((key+' 与已审查 RWG2 输入不一致', '检查 tools/rwg2-compiler/profile.json 和 compile-rwg2.py，先适配和原始 JAR 对照，不自动接受新哈希。'))
         if c.get('mappings'):
-            for name in ['methods.csv', 'fields.csv']:
-                if not (Path(c['mappings'])/name).is_file():
-                    issues.append(('MCP 映射缺少 '+name, '提供 MCP stable 12 CSV 目录。'))
+            for name in MAPPING_FILES:
+                path = Path(c['mappings'])/name
+                if not path.is_file():
+                    issues.append(('MCP 映射缺少 '+str(path), '提供 MCP stable 12 CSV 目录。'))
         if probe and not issues:
             try:
                 hello = module(root, 'worker-query').query(c['instance'], 'hello')
@@ -223,9 +229,13 @@ def prepare(root, run, c):
     if c['mode']=='release':
         for name in ['packs', 'environment.json', 'build-info.json', 'display-revision.json', 'cpu-optimization.json']:
             copy_tree(Path(c['runtime'])/name, work/'runtime'/name)
+        for name in ['retained.json', 'retained']:
+            source = Path(c['runtime'])/name
+            if source.exists():
+                copy_tree(source, work/'runtime'/name)
     else:
-        for name in ['repository', 'apache-maven-3.9.9']:
-            copy_tree(Path(c['compilerCache'])/name, work/'.test-work/noise-compiler'/name)
+        for name in ['repository', MAVEN_DIR]:
+            copy_tree(Path(c['compilerCache'])/name, work/DEFAULT_CACHE/name)
         copy_tree(c['referenceSource'], work/'reference/Amidst-GTNH')
     return work
 
@@ -394,7 +404,7 @@ def template(mode, root):
         runtime = root/('runtime' if (root/'runtime').is_dir() else 'private-packs/rwg-local-preview')
         return dict(schemaVersion=1, mode=mode, runtime=str(runtime))
     return dict(schemaVersion=1, mode=mode, environment=SUPPORTED_ENVIRONMENT, instance=None, pid=None,
-                compilerCache=str(root/'.test-work/noise-compiler'), referenceSource=str(root/'reference/Amidst-GTNH'),
+                compilerCache=str(root/DEFAULT_CACHE), referenceSource=str(root/'reference/Amidst-GTNH'),
                 rwg2Sources=None, rwg2Jar=None, mappings=None, coverageTargets=None, extraTargets=None)
 
 

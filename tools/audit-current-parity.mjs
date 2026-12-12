@@ -4,12 +4,10 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
-import vm from 'node:vm';
 import {validateResources} from '../dist/engine/resources.js';
 import {createProspectingProvider} from '../dist/engine/prospecting.js';
 import {journeyMap} from '../dist/export.js';
-import {collectStructureView} from '../dist/engine/structure-query.js';
-import {kinds,markerTypeKey} from '../dist/engine/catalog.js';
+import {createViewportScan} from '../dist/viewport-scan.js';
 import {strongholdLocations} from '../dist/engine/navigation.js';
 import {predictStructures} from '../dist/engine/native.js';
 
@@ -56,15 +54,20 @@ const a=await waypoint('overworld',0,ordinary),b=await waypoint('moon',28,ordina
 report.probes.journeyMap={crossDimensionFileCollision:a.file===b.file,crossDimensionIdCollision:a.value.id===b.value.id,
   suppliedAsteroidCenterY:fixture.y,exportedY:ast.value.y};
 assert.notEqual(a.file,b.file);assert.notEqual(a.value.id,b.value.id);assert.equal(ast.value.y,fixture.y);
-const source=await readFile(new URL('dist/app.js',root),'utf8'),bounds={minX:0,minZ:0,maxX:2048,maxZ:1024};let calls=0;
-const state={structureRevision:0,worldRevision:0,markerController:null,loadedBounds:null,structuresTruncated:false,resourcesTruncated:false,
-  seed:'0',dimension:'moon',language:'zh',AbortController,collectStructureView,kinds,markerTypeKey,
-  $:()=>({}),view:{markerMode:'STRUCTURE',showStructures:true,filtered:new Set(['MINESHAFT']),markers:[],resources:[]},renderFilters(){},toast(){},updateCount(){},
-  request:async()=>++calls===1?Array.from({length:20000},(_,i)=>({kind:'MINESHAFT',x:i%1000,z:Math.floor(i/1000)})):[{kind:'MOON_DUNGEON',x:1032,z:8}]};
-vm.createContext(state);vm.runInContext(source.slice(source.indexOf('function invalidateMarkers('),source.indexOf('function renderFilters(')),state);
-await state.refreshStructures(bounds);
-report.probes.hiddenStructureLimit={requests:calls,truncated:state.structuresTruncated,visible:state.view.markers.filter(m=>!state.view.filtered.has(m.kind)).length};
-assert.equal(calls,1);assert.equal(state.structuresTruncated,true);
+const bounds = {minX:0,minZ:0,maxX:2048,maxZ:1024}, filtered = new Set(['MINESHAFT']);
+let calls = 0, completed;
+const scan = createViewportScan({
+  onBusy() {}, onBatch() {}, onError:assert.fail, onComplete:result=>{ completed = result; },
+  request:async()=>++calls===1
+    ? Array.from({length:20000},(_,i)=>({kind:'MINESHAFT',x:i%1000,z:Math.floor(i/1000)}))
+    : [{kind:'MOON_DUNGEON',x:1032,z:8}],
+});
+await scan.refresh({seed:'0',dimension:'moon',mode:'STRUCTURE',bounds}, {showStructures:true,filtered});
+report.probes.hiddenStructureLimit = {requests:calls, truncated:completed.truncated,
+  visible:completed.items.filter(marker=>!filtered.has(marker.kind)).length};
+assert.equal(completed.truncated,true);
+assert.equal(completed.items.length,20000);
+assert.equal(report.probes.hiddenStructureLimit.visible,0);
 const seed='5942749603128060499';
 const points=strongholdLocations(seed).map(({x,z})=>({x,z}));
 const mapPoints=predictStructures({seed,dimension:'overworld',bounds:{minX:-2048,minZ:-2048,maxX:2048,maxZ:2048},config:{mineshaftsEnabled:false}})

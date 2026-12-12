@@ -1,34 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import {readFile} from 'node:fs/promises';
-import {MapView} from '../dist/map.js';
-import {collectStructureView} from '../dist/engine/structure-query.js';
-import {collectResourceView} from '../dist/engine/resource-query.js';
+import {mapHarness} from './helpers/map-view.mjs';
+import {DUNGEON_KIND} from '../dist/engine/dungeon-query.js';
+import {testViewportScan} from './helpers/viewport-scan.mjs';
 
 const settle = () => new Promise(setImmediate);
 const bounds = {minX:0,minZ:0,maxX:128,maxZ:128};
-function map(request = assert.fail) {
-  return Object.assign(Object.create(MapView.prototype), {
-    request, showBiomes:true, showStructures:true, markerMode:'STRUCTURE',
-    width:128, height:128, scale:1, targetScale:1, level:-16, x:64, z:64,
-    generation:1, seed:'0', dimension:'overworld', tiles:new Map(), pending:new Set(),
-    tileControllers:new Map(), failedTiles:new Map(), markers:[], resources:[],
-    filtered:new Set(), pointers:new Map(), velocity:{x:0,z:0}, onViewport(){}, onSelect(){},
-  });
+function createMap(t, request = assert.fail) {
+  const {map} = mapHarness(t,{request,width:128,height:128});
+  map.restorePosition({x:64,z:64,level:-16});
+  map.setWorld('0','overworld');
+  return map;
 }
 
 test('freeze cancels pending tiles, ignores late completion, retains cache and suppresses zoom/pan work', async t => {
   t.mock.timers.enable({apis:['setTimeout']});
   const requests=[];
-  const view=map((action,query,options)=>new Promise(resolve=>requests.push({query,options,resolve})));
+  const view=createMap(t,(action,query,options)=>new Promise(resolve=>requests.push({query,options,resolve})));
   const cached={tx:0,tz:0,step:2,data:Uint16Array.of(17),query:{x:0,z:0,width:1,height:1,step:256},preview:false};
   view.tiles.set('2:0:0',cached);
   let scans=0;view.onViewport=()=>scans++;
   view.ensureTiles();assert.equal(requests.length,1);
   view.changed();view.setFrozen(true);
   assert.ok(requests[0].options.signal.aborted);
-  assert.equal(view.pending.size,0);
+  assert.equal(view.tileScheduler.pendingCount,0);
   requests[0].resolve(Uint16Array.of(99));await settle();
   view.zoom(-8);view.scale=view.targetScale;view.goto(96,96);
   view.ensureTiles();t.mock.timers.tick(1000);
@@ -43,7 +38,7 @@ test('freeze cancels pending tiles, ignores late completion, retains cache and s
 
 test('frozen sample precedence and point selection survive zooming and panning', t => {
   t.mock.timers.enable({apis:['setTimeout']});
-  const view=map();
+  const view=createMap(t);
   const exact={tx:0,tz:0,step:1,query:{x:0,z:0,width:128,height:128,step:1},data:new Uint16Array(128*128).fill(1)};
   const coarse={tx:0,tz:0,step:2,query:{x:0,z:0,width:128,height:128,step:2},data:new Uint16Array(128*128).fill(2)};
   view.tiles.set('1:0:0',exact);view.tiles.set('2:0:0',coarse);
@@ -59,7 +54,7 @@ test('frozen sample precedence and point selection survive zooming and panning',
 
 test('world changes leave freeze mode and discard old data; repeated freeze is idempotent', t => {
   t.mock.timers.enable({apis:['setTimeout']});
-  const view=map(),events=[];view.onFreezeChange=f=>events.push(f);
+  const view=createMap(t),events=[];view.onFreezeChange=f=>events.push(f);
   view.setFrozen(true);view.setFrozen(true);
   view.setWorld('123','nether');
   assert.deepEqual(events,[true,false]);assert.equal(view.frozen,false);
@@ -69,32 +64,58 @@ test('world changes leave freeze mode and discard old data; repeated freeze is i
 
 test('page suspension and resume do not unlock a manually frozen map', t => {
   t.mock.timers.enable({apis:['setTimeout']});
-  const requestFrame=globalThis.requestAnimationFrame,cancelFrame=globalThis.cancelAnimationFrame;
-  globalThis.requestAnimationFrame=()=>1;globalThis.cancelAnimationFrame=()=>{};
-  t.after(()=>{globalThis.requestAnimationFrame=requestFrame;globalThis.cancelAnimationFrame=cancelFrame;});
-  const view=map();view.canvas={width:128,height:128};view.resize=()=>{};
+  const view=createMap(t);
   let scans=0;view.onViewport=()=>scans++;
   view.setFrozen(true);view.setSuspended(true);view.setSuspended(false);
   t.mock.timers.tick(1000);assert.equal(view.frozen,true);assert.equal(scans,0);
   view.setFrozen(false);t.mock.timers.tick(140);assert.equal(scans,1);
 });
 
-const app=await readFile(new URL('../dist/app.js',import.meta.url),'utf8');
-const scans=app.slice(app.indexOf('function invalidateMarkers('),app.indexOf('function renderFilters('));
-for(const mode of ['STRUCTURE','ORES','FLUID'])test(`freeze retains ${mode} points, rejects late batches and restarts only after resume`,async()=>{
-  const original=[{kind:'VILLAGE',id:'iron',x:8,z:8}];let finish,calls=0;
-  const state={structureRevision:0,worldRevision:0,markerController:null,loadedBounds:bounds,resourcesTruncated:false,structuresTruncated:false,
-    seed:'0',dimension:'overworld',config:{overworldGenerator:'rwg-alpha'},language:'zh',AbortController,collectStructureView,collectResourceView,DUNGEON_KIND:'VANILLA_SPAWNER_DUNGEON',kinds:{},markerTypeKey:m=>m.kind,
-    view:{markerMode:mode,showStructures:true,markers:original,resources:original,resourceFilter:{},filtered:new Set(['VANILLA_SPAWNER_DUNGEON'])},
-    $:()=>({}),updateCount(){},renderFilters(){},resourceStatus(){},resourceMatches:()=>true,toast:assert.fail,
-    request:()=>{calls++;return new Promise(resolve=>finish=resolve);}};
-  vm.createContext(state);vm.runInContext(scans,state);
-  const running=state.refreshStructures(bounds);await settle();
-  state.view.frozen=true;state.invalidateMarkers();
-  await state.refreshStructures(bounds);assert.equal(calls,1);
-  finish([{kind:'VILLAGE',id:'copper',x:16,z:16}]);await running;
-  assert.equal(state.view.markers,original);assert.equal(state.view.resources,original);
-  state.view.frozen=false;const resumed=state.refreshStructures(bounds);await settle();
-  assert.equal(calls,2);finish([]);await resumed;
-  assert.equal(state.loadedBounds,bounds);
+test('provider recovery preserves the frozen snapshot and replaces native samples on thaw', async t => {
+  const requests=[];
+  const view=createMap(t,async (_action,q)=>{
+    requests.push(q);
+    return new Uint16Array(q.width*q.height).fill(23);
+  });
+  view.progressive=false;
+  view.gpuRenderer={active:true};
+  const cached={tx:0,tz:0,step:1,query:{x:0,z:0,width:128,height:128,step:1},data:new Uint16Array(128*128).fill(7)};
+  view.tiles.set('1:0:0',cached);
+  view.setFrozen(true);
+  view.retryFailedTiles({sourceChanged:true});
+  view.ensureTiles();
+  assert.equal(view.frozen,true);
+  assert.equal(view.biomeAt(64,64),7);
+  assert.equal(requests.length,0);
+  view.setFrozen(false);
+  assert.equal(view.isFullyLoaded(),false);
+  view.ensureTiles();
+  await settle();
+  assert.equal(requests.length,1);
+  assert.equal(view.biomeAt(64,64),23);
+});
+
+for (const mode of ['STRUCTURE','ORES','FLUID']) test(`freeze retains ${mode} points, rejects late batches and restarts only after resume`, async()=>{
+  const original = [{kind:'VILLAGE',id:'iron',x:8,z:8}];
+  const q = {seed:'0',dimension:'overworld',mode,bounds};
+  const options = {showStructures:true,filtered:new Set([DUNGEON_KIND])};
+  let visible = original, finish, calls = 0;
+  const scan = testViewportScan({
+    onBatch:items => { visible = items; },
+    onComplete:result => { visible = result.items; },
+    request:()=>{ calls++; return new Promise(resolve=>{ finish = resolve; }); },
+  });
+  const running = scan.refresh(q,options);
+  scan.invalidate();
+  await scan.refresh(q,{...options,frozen:true});
+  assert.equal(calls,1);
+  finish([{kind:'VILLAGE',id:'copper',x:16,z:16}]);
+  await running;
+  assert.equal(visible,original);
+  const resumed = scan.refresh(q,options);
+  assert.equal(calls,2);
+  finish([]);
+  await resumed;
+  assert.deepEqual(visible,[]);
+  assert.equal(scan.loadedBounds,bounds);
 });

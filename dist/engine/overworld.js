@@ -1,10 +1,23 @@
-export const overworldGenerators = ['rwg2-smooth-291', 'rwg2-smooth', 'rwg-alpha'];
+const generatorCapabilities = new Map([
+  ['rwg2-smooth-291', {boundedBiomeRefinement: true, stagedStructureScan: true}],
+  ['rwg2-smooth',     {boundedBiomeRefinement: true, stagedStructureScan: true}],
+  ['rwg-alpha',       {boundedBiomeRefinement: false, stagedStructureScan: false}],
+]);
+export const overworldGenerators = [...generatorCapabilities.keys()];
 export const defaultOverworldGenerator = 'rwg2-smooth-291';
 
 export function overworldGenerator(config) {
   const value = config && Object.hasOwn(config, 'overworldGenerator') ? config.overworldGenerator : defaultOverworldGenerator;
   if (!overworldGenerators.includes(value)) throw new Error('无效的主世界生成模式');
   return value;
+}
+
+export function usesBoundedBiomeRefinement(dimension, generator, step) {
+  return dimension === 'overworld' && generatorCapabilities.get(generator)?.boundedBiomeRefinement === true && step >= 8;
+}
+
+export function usesStagedStructureScan(dimension, generator) {
+  return dimension === 'overworld' && generatorCapabilities.get(generator)?.stagedStructureScan === true;
 }
 
 export function supportsOreTerrain(dimension, config) {

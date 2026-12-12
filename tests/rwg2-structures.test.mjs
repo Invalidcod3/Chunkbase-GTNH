@@ -7,7 +7,7 @@ import {createSpawnPredictor} from '../dist/engine/spawn.js';
 import {createRwg2Structures,monumentCandidate} from '../dist/engine/rwg2-structures.js';
 import {markerTypeKey,kinds} from '../dist/engine/catalog.js';
 import {restoreStructureFilters,structureFilterCounts} from '../dist/structure-filters.js';
-import {MapView} from '../dist/map.js';
+import {mapHarness} from './helpers/map-view.mjs';
 import {journeyMap} from '../dist/export.js';
 
 const read=async name=>JSON.parse(await readFile(new URL(name,import.meta.url),'utf8'));
@@ -84,17 +84,20 @@ test('native desktop fixed landmark cases choose LootGames, Nether and Twilight 
   assert.deepEqual(await run(16,true,{twilight:false,loot:false}),[]);
 });
 
-test('LootGames lava and river layers match desktop colors and filter independently of ordinary dungeons',async()=>{
+test('LootGames lava and river layers match desktop colors and filter independently of ordinary dungeons',async t=>{
   const markers=['RWG2_STANDARD','RWG2_LAVA_CAVE','RWG2_RIVER_CHAMBER'].map(subtype=>({kind:'LOOTGAMES_DUNGEON',subtype,x:0,z:0}));
   const keys=markers.map(markerTypeKey);
   assert.deepEqual(keys,['LOOTGAMES_DUNGEON_NORMAL','RWG2_LAVA_CAVE_GAME','RWG2_RIVER_CHAMBER_GAME']);
   assert.equal(kinds[keys[1]].color,'#e67532');assert.equal(kinds[keys[2]].color,'#46bbd0');
   assert.deepEqual([...structureFilterCounts(markers)],keys.map(k=>[k,1]));
-  const filtered=restoreStructureFilters(['LOOTGAMES_DUNGEON_RWG2_CHAMBER']);
-  assert.deepEqual(MapView.prototype.visibleMarkers.call({markers,filtered}),[markers[0]]);
-  filtered.delete(keys[2]);
-  assert.deepEqual(MapView.prototype.visibleMarkers.call({markers,filtered}),[markers[0],markers[2]]);
-  assert.deepEqual(restoreStructureFilters([...filtered]),filtered);
+  const {map}=mapHarness(t);
+  map.setWorld('0','overworld');
+  map.markers=markers;
+  map.filtered=restoreStructureFilters(['LOOTGAMES_DUNGEON_RWG2_CHAMBER']);
+  assert.deepEqual(map.visibleMarkers(),[markers[0]]);
+  map.filtered.delete(keys[2]);
+  assert.deepEqual(map.visibleMarkers(),[markers[0],markers[2]]);
+  assert.deepEqual(restoreStructureFilters([...map.filtered]),map.filtered);
   const predict=createRwg2Structures({landmarkChunk:()=>[1,-3,8,1,-3,8]}, {...profile.structures,monuments:false},{});
   const q={seed:'0',dimension:'overworld',bounds:{minX:-16,minZ:0,maxX:0,maxZ:16}};
   assert.deepEqual((await predict({...q,excludedKinds:[keys[1]]},()=>0)).map(markerTypeKey),[keys[2]]);

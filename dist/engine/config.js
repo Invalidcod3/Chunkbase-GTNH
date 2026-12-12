@@ -12,12 +12,11 @@ export const defaults = {
   mineshaftsEnabled: true,
   dimensionIds: Object.fromEntries(dimensions.map((d) => [d.key, d.id])),
 };
-export function validateConfig(value) {
+export function validateConfig(value, knownDimensions = dimensions) {
   if (!value || ![1, 2].includes(value.schemaVersion))
     throw new Error("不支持的环境配置版本");
   const output = structuredClone(defaults);
   output.overworldGenerator = overworldGenerator(value);
-  for(const d of dimensions)if(!Object.hasOwn(output.dimensionIds,d.key))output.dimensionIds[d.key]=d.id;
   if ("modStructures" in value) output.modStructures = validateModConfig(value.modStructures);
   for (const key of [
     "chaosEnabled",
@@ -39,13 +38,15 @@ export function validateConfig(value) {
       throw new Error("无效混沌岛间距");
     output.chaosSeparation = value.chaosSeparation;
   }
-  for (const dimension of dimensions)
+  for (const dimension of knownDimensions) {
+    output.dimensionIds[dimension.key] = dimension.id;
     if (value.dimensionIds && dimension.key in value.dimensionIds) {
       const id = value.dimensionIds[dimension.key];
       if (!Number.isInteger(id) || Math.abs(id) > 2147483647)
         throw new Error("无效维度 ID");
       output.dimensionIds[dimension.key] = id;
     }
+  }
   if (value.biomeColors) {
     if (
       typeof value.biomeColors !== "object" ||

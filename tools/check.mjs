@@ -42,7 +42,9 @@ for (const match of html.matchAll(/(?:src|href)="(\.\/[^"?#]+)"/g))
   await checkLink(path.join(dist, "index.html"), match[1]);
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 if (ids.length !== new Set(ids).size) errors.push("Duplicate HTML IDs");
-const app = await readFile(path.join(dist, "app.js"), "utf8");
+const appEntry = html.match(/<script\b[^>]*\bsrc="(\.\/(?:[^"]+\/)?app\.js)"/)?.[1];
+if (!appEntry) throw new Error("Missing map entry in index.html");
+const app = await readFile(path.join(dist, appEntry), "utf8");
 for (const match of app.matchAll(/\$\(['"]([^'"]+)['"]\)/g))
   if (!ids.includes(match[1])) errors.push("Missing DOM target: " + match[1]);
 for (const match of app.matchAll(/:\s*['"]([a-z0-9_]+)['"]/g)) {

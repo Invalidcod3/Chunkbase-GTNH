@@ -1,8 +1,6 @@
 // GalacticGreg asteroid prefix, matching desktop AsteroidOrePredictor (GPL-3.0).
-import {long} from './random.js';
-import {XstrRandom} from './prospecting.js';
-import {chaosExcludes, freshIslandExcludes} from './asteroids.js';
-import {islandInRegion} from './end.js';
+import {long,XstrRandom} from './random.js';
+import {chaosExcludes,freshIslandExcludes,islandInRegion} from './end.js';
 import {validateResources} from './resources.js';
 
 export const asteroidDimensions = new Set(['end','asteroids','mehen','kuiper_belt']);

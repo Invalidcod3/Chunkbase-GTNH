@@ -1,4 +1,4 @@
-import { JavaRandom, long, parseSeed } from './random.js';
+import { XstrRandom, long, parseSeed } from './random.js';
 import { validateBounds } from './native.js';
 import { validateResources } from './resources.js';
 import {asteroidDimensions,validateAsteroidResources,selectAsteroidResource,createFreshEndClassifier} from './asteroid-resources.js';
@@ -7,22 +7,8 @@ import { oreHeightLayers } from '../data/overworld-ore-heights.js';
 import { twilightOreLayers } from '../data/twilight-ore-heights.js';
 import { netherOreLayers } from '../data/nether-ore-heights.js';
 
-// GT XSTR keeps the seed directly; nextInt uses signed remainder, not Random's rejection loop.
-export class XstrRandom extends JavaRandom {
-  setSeed(seed) { this.state = long(seed); }
-  advance() {
-    let value = long(this.state ^ (this.state << 21n));
-    value = long(value ^ (BigInt.asUintN(64, value) >> 35n));
-    this.state = long(value ^ (value << 4n));
-    return this.state;
-  }
-  next(bits) { return Number(BigInt.asIntN(32, this.advance() & ((1n << BigInt(bits)) - 1n))); }
-  nextInt(bound) {
-    if (bound === undefined) return this.next(32);
-    if (!Number.isInteger(bound) || bound < 1 || bound > 2147483647) throw new Error('Invalid XSTR bound');
-    return Math.abs(Number(BigInt.asIntN(32, this.advance())) % bound);
-  }
-}
+export { XstrRandom };
+
 function hashInt(hash, value) {
   for (const shift of [24,16,8,0])
     hash = long((hash ^ BigInt((value >> shift << 24) >> 24)) * 0x100000001b3n);
@@ -68,22 +54,51 @@ function matchHeightLayers(entries, displays, table) {
   }
   return layers;
 }
-// Neighbouring veins share samples from a 128-block grid. Keep the highest
-// corner, with extra room for slopes and the unknown first processing chunk.
-function localOreCeiling(height, seed, x, z, samples) {
-  const left = Math.floor(x/128)*128, top = Math.floor(z/128)*128;
-  let highest = 0;
-  for (const px of [left,left+128]) for (const pz of [top,top+128]) {
-    const key = px+','+pz;
-    let value = samples.get(key);
-    if (value === undefined) {
-      value = height(seed,px,pz);
-      if (samples.size >= 4096) samples.delete(samples.keys().next().value);
-      samples.set(key,value);
-    }
-    highest = Math.max(highest,value);
+const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+const generationFields = ['id','minY','maxY','size','density','primary'];
+
+function orePlacement(entries, displays, table) {
+  if (!entries?.some(entry => entry.weight > 0)) return null;
+  if (!entries.some(entry => entry.weight > 0 && Object.hasOwn(entry, 'generation'))) {
+    const layers = matchHeightLayers(entries, displays, table);
+    return layers && {layers, stock:true};
   }
-  return highest + 24;
+
+  // Every candidate can affect the retries. Keep the seed draw available if
+  // a dimension contains incomplete or unusable placement data.
+  const layers = new Map();
+  let stock = entries.length === table.length;
+  for (const [index, entry] of entries.entries()) {
+    if (entry.weight === 0) {
+      stock = false;
+      continue;
+    }
+    const layer = entry.generation;
+    if (typeof layer?.id !== 'string' || !layer.id
+        || (entry.display !== null && displays[entry.display].id !== layer.id)
+        || !integer(layer.minY, 0, 255) || !integer(layer.maxY, layer.minY+6, 255)
+        || !integer(layer.size, 1, 32767) || !integer(layer.density, 1, 32767)
+        || !integer(layer.primary, -2147483648, 2147483647)) return null;
+
+    // The observed point results apply to the ordered GTNH 2.9.2 registry.
+    const expected = table[index];
+    stock = stock && entry.display !== null && entry.weight === expected.weight
+      && generationFields.every(field => layer[field] === expected[field]);
+    layers.set(entry, layer);
+  }
+  return {layers, stock};
+}
+
+// Optional terrain can fail to load independently of the resource registry.
+export async function loadOptionalOreTerrain(load, signal) {
+  let value;
+  try {
+    value = await load();
+  } catch (error) {
+    if (error?.message === 'CANCELLED') throw error;
+  }
+  if (signal?.aborted) throw Error('CANCELLED');
+  return value;
 }
 const intCast = v => Math.max(-2147483648, Math.min(2147483647, Math.trunc(v)));
 const f = Math.fround;
@@ -96,7 +111,6 @@ export function fluidAmounts(config, random) {
 }
 
 export function validateProspectingProfile(profile) {
-  const integer = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
   if (profile?.schemaVersion !== 1 || !['EQUAL_SPACING','LEGACY'].includes(profile.orePattern)
       || !Array.isArray(profile.dimensions) || profile.dimensions.length > 128 || !profile.ores || typeof profile.ores !== 'object')
     throw new Error('资源配置包格式无效');
@@ -131,17 +145,18 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
   const ap=asteroidProfile?validateAsteroidResources(structuredClone(asteroidProfile)):null;
   const asteroidDefs=new Map(ap?.dimensions.map(d=>[d.id,d])||[]);
   const ids = {...dimensionIds}, dimensions = new Map(profile.dimensions.map(d => [d.id,d]));
-  const overworldLayers = matchHeightLayers(dimensions.get(ids.overworld)?.ores, profile.ores, oreHeightLayers);
-  const twilightLayers = matchHeightLayers(dimensions.get(ids.twilight)?.ores, profile.ores, twilightOreLayers);
-  const netherLayers = matchHeightLayers(dimensions.get(ids.nether)?.ores, profile.ores, netherOreLayers);
+  const placements = {
+    overworld: orePlacement(dimensions.get(ids.overworld)?.ores, profile.ores, oreHeightLayers),
+    twilight: orePlacement(dimensions.get(ids.twilight)?.ores, profile.ores, twilightOreLayers),
+    nether: orePlacement(dimensions.get(ids.nether)?.ores, profile.ores, netherOreLayers),
+  };
   let netherSeed, netherTerrain;
-  let terrainModule;
-  let cachedSeed, terrainSamples = new Map();
   async function verifyOrePoint(q,{signal,getBiomeProvider}={}) {
     validateBounds(q.bounds,1);
+    if(signal?.aborted)throw Error('CANCELLED');
     const seed=BigInt(parseSeed(q.seed)), x=q.bounds.minX, z=q.bounds.minZ, id=ids[q.dimension];
-    const layers={nether:netherLayers,twilight:twilightLayers,overworld:overworldLayers}[q.dimension];
-    if (!layers || !supportsOreTerrain(q.dimension,q.config) || q.mode!=='ORES'
+    const placement=placements[q.dimension];
+    if (!placement?.layers || !supportsOreTerrain(q.dimension,q.config) || q.mode!=='ORES'
         || (x-8)%16 || (z-8)%16) return undefined;
     if (q.config?.dimensionIds?.[q.dimension] !== undefined && q.config.dimensionIds[q.dimension] !== id)
       throw new Error('维度 ID 已改变，请重新导出匹配的资源配置包');
@@ -151,19 +166,27 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
     if (mod(cx)!==1 || mod(cz)!==1 || new XstrRandom(packed).nextInt(100)>=oreChance)
       return {basis:'seed',options:[null]};
     const total=ores.reduce((n,e)=>n+e.weight,0);
-    const display=entry=>({...profile.ores[entry.display],kind:'ORE_VEIN',source:'PREDICTED',size:16,x,z});
+    const display=entry=>entry.display===null ? undefined
+      : {...profile.ores[entry.display],kind:'ORE_VEIN',source:'PREDICTED',size:16,x,z};
     const {verifyOreOrders}=await import('./ore-verification.js');
-    const biome=q.dimension==='twilight' ? await getBiomeProvider?.() : null;
+    const biome=q.dimension==='nether' ? null : await loadOptionalOreTerrain(()=>getBiomeProvider?.(),signal);
     function candidate(attempt) {
       const selection=oreSelectionSeed(packed,attempt),entry=drawOre(ores,total,selection);
-      const layer=layers.get(entry),random=new XstrRandom(hashInt(selection,layer.primary));
+      const layer=placement.layers.get(entry),random=new XstrRandom(hashInt(selection,layer.primary));
       const base=layer.minY+random.nextInt(layer.maxY-layer.minY-5);
+      // GT starts block placement with the state left after drawing all four edges.
       return {marker:display(entry),base,west:x-8-random.nextInt(layer.size),east:x+8+random.nextInt(layer.size),
-        north:z-8-random.nextInt(layer.size),south:z+8+random.nextInt(layer.size)};
+        north:z-8-random.nextInt(layer.size),south:z+8+random.nextInt(layer.size),
+        density:q.dimension==='nether'?layer.density:undefined,placementState:random.state};
     }
-    return verifyOreOrders({q,seed:String(seed),id,x,z,signal,biome,candidate,yieldTask,
-      standard:profile.orePattern==='EQUAL_SPACING' && oreChance===100 && id==={overworld:0,nether:-1,twilight:7}[q.dimension],
-      displayForId:key=>{const entry=ores.find(e=>layers.get(e).id===key);return entry && display(entry);}});
+    const result=await verifyOreOrders({q,seed:String(seed),id,x,z,signal,biome,getBiomeProvider,candidate,yieldTask,
+      standard:placement.stock && profile.orePattern==='EQUAL_SPACING' && oreChance===100 && id==={overworld:0,nether:-1,twilight:7}[q.dimension],
+      displayForId:key=>{const entry=ores.find(e=>placement.layers.get(e).id===key);return entry && display(entry);}});
+    if(result===undefined && q.dimension==='overworld') {
+      const first=candidate(0).marker;
+      return first ? {basis:'oreFirstDraw',options:[first]} : null;
+    }
+    return result;
   }
   return { apiVersion: 1, verifyOrePoint, async predictResources(q, { signal, getBiomeProvider, onTerrainFallback } = {}) {
     const seed = BigInt(parseSeed(q.seed)); validateBounds(q.bounds, 16777216);
@@ -186,14 +209,13 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
     const total = fluids ? d.fluidWeight : (entries||[]).reduce((n,e) => n + e.weight,0);
     const twilight = q.dimension === 'twilight';
     const nether = q.dimension === 'nether';
-    const heightLayers = twilight ? twilightLayers : nether ? netherLayers : overworldLayers;
+    const heightLayers = placements[q.dimension]?.layers;
     const terrainRequested = !fluids && q.config?.oreTerrainCheck !== false && supportsOreTerrain(q.dimension, q.config);
-    const useHeights = terrainRequested && heightLayers && (!twilight || getBiomeProvider);
+    const useHeights = terrainRequested && heightLayers && (nether || getBiomeProvider);
+    const unavailable = twilight ? 'biome-provider' : 'overworld-terrain';
     if (terrainRequested && !heightLayers) onTerrainFallback?.('ore-table');
-    else if (terrainRequested && twilight && !getBiomeProvider) onTerrainFallback?.('biome-provider');
+    else if (terrainRequested && !nether && !getBiomeProvider) onTerrainFallback?.(unavailable);
     const seedText = seed.toString();
-    if (useHeights && q.dimension==='overworld' && seedText !== cachedSeed) { cachedSeed = seedText; terrainSamples = new Map(); }
-    const querySamples = terrainSamples;
     let canHostOre;
     let deadline = now()+16;
     for (let cz=minZ;cz<=endZ;cz+=stride) for(let cx=minX;cx<=endX;cx+=stride) {
@@ -233,14 +255,13 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
                     netherSeed=seedText;
                   }
                   canHostOre=netherTerrain.canHostOre;
-                } else if (twilight) {
-                  const provider = await getBiomeProvider();
-                  const ceilingAt = await provider?.oreTerrainSampler?.(q);
-                  if (!ceilingAt) onTerrainFallback?.('biome-provider');
-                  canHostOre = ceilingAt ? (px,pz,base)=>base-1<=ceilingAt(px,pz,base-1) : ()=>true;
                 } else {
-                  terrainModule ??= await import('../packs/rwg2-209/selection.js');
-                  canHostOre = (px,pz,base)=>base-1<=localOreCeiling(terrainModule.oreTerrainHeight,seedText,px,pz,querySamples);
+                  const ceilingAt = await loadOptionalOreTerrain(async()=>{
+                    const provider=await getBiomeProvider();
+                    return provider?.oreTerrainSampler?.(q);
+                  },signal);
+                  if (!ceilingAt) onTerrainFallback?.(unavailable);
+                  canHostOre = ceilingAt ? (px,pz,base)=>base-1<=ceilingAt(px,pz,base-1) : ()=>true;
                 }
                 if (signal?.aborted) throw new Error('CANCELLED');
               }
@@ -255,7 +276,7 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
               const layer = (twilight || nether) && heightLayers?.get(entry);
               result.push({...profile.ores[entry.display],kind:'ORE_VEIN',source:'PREDICTED',size:16,x,z,
                 ...(layer ? {minY:layer.minY,maxY:layer.maxY,configuredHeight:true} : {}),
-                ...(nether && baseY !== null ? {candidateMinY:baseY-1, candidateMaxY:baseY+7} : {}),
+                ...(nether && baseY !== null ? {candidateMinY:Math.max(0,baseY-1),candidateMaxY:Math.min(255,baseY+7)} : {}),
                 ...(rerolls ? {heightRerolls:rerolls} : {}),...(asteroid?.routing==='end'?{certainty:'EXACT_FRESH_END'}:{})});
             }
           }

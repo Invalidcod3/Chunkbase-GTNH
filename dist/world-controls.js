@@ -1,0 +1,98 @@
+import {validateConfig} from './engine/config.js';
+import {supportsOreTerrain} from './engine/overworld.js';
+import {parseSeed} from './engine/random.js';
+
+const generatorSelects = ['overworld-generator', 'notice-overworld-generator', 'update-overworld-generator'];
+
+export function createWorldControls({$, view, getWorld, commitWorld, clearSavedSpawn, renderWorld, savePreferences, toast, validateWorldConfig = validateConfig}) {
+  function syncOverworldControls({config, dimension} = getWorld()) {
+    for (const id of generatorSelects) $(id).value = config.overworldGenerator;
+    $('ore-terrain-check').checked = config.oreTerrainCheck !== false;
+    $('ore-terrain-setting').hidden = !supportsOreTerrain(dimension, config);
+  }
+
+  function syncControls(world) {
+    $('dimension').value = world.dimension;
+    $('marker-mode').value = view.markerMode;
+    $('chaos').checked = world.config.chaosEnabled;
+    $('chaos-separation').value = world.config.chaosSeparation;
+    syncOverworldControls(world);
+  }
+
+  function loadWorld(next = {}) {
+    const current = getWorld();
+    let seed;
+    try {
+      seed = next.reload ? current.seed : parseSeed($('seed').value);
+    } catch (error) {
+      // Keep the draft seed editable while restoring controls to the active world.
+      syncControls(current);
+      toast(error.message);
+      return false;
+    }
+    const dimension = next.dimension ?? current.dimension;
+    const config = next.config ?? current.config;
+    const preserveBiomes = !next.reload && seed === current.seed && dimension === current.dimension && !next.config;
+    const worldRevision = current.worldRevision + 1;
+    const regionWorldRevision = preserveBiomes && next.markerMode !== undefined ? current.regionWorldRevision : worldRevision;
+    const world = {seed, dimension, config, worldRevision, regionWorldRevision};
+
+    if (next.reload || seed !== current.seed || next.config) view.verification?.reset();
+    else view.verification?.close({cancel:true});
+    if (config.overworldGenerator !== current.config.overworldGenerator) {
+      clearSavedSpawn();
+      $('clear-saved-spawn').hidden = true;
+    }
+    view.markerMode = next.markerMode ?? view.markerMode;
+    view.terrainFallback = null;
+    view.thaumcraftOresEnabled = false;
+    view.markerError = null;
+    $('seed').value = seed;
+    syncControls(world);
+    commitWorld(world,next);
+    if (next.position) {
+      view.restorePosition(next.position);
+      view.velocity = {x:0,z:0};
+    }
+    view.setWorld(seed, dimension, {preserveBiomes});
+    $('detail').hidden = true;
+    $('biome-name').textContent = '';
+    renderWorld();
+    return true;
+  }
+
+  $('dimension').onchange = () => loadWorld({dimension:$('dimension').value});
+  $('marker-mode').onchange = () => loadWorld({markerMode:$('marker-mode').value});
+  function updateConfig() {
+    const chaosSeparation = Number($('chaos-separation').value);
+    if (!Number.isInteger(chaosSeparation) || chaosSeparation < 256 || chaosSeparation > 1000000) {
+      toast('混沌岛间距须在 256–1,000,000 之间', 'Chaos island spacing must be an integer from 256 to 1,000,000.');
+      return;
+    }
+    loadWorld({config:{...getWorld().config, chaosEnabled:$('chaos').checked, chaosSeparation}});
+  }
+  $('chaos').onchange = updateConfig;
+  $('chaos-separation').onchange = updateConfig;
+  $('config-file').onchange = async () => {
+    const input = $('config-file'), file = input.files[0];
+    if (!file) return;
+    try {
+      if (file.size > 1048576) return toast('配置文件超过 1 MB', 'Configuration file exceeds 1 MB');
+      const config = validateWorldConfig(JSON.parse(await file.text()));
+      if (loadWorld({config})) toast('已导入环境配置', 'Environment configuration imported.');
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      input.value = '';
+    }
+  };
+
+  // The startup notices own these selectors until the environment and preferences are ready.
+  function bindGeneratorSelectors() {
+    for (const id of generatorSelects) $(id).onchange = () => {
+      const config = {...getWorld().config, overworldGenerator:$(id).value};
+      if (loadWorld({config})) savePreferences();
+    };
+  }
+  return {loadWorld, bindGeneratorSelectors, syncOverworldControls};
+}

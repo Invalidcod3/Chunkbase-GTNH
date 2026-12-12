@@ -37,6 +37,14 @@ for(const type of ['twilight','extra']) {
     return {provider,engine,get calls(){return calls;}};
   }
   const query={seed:'0',dimension:type==='twilight'?'twilight':'io',...base,width:16,height:16};
+  test(`${type}: leaving a world drops cached rasters and recomputes the same indices`,async()=>{
+    const f=setup(),p=f.provider,first=await p.sampleBiomes(query),calls=f.calls;
+    assert.deepEqual(await p.sampleBiomes(query),first);
+    assert.equal(f.calls,calls);
+    p.releaseCaches();
+    assert.deepEqual(await p.sampleBiomes(query),first);
+    assert.ok(f.calls>calls);
+  });
   test(`${type}: cache hits preserve seed/dimension validation and transferred results`,async()=>{
     const f=setup(),p=f.provider,expected=await p.sampleBiomes(query),saved=expected.slice(),calls=f.calls;
     structuredClone(expected,{transfer:[expected.buffer]});

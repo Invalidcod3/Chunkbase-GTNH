@@ -1,56 +1,96 @@
 import {replaySeed,replayCounts} from '../data/ore-verification-replays.js';
 import {rankPointOutcomes} from './point-verification.js';
+import {biomeByIndex} from './catalog.js';
+import {clipBiomeQuery} from './biome-query.js';
+import {loadOptionalOreTerrain} from './prospecting.js';
+import {XstrRandom} from './random.js';
 
-let maskSeed;
-async function terrainProbe(q,seed,biome) {
+async function terrainProbe(q,seed,biome,getBiomeProvider,signal) {
   if(q.dimension==='nether') {
     const {createNetherOreTerrain}=await import('./nether-ore-terrain.js');
-    return createNetherOreTerrain(seed).rockCount;
-  }
-  if(q.dimension==='overworld') {
-    // Replay the terrain and caves in a separate engine from normal map jobs.
-    // Solid blocks approximate GT hosts (surface soil can also be solid).
-    const engine=await import('../packs/rwg2-209/selection.js?ore-verification');
-    const chunks=new Map();
-    engine.configure(seed);maskSeed=seed;
-    return (x,z,lo,hi)=>{
-      const cx=Math.floor(x/16),cz=Math.floor(z/16),key=cx+','+cz;
-      if(!chunks.has(key)) {
-        if(maskSeed!==seed){engine.configure(seed);maskSeed=seed;}
-        chunks.set(key,Uint8Array.from(engine.mask(cx,cz)));
+    const terrain=createNetherOreTerrain(seed);
+    // A probe is at local (7,9) in each possible first chunk. Sample those
+    // 25 biome positions together, including where a vein spans a biome edge.
+    const grid=clipBiomeQuery({...q,x:q.bounds.minX-33,z:q.bounds.minZ-31,step:16,width:5,height:5})?.query;
+    let biomes;
+    if(grid && getBiomeProvider) {
+      try {
+        const provider=await getBiomeProvider();
+        biomes=await provider?.sampleBiomes?.(grid,{signal});
+      } catch {
+        if(signal?.aborted)throw Error('CANCELLED');
+        // The base rock estimate is still usable when the optional pack fails.
+        return {rocks:terrain.rockCount};
       }
-      const blocks=chunks.get(key),column=((x&15)*16+(z&15))*256;
-      let count=0;
-      for(let y=Math.max(0,lo);y<=Math.min(hi,255);y++)if(blocks[column+y]===0)count++;
-      return count;
-    };
+    }
+    if(!biomes)return {rocks:terrain.rockCount};
+    const {createCaveColumns}=await import('./nether-ore-caves.js');
+    const caveColumn=createCaveColumns(seed,terrain.solidColumn);
+    return {rocks:terrain.rockCount,hostColumn(x,z,base) {
+      const col=(x-grid.x)/16,row=(z-grid.z)/16;
+      const name=col>=0 && row>=0 && col<grid.width && row<grid.height
+        ? biomeByIndex(biomes[row*grid.width+col])?.en : undefined;
+      return terrain.hasHostColumn(x,z,base,name,caveColumn);
+    }};
   }
+  if(q.dimension==='overworld')
+    return loadOptionalOreTerrain(()=>biome?.oreHostProbe?.(q),signal);
   const height=(await biome?.oreTerrainSampler?.(q))?.column;
   if(!height)return null;
   const heights=new Map();
-  return (x,z,lo,hi)=>{
+  return {rocks(x,z,lo,hi) {
     const key=x+','+z;
     if(!heights.has(key))heights.set(key,Math.floor(height(x,z)));
     return Math.max(0,Math.min(hi,heights.get(key))-lo+1);
-  };
+  }};
 }
 
-function viable(draw,left,top,rocks) {
-  const x0=Math.max(draw.west,left+2), x1=Math.min(draw.east,left+18);
-  const z0=Math.max(draw.north,top+2), z1=Math.min(draw.south,top+18);
-  if(x0>=x1 || z0>=z1)return rocks(left+7,top+9,draw.base,draw.base+8)>=5;
-  // Approximate the in-vein placement pass at the centre and corners of the
-  // overlap. The raw terrain cannot replay carving or per-block replacement.
-  for(const x of [Math.floor((x0+x1-1)/2),x0,x1-1])
-    for(const z of [Math.floor((z0+z1-1)/2),z0,z1-1])
-      if(rocks(x,z,draw.base-1,draw.base+7)>0)return true;
+function placesInSmallOverlap(draw,dx,dz,x0,x1,z0,z1,rocks) {
+  const random=new XstrRandom(draw.placementState);
+  const distance=Math.floor(Math.sqrt(2+dx*dx+dz*dz));
+  const density=Math.max(1,Math.floor(draw.density/distance));
+  const bound=(offset)=>Math.max(1,Math.floor(offset/density));
+  const selected=(zBound,xBound)=>random.nextInt(zBound)===0 || random.nextInt(xBound)===0;
+  for(let layer=0;layer<9;layer++) {
+    const y=draw.base-1+layer;
+    for(let x=x0;x<x1;x++) {
+      const xBound=bound(Math.max(x-draw.west,draw.east-x));
+      for(let z=z0;z<z1;z++) {
+        const zBound=bound(Math.max(z-draw.north,draw.south-z));
+        // Preserve GT's short-circuit order: each eligible material draws its own rolls.
+        const place=(layer>=5 && selected(zBound,xBound))
+          || (layer>=3 && layer<=6 && selected(zBound,xBound))
+          || (layer<=3 && selected(zBound,xBound))
+          || (random.nextInt(7)===0 && selected(zBound,xBound));
+        if(place && rocks(x,z,y,y)>0)return true;
+      }
+    }
+  }
   return false;
 }
 
-export async function verifyOreOrders({q,seed,id,x,z,signal,biome,candidate,yieldTask,standard,displayForId}) {
+function placementTest(draw,left,top,dx,dz,{rocks,hostColumn}) {
+  const x0=Math.max(draw.west,left+2), x1=Math.min(draw.east,left+18);
+  const z0=Math.max(draw.north,top+2), z1=Math.min(draw.south,top+18);
+  if(x0>=x1 || z0>=z1) {
+    const accepted=hostColumn ? hostColumn(left+7,top+9,draw.base)
+      : rocks(left+7,top+9,draw.base,draw.base+8)>=5;
+    return {accepted};
+  }
+  // Only calibrated Nether draws have a density. Defer the extra rolls until
+  // the original ranking is known to have a free slot.
+  const replay=draw.density && (x1-x0)*(z1-z0)<=16
+    ? ()=>placesInSmallOverlap(draw,dx,dz,x0,x1,z0,z1,rocks) : undefined;
+  for(const x of [Math.floor((x0+x1-1)/2),x0,x1-1])
+    for(const z of [Math.floor((z0+z1-1)/2),z0,z1-1])
+      if(rocks(x,z,draw.base-1,draw.base+7)>0)return {accepted:true,replay};
+  return {accepted:false,replay};
+}
+
+export async function verifyOreOrders({q,seed,id,x,z,signal,biome,getBiomeProvider,candidate,yieldTask,standard,displayForId}) {
   const check=()=>{if(signal?.aborted)throw Error('CANCELLED');};
   check();
-  if(standard && seed===replaySeed && (q.dimension!=='twilight' || biome?.defaultOreMap)) {
+  if(standard && seed===replaySeed && (q.dimension==='nether' || biome?.defaultOreMap===true)) {
     const counts=replayCounts[id+'/'+x+'/'+z];
     if(counts) {
       const trials=[];
@@ -62,21 +102,45 @@ export async function verifyOreOrders({q,seed,id,x,z,signal,biome,candidate,yiel
       return {basis:trials.length===25?'observed':'observedPartial',options:rankPointOutcomes(trials)};
     }
   }
-  const rocks=await terrainProbe(q,seed,biome);
+  const probe=await terrainProbe(q,seed,biome,getBiomeProvider,signal);
   check();
-  if(!rocks)return undefined;
-  const draws=[],trials=[];
+  if(!probe)return undefined;
+  const draws=[],checksByChunk=[];
   let deadline=performance.now()+16;
-  for(let dz=-2;dz<=2;dz++) {
-    for(let dx=-2;dx<=2;dx++) {
-      let outcome=null;
+  async function evaluate(previous) {
+    const trials=previous ? previous.slice() : [];
+    for(let chunk=0;chunk<25;chunk++) {
+      const checks=checksByChunk[chunk]??=[];
+      // Without a small overlap on this chunk's original draw sequence,
+      // replay reaches the same outcome and never needs a new terrain probe.
+      if(previous && !checks.some(test=>test.replay))continue;
+      const dx=chunk%5-2,dz=Math.floor(chunk/5)-2;
+      trials[chunk]=null;
       for(let i=0;i<8;i++) {
         const draw=draws[i]??=candidate(i);
-        if(viable(draw,x-8+dx*16,z-8+dz*16,rocks)){outcome=draw.marker;break;}
+        const test=checks[i]??=placementTest(draw,x-8+dx*16,z-8+dz*16,dx,dz,probe);
+        const accepted=previous && test.replay ? test.replay() : test.accepted;
+        if(accepted) {
+          trials[chunk]=draw.marker;
+          break;
+        }
       }
-      trials.push(outcome);
       if(performance.now()>=deadline){await yieldTask();check();deadline=performance.now()+16;}
     }
+    return trials;
   }
-  return {basis:'terrain',options:rankPointOutcomes(trials)};
+  const trials=await evaluate();
+  // A successful invisible candidate has no marker; null means no vein was placed.
+  if(trials.includes(undefined))return null;
+  const options=rankPointOutcomes(trials),originalCount=options.length;
+  if(q.dimension==='nether' && originalCount<5) {
+    const alternatives=rankPointOutcomes((await evaluate(trials)).filter(marker=>marker!==undefined));
+    for(const alternative of alternatives) {
+      // Ore options share a coordinate. null is the no-generation outcome.
+      if(!options.some(marker=>marker?.id===alternative?.id))options.push(alternative);
+      if(options.length===5)break;
+    }
+  }
+  const supplementalCount=options.length-originalCount;
+  return supplementalCount ? {basis:'terrain',options,supplementalCount} : {basis:'terrain',options};
 }

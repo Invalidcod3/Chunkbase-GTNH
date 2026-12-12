@@ -57,11 +57,13 @@ test('release merging retains legacy runtime plus the current bundled Smooth eng
   assert.deepEqual(merged.packs,[alpha,current]);
 });
 
-test('actual browser worker routes Smooth, cancels pending samples on mode reset, and isolates subsequent results',async()=>{
+test.before(async()=>{
   const registry=JSON.parse(await readFile(new URL('../dist/packs/registry.json',import.meta.url),'utf8'));
   for(const p of registry.packs)registerPackBiomes(p);
+});
+for (const deviceMemory of [2,8]) test(`actual browser worker routes Smooth and isolates terrain, spawn and dungeons (device memory hint ${deviceMemory} GiB)`,async()=>{
   const adapter=()=>{
-    const w=new Worker(new URL('./helpers/compute-worker.mjs',import.meta.url));
+    const w=new Worker(new URL('./helpers/compute-worker.mjs',import.meta.url),{workerData:{deviceMemory}});
     const bridge={postMessage:(...args)=>w.postMessage(...args),terminate:()=>w.terminate()};
     w.on('message',data=>bridge.onmessage?.({data}));w.on('error',error=>bridge.onerror?.(error));return bridge;
   };
@@ -76,10 +78,14 @@ test('actual browser worker routes Smooth, cancels pending samples on mode reset
       bounds:{minX:0,minZ:0,maxX:32,maxZ:32},excludedKinds:['VANILLA_SPAWNER_DUNGEON']});
     assert.ok(markers.some(m=>m.kind==='WORLD_SPAWN'&&m.x===0&&m.z===0));
     assert.ok(markers.some(m=>m.kind==='THAUMCRAFT_AURA_NODE'&&m.x===26&&m.z===22));
-    const dungeonQuery={seed:'0',dimension:'overworld',config:{...defaults},structureGroup:'dungeons',
-      bounds:{minX:2040,minZ:2000,maxX:2056,maxZ:2016}};
+    // First room in the native 2.9.1 seed-5 mine corridor fixture.
+    const dungeonQuery={seed:'5',dimension:'overworld',config:{...defaults},structureGroup:'dungeons',
+      bounds:{minX:248,minZ:-56,maxX:264,maxZ:-40}};
     const dungeons=await client.request('predictStructures',dungeonQuery);
-    assert.ok(dungeons.some(m=>m.kind==='VANILLA_SPAWNER_DUNGEON'&&m.x===2046&&m.z===2008&&m.y===59));
+    assert.deepEqual(dungeons.map(m=>[m.kind,m.x,m.y,m.z]),[['VANILLA_SPAWNER_DUNGEON',252,18,-56]]);
+    const legacy=await client.request('predictStructures',{...dungeonQuery,seed:'0',config:{...defaults,overworldGenerator:'rwg2-smooth'},
+      bounds:{minX:2040,minZ:2000,maxX:2056,maxZ:2016}});
+    assert.ok(legacy.some(m=>m.kind==='VANILLA_SPAWNER_DUNGEON'&&m.x===2046&&m.z===2008&&m.y===59));
     await client.request('predictStructures',{...dungeonQuery,seed:'-47'});
     assert.deepEqual(await client.request('predictStructures',dungeonQuery),dungeons);
     assert.deepEqual(await client.request('sampleBiomes',q),result,'spawn/dungeon seeds cannot change map replay');
@@ -89,5 +95,10 @@ test('actual browser worker routes Smooth, cancels pending samples on mode reset
     assert.equal(await client.request('sampleBiomes',{...q,config:{...defaults,overworldGenerator:'rwg-alpha'}}),null);
     const restored=await client.request('sampleBiomes',q);
     assert.deepEqual(restored,result);
+    const older={...q,config:{...defaults,overworldGenerator:'rwg2-smooth'}};
+    const olderTerrain=await client.request('sampleBiomes',older);
+    const olderSpawn=await client.request('predictSpawn',{...older,seed:'-47'});
+    assert.deepEqual([olderSpawn.x,olderSpawn.z],[145,63]);
+    assert.deepEqual(await client.request('sampleBiomes',older),olderTerrain);
   }finally{client.close();}
 });

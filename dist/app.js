@@ -1,21 +1,21 @@
 import {createVerificationPanel} from './verification-panel.js';
 import {createMapContextMenu, mapCoordinateText} from './map-context-menu.js';
 import {renderMapProgress} from './map-progress.js';
+import {renderDimensionSummary} from './dimension-summary.js';
 import { MapView } from "./map.js";
+import {MAP_CENTER_LIMIT} from './map-viewport.js';
 import {createThemeUI} from './theme-ui.js';
 import {initialLanguage,translatePage} from './page-language.js';
-import {startupGenerator,refreshNoticeLanguage} from './startup-notices.js';
+import {diskCachePreference,startupGenerator,refreshNoticeLanguage} from './startup-notices.js';
 import {BiomeSelection} from './biome-selection.js';
 import {depositIcon} from './resource-icons.js';
-import {resourceName,localizeResourceText} from './resource-names.js';
-import {restoreStructureFilters,structureFilterCounts} from './structure-filters.js';
+import {resourceName,localizeResourceText,oreTerrainWarning} from './resource-names.js';
+import {isScannedStructureFilter,restoreStructureFilters,structureFilterCounts} from './structure-filters.js';
 import {createStructureRegionCache, createResourceRegionCache} from './structure-region-cache.js';
 import {observePageLifecycle} from './page-lifecycle.js';
 import {
-  dimensions,
-  registerDimension,
+  dimensions as builtInDimensions,
   biomes,
-  biomeByIndex,
   biomeRegistry,
   kinds,
   certainty,
@@ -23,41 +23,27 @@ import {
   roguelikeTypes,
   markerTypeKey,
 } from "./engine/catalog.js";
-import { parseSeed } from "./engine/random.js";
-import { csv, resourceCsv, journeyMap, download } from "./export.js";
-import { resourcePoints, resourceMatches } from "./engine/resources.js";
-import { collectResourceView } from "./engine/resource-query.js";
-import { collectStructureView, collectStagedStructureView } from "./engine/structure-query.js";
-import { collectDungeonView, DUNGEON_KIND } from "./engine/dungeon-query.js";
-import { biomeExportQuery } from "./engine/biome-query.js";
+import {download} from './export.js';
+import {createViewportScan} from './viewport-scan.js';
+import {createWorldControls} from './world-controls.js';
 import { defaults, validateConfig } from "./engine/config.js";
 import { readRegistry, registerPackBiomes } from "./engine/packs.js";
-import { overworldMetadata, supportsOreTerrain } from './engine/overworld.js';
+import {supportsOreTerrain, usesBoundedBiomeRefinement} from './engine/overworld.js';
+import {withPackDimensions, withOverworldGenerator} from './page-dimensions.js';
 import { ComputePool } from "./engine/compute-pool.js";
-import {gpuModeAtLevel,gpuLevelForMode,gpuComputeLevel,readParallelismSelection,writeParallelismSelection,MAX_PARALLELISM} from './gpu-settings.js';
-import {normalizeAllocation,refinementWorkers,readAllocation,writeAllocation} from './compute-allocation.js';
-import {readSavedSpawn,matchingSavedSpawn,includeSavedSpawn} from './saved-spawn.js';
-import { ExportJob, exportBounds } from './export-job.js';
-import {readPreferences,writePreferences} from './preferences.js';
-import {readGpuPreference,writeGpuPreference} from './gpu-biome-renderer.js';
+import {bindComputeControls} from './compute-controls.js';
+import {readSavedSpawn,matchingSavedSpawn} from './saved-spawn.js';
+import {requestMapData} from './map-request.js';
+import {bindMapExports} from './map-exports.js';
+import {viewPreferenceStore,writePreferences} from './preferences.js';
+import {recentViews,rememberView} from './view-history.js';
+import {tileStorageForInstallation} from './biome-tile-store.js';
 const $ = (id) => document.getElementById(id);
 const startupLoading = $("map-loading");
 let themeUI;
-const baseOverworld = structuredClone(dimensions.find(d => d.key === 'overworld'));
+let dimensions = builtInDimensions;
 const installedPacks = [];
-const overworldSelectIds = ['overworld-generator','notice-overworld-generator','update-overworld-generator'];
-function syncOverworldControls() {
-  for (const id of overworldSelectIds) $(id).value = config.overworldGenerator;
-  const terrainCheck = $('ore-terrain-check');
-  terrainCheck.checked = config.oreTerrainCheck !== false;
-  $('ore-terrain-setting').hidden = !supportsOreTerrain(dimension, config);
-}
-function syncOverworldMode() {
-  const d = dimensions.find(d => d.key === 'overworld');
-  for (const key of Object.keys(d)) delete d[key];
-  Object.assign(d, overworldMetadata(baseOverworld, installedPacks, config.overworldGenerator));
-  syncOverworldControls();
-}
+const validateWorldConfig = value => validateConfig(value, dimensions);
 let config = structuredClone(defaults),
   language = initialLanguage,
   seed = $("seed").value,
@@ -65,19 +51,30 @@ let config = structuredClone(defaults),
   selectedPoint = null,
   worldRevision = 0,
   regionWorldRevision = 0,
-  structureRevision = 0,
-  loadedBounds = null,
   resourcesTruncated = false,
-  structuresTruncated = false,
-  markerController = null;
+  structuresTruncated = false;
 let preferencesReady=false,preferencesKey='';
+let tileStorage, historyOptions = [];
+function syncTileStore() {
+  view.tileStore = diskCachePreference.enabled ? tileStorage?.(seed,dimension,config) : null;
+}
 function savePreferences(){
   if(!preferencesReady)return;
   clearTimeout(savePreferences.timer);savePreferences.timer=setTimeout(persistPreferences,300);
 }
 function persistPreferences(){
-  if(!preferencesReady)return;
-  try{writePreferences(localStorage,preferencesKey,{seed,dimension,markerMode:view.markerMode,x:view.x,z:view.z,level:view.level,filtered:[...view.filtered],biomeSelection:view.biomeSelection,resourceFilter:{id:'',minY:0,maxY:255,...view.resourceFilter},flags:Object.fromEntries(['showBiomes','showStructures','grid','inertia','smooth'].map(k=>[k,view[k]])),config});}catch{}
+  if(!preferencesReady||!preferencesKey)return;
+  try {
+    const current = currentPreferences();
+    writePreferences(localStorage,preferencesKey,current);
+    rememberView(localStorage,preferencesKey,current);
+  } catch {}
+}
+function currentPreferences(){
+  return {seed,dimension,markerMode:view.markerMode,x:view.x,z:view.z,level:view.level,
+    filtered:[...view.filtered],biomeSelection:view.biomeSelection,
+    resourceFilter:{id:'',minY:0,maxY:255,...view.resourceFilter},
+    flags:Object.fromEntries(['showBiomes','showStructures','grid','inertia','smooth'].map(k=>[k,view[k]])),config};
 }
 function toast(message, english) {
   $("toast").textContent = language === 'en' && english ? english : message;
@@ -88,41 +85,43 @@ function toast(message, english) {
 let registryRequest=readRegistry();
 const environmentRequest=fetch(new URL("./environment.json",import.meta.url))
   .then(response=>response.ok?response.json():undefined);
-const startupData=Promise.allSettled([registryRequest,environmentRequest]);
+const buildInfoRequest=fetch(new URL('./build-info.json',import.meta.url))
+  .then(response=>response.ok?response.json():undefined);
+const startupData=Promise.allSettled([registryRequest,environmentRequest,buildInfoRequest]);
 const workerClient = new ComputePool(undefined,{getRegistry:()=>registryRequest});
 const structureRegions=createStructureRegionCache();
 const resourceRegions=createResourceRegionCache();
+let nextFilterUpdate = 0;
+const viewportScan = createViewportScan({
+  request, holdRefinement:signal => workerClient.holdRefinement(signal),
+  onBusy(busy) {
+    $('progress').hidden = !busy;
+    if (busy) {
+      nextFilterUpdate = 0;
+      $('progress').textContent = language === 'zh' ? '计算中…' : 'Computing…';
+    }
+  },
+  onBatch:showViewportBatch, onComplete:finishViewportScan, onError:showViewportError,
+});
 let savedSpawn=null,spawnImportRevision=0;
-let gpuComputeState='off';
-workerClient.onGpuComputeStatus=state=>{gpuComputeState=state;renderGpuStatus(view.gpuState);};
-async function request(action, query, options) {
-  if(options?.signal?.aborted)throw Error('CANCELLED');
-  const q={config,excludedKinds:[...view.filtered],...query},record=savedSpawn;
-  if(action==='predictSpawn'){const point=matchingSavedSpawn(record,q);if(point)return point;}
-  const compute=()=>workerClient.request(action,q,options);
-  if (action === 'retryPacks') return compute().finally(() => {
-    structureRegions.clear();
-    resourceRegions.clear();
-    view.verification?.reset();
+function request(action, query, options) {
+  return requestMapData(action, query, options, {
+    config, view, savedSpawn, workerClient, regionWorldRevision, structureRegions, resourceRegions,
   });
-  if (action === 'predictResources' && options?.viewportResource) {
-    return resourceRegions.predict(regionWorldRevision, q, options.signal, compute);
-  }
-  const result=action==='predictStructures'&&options?.viewportStructure
-    ?await structureRegions.predict(regionWorldRevision,q,options.signal,compute)
-    :await compute();
-  return action==='predictStructures'&&Array.isArray(result)?includeSavedSpawn(result,record,q):result;
 }
 const view = new MapView($("map-canvas"), {
   request,
   previewPolicy:key=>dimensions.find(d=>d.key===key)?.biomePreview!=='direct',
-  refinementPolicy:(key,step)=>key==='overworld'&&['rwg2-smooth','rwg2-smooth-291'].includes(config.overworldGenerator)&&step>=8,
-  onGpuStatus:status=>renderGpuStatus(status),
+  refinementPolicy:(dimension, step) => usesBoundedBiomeRefinement(dimension, config.overworldGenerator, step),
+  onScale:(blocks,width)=>{
+    $('scale').style.width=width+'px';
+    $('scale-label').textContent=blocks.toLocaleString(language)+' '+(language==='zh'?'格':'blocks');
+  },
   onMove: (point, biome) => {
     $("coordinates").textContent =
       `X: ${Math.floor(point.x).toLocaleString()} · Z: ${Math.floor(point.z).toLocaleString()}`;
     const d=dimensions.find(d=>d.key===dimension);
-    const b=biomeByIndex(biome) || biomeRegistry.get(d.uniformBiome || d.biome);
+    const b=view.displayBiomes.at(biome) || view.displayBiomes.get(d.uniformBiome || d.biome);
     $("biome-name").textContent = b ? `${d[language]} · ${b[language]}` : "";
   },
   onSelect: showDetail,
@@ -131,11 +130,11 @@ const view = new MapView($("map-canvas"), {
   onViewportChange:()=>{
     mapMenu.close();
     view.verification.position();
-    if(!view.frozen)invalidateMarkers();
+    if(!view.frozen)viewportScan.invalidate();
     savePreferences();themeUI?.updateCoordinates();
   },
   onFreezeChange:()=>{
-    invalidateMarkers();clearTimeout(resourceFilterChanged.timer);
+    viewportScan.invalidate();clearTimeout(resourceFilterChanged.timer);
     themeUI?.syncFreeze();
   },
   onMapProgress: progress => {
@@ -153,16 +152,7 @@ const mapMenu = createMapContextMenu($('map-context-menu'), view, {
   copy:copyMapText, reload:()=>loadWorld({reload:true}), getLanguage:()=>language,
   verify:marker=>{$('detail').hidden=true;view.selected=null;view.verification.open(marker);},
 });
-let parallelismState;
-workerClient.onParallelismStatus=status=>{
-  parallelismState=status;
-  // Keep the original four-request pipeline at low levels. Grow its window
-  // with ready workers, rather than queuing dozens during runtime startup.
-  view.tileConcurrency=Math.max(4,Math.min(status.effective,status.ready+1));
-  view.allocation=status.allocation||0;
-  view.allocationWorkers=Math.max(1,Math.min(status.effective,status.ready));
-  view.dirty=true;renderParallelismStatus();renderAllocation();
-};
+const computeControls = bindComputeControls({$, view, pool:workerClient, getLanguage:()=>language});
 const assetNames = {
   WORLD_SPAWN:'spawn',
   HOLLOW_ASTEROID:'minecraft_grass_side',ASTEROID_BASE_HUMAN:'galacticraft_decorative_tin',ASTEROID_BASE_MECHANICAL:'minecraft_iron_block',ASTEROID_BASE_BIRD:'galacticraft_moon_rock',
@@ -241,116 +231,13 @@ function applyLanguage() {
   worldText();
   renderFilters();
   renderCapabilities();
-  if(preferencesReady)renderColorEditor();
-  renderGpuStatus(view.gpuState);
-  renderGpuLevel();renderParallelism();renderAllocation();
+  computeControls.render();
   themeUI?.sync();
   if(!$('detail').hidden && view.selected)showDetail(view.selected,selectedPoint);
 }
-function renderGpuLevel() {
-  const level=gpuLevelForMode(gpuModeAtLevel($('gpu-rendering').value));
-  const names=language==='zh'?['关闭','轻量绘图','增强绘图','计算加速','扩展计算']:['Off','Light rendering','Enhanced rendering','Compute','Extended compute'];
-  const notes=language==='zh'?[
-    '使用兼容绘图和 CPU 计算。',
-    '可用时由 GPU 处理配色、缩放与合成。',
-    '在绘图加速基础上，优先请求高性能设备。',
-    '额外计算矿井候选和末地群系范围，至少 1,024 个采样点或区块时尝试 GPU。',
-    '额外计算史莱姆空岛、下界尖塔，并尝试 RWG2 批量群系混合；实测较慢时自动使用 CPU。',
-  ]:[
-    'Compatibility rendering and CPU computation.',
-    'GPU colors, zoom and composition when available.',
-    'GPU rendering with a high-performance device preference.',
-    'Also computes mineshaft candidates and End biome areas; attempts GPU for batches of at least 1,024 samples or chunks.',
-    'Also computes slime islands and Nether spires, and tries RWG2 batch biome blending; uses CPU when measured faster.',
-  ];
-  $('gpu-level-label').textContent=`${level} / 4 · ${names[level]}`;
-  $('gpu-rendering').setAttribute('aria-valuetext',names[level]);
-  $('gpu-level-detail').textContent=notes[level];
-}
-function renderParallelism() {
-  const custom=Number($('compute-parallelism').value)===5;
-  const count=custom?Number($('custom-threads').value):Number($('compute-parallelism').value);
-  const valid=Number.isInteger(count)&&count>=1&&count<=MAX_PARALLELISM;
-  const label=custom?(language==='zh'?`自定义：${valid?count:'—'} 个线程`:`Custom: ${valid?count:'—'} workers`)
-    :language==='zh'?`${count} 个计算线程`:`${count} compute worker${count===1?'':'s'}`;
-  $('parallelism-label').textContent=label;$('compute-parallelism').setAttribute('aria-valuetext',label);
-  $('custom-threads-row').hidden=!custom;
-  $('parallelism-note').textContent=language==='zh'
-    ?'未手动设置时，按设备能力选用 1 或 2 个线程。第 5 档可自定义 1～64 个线程，按设备能力逐步启动，异常时自动退让。更多线程会增加内存开销。额外线程空闲一分钟后释放，主线程缓存保留。降低并行度时等待已有查询完成。'
-    :'The default is 1 or 2 workers, depending on your device. Level 5 allows 1–64 workers, started gradually within device limits with fallback on errors. More workers use more memory. Extra workers are released after one idle minute. The primary cache stays warm. Reducing parallelism lets current queries finish.';
-  renderParallelismStatus();
-}
-function renderAllocation() {
-  const balance=normalizeAllocation($('compute-allocation').value),zh=language==='zh';
-  const ready=Math.min(parallelismState?.ready||0,parallelismState?.effective||1),quality=refinementWorkers(Math.max(1,ready),balance);
-  const label=balance===0?(zh?'速度优先':'Speed first'):balance===100?(zh?'观感优先':'Clarity first'):(zh?`观感倾向 ${balance}%`:`Clarity preference ${balance}%`);
-  $('allocation-label').textContent=label;$('compute-allocation').setAttribute('aria-valuetext',label);
-  $('allocation-status').textContent=ready<1?(zh?'等待计算线程就绪…':'Waiting for workers…'):ready===1?(zh?'单线程：先出图，再精化。':'One worker: coverage first, then refinement.'):
-    (zh?`就绪线程分配：出图 ${ready-quality} · 精化 ${quality}`:`Ready worker allocation: coverage ${ready-quality} · refinement ${quality}`);
-  $('allocation-note').textContent=zh?'向右增加把粗预览变清晰的线程比例，至少保留一个出图线程；比例按就绪线程数取整。无精化任务时全部线程可用于出图，最终精度相同。直接生成完整瓦片的维度不增加额外精化。':
-    'Move right to reserve more workers for refining previews, keeping at least one for coverage. Shares are rounded to ready workers. Unused capacity returns to coverage; final precision is unchanged. Dimensions that generate complete tiles directly need no extra refinement.';
-}
-function renderParallelismStatus() {
-  if(!parallelismState)return;
-  const s=parallelismState,zh=language==='zh';
-  const reasons={device:zh?'根据设备提示控制并行度':'Limited by device hints',startup:zh?'新线程未能启动，已停止扩张':'Worker creation failed; expansion stopped',
-    timeout:zh?'线程启动超时，已停止扩张':'Worker startup timed out; expansion stopped',worker:zh?'线程运行异常，已停止扩张':'Worker failed; expansion stopped'};
-  $('parallelism-status').textContent=(zh?`目标 ${s.requested} · 当前上限 ${s.effective} · 已就绪 ${s.ready} · 启动中 ${s.started-s.ready}`
-    :`Requested ${s.requested} · Current limit ${s.effective} · Ready ${s.ready} · Starting ${s.started-s.ready}`)
-    +(s.draining?(zh?` · 等待回收 ${s.draining}`:` · Draining ${s.draining}`):'')+(s.reason?'。'+reasons[s.reason]:'');
-  $('parallelism-retry').hidden=!['startup','timeout','worker'].includes(s.reason);
-}
-function renderGpuStatus(status={state:'off',mode:'off'}){
-  const messages={
-    off:['当前：兼容绘制','Current: compatibility rendering'],
-    starting:['正在检查 GPU 绘制…','Checking GPU rendering…'],
-    active:['当前：GPU 底图绘制已启用','Current: GPU biome rendering enabled'],
-    unavailable:['当前环境不支持 GPU 绘制，已使用兼容绘制','GPU rendering unavailable; using compatibility rendering'],
-    lost:['GPU 连接中断，已使用兼容绘制；恢复后会重新检查','GPU connection lost; using compatibility rendering until recovery'],
-    failed:['GPU 绘制检查未通过或运行异常，已使用兼容绘制','GPU check or rendering failed; using compatibility rendering'],
-  };
-  $('gpu-status').textContent=(messages[status.state]||messages.failed)[language==='zh'?0:1];
-  const computing=gpuComputeLevel(status.mode)>=3;
-  const computeMessages={
-    off:['计算：CPU','Compute: CPU'],
-    idle:['计算：等待所选档位支持的新查询；已有缓存继续复用','Compute: waiting for a new supported query; cached data is reused'],
-    starting:['计算：GPU 后台自检中，当前查询使用 CPU…','Compute: GPU checks running in background; queries use CPU…'],
-    ready:['计算：所选档位的本机检查通过','Compute: device checks passed for the selected level'],
-    active:['计算：已完成 GPU 查询','Compute: GPU query completed'],
-    partial:['计算：部分线程使用 GPU，异常线程已回退 CPU','Compute: some workers use GPU; affected workers use CPU'],
-    unavailable:['计算：WebGPU 不可用，继续使用 CPU','Compute: WebGPU unavailable; using CPU'],
-    lost:['计算：GPU 连接中断，已回退 CPU，可手动重试','Compute: GPU device lost; using CPU, retry available'],
-    failed:['计算：检查未通过或运行异常，已回退 CPU，可手动重试','Compute: check or execution failed; using CPU, retry available'],
-  };
-  $('gpu-compute-status').hidden=!computing;
-  $('gpu-compute-status').textContent=(computeMessages[gpuComputeState]||computeMessages.failed)[language==='zh'?0:1];
-  $('gpu-retry').hidden=!['unavailable','lost','failed'].includes(status.state)&&!(computing&&['unavailable','lost','failed','partial'].includes(gpuComputeState));
-}
 function worldText() {
   const d = dimensions.find((d) => d.key === dimension);
-  $("map-title").textContent = d[language];
-  $("mode-note").textContent =
-    language === "zh"
-      ? d.note
-      : d.noteEn || (d.key === "end"
-        ? "Fresh End; schematic island areas match the desktop preview."
-        : d.map
-          ? d.key === "overworld" ? "RWG biome preview. Using the installed environment pack." : "Single-biome preview. Using environment configuration."
-          : "Biome runtime pending. Only implemented predictions are shown.");
-  // Presentation only: do not register a synthetic biome or change provider capabilities.
-  view.backgroundColor = d.map ? null : "#737b83";
-  if (!d.map) $("mode-note").textContent = language === "zh"
-    ? "单色底图 · 群系分布暂未提供"
-    : "Solid background · Biome distribution unavailable";
-  $("mode-note").title = language === "zh" ? d.note : d.noteEn || $("mode-note").textContent;
-  const fixedBiome=biomeRegistry.get(d.uniformBiome || d.biome);
-  $("mode-note").toggleAttribute('data-biome',!!fixedBiome);
-  if(fixedBiome) {
-    $("mode-note").textContent=(language==='zh'?'生物群系：':'Biome: ')+fixedBiome[language];
-    $("mode-note").style.setProperty('--biome-color',fixedBiome.color);
-    $("biome-name").textContent=`${d[language]} · ${fixedBiome[language]}`;
-  }else $("biome-name").textContent="";
-  view.dirty = true;
+  renderDimensionSummary(d, {language, view, $, biomeRegistry:view.displayBiomes});
   $("resource-controls").hidden=view.markerMode === "STRUCTURE";
   $("fluid-threshold").hidden=view.markerMode !== "FLUID";
   $("ore-height").hidden=view.markerMode !== "ORES";
@@ -364,12 +251,6 @@ function worldText() {
   $('spawn').disabled=dimension!=='overworld'||!d.spawn&&!matchingSavedSpawn(savedSpawn,{seed,dimension});
   themeUI?.sync();
 }
-function oreTerrainWarning(reason) {
-  const table = reason === 'ore-table';
-  return language === 'zh'
-    ? (table ? '矿脉表与校准数据不匹配，当前仅显示首次抽选。' : '暮色地形数据未能加载，受影响矿点显示首次抽选。')
-    : (table ? 'Ore table differs from the calibrated profile. Showing first draws only.' : 'Twilight terrain data is unavailable. Affected veins show their first draw.');
-}
 function resourceStatus(available) {
   const active=view.markerMode !== "STRUCTURE",d=dimensions.find(d=>d.key===dimension);
   if(active && d.resources && d.resourceModes && !d.resourceModes.includes(view.markerMode)) {
@@ -379,196 +260,140 @@ function resourceStatus(available) {
     return;
   }
   if (view.markerMode === 'ORES' && available !== false && config.oreTerrainCheck !== false && view.terrainFallback) {
-    $("resource-status").textContent = oreTerrainWarning(view.terrainFallback);
+    $("resource-status").textContent = oreTerrainWarning(view.terrainFallback, language);
     return;
   }
   $("resource-status").textContent=language==='zh'
     ? !d.resources || available===false ? '矿脉／流体函数包待接入；当前没有资源预测数据。' : ''
     : !d.resources || available===false ? 'Resource function pack pending; no prediction data.' : '';
 }
-function loadWorld(next = {}) {
-  let nextSeed;
-  try {
-    nextSeed = next.reload ? seed : parseSeed($("seed").value);
-  } catch (error) {
-    // Inputs can contain a draft seed; rejected changes never mutate the active world.
-    $("dimension").value = dimension;
-    $("marker-mode").value = view.markerMode;
-    $("chaos").checked = config.chaosEnabled;
-    $("chaos-separation").value = config.chaosSeparation;
-    syncOverworldControls();
-    toast(error.message);
-    return false;
-  }
-  if(next.reload || nextSeed!==seed || next.config)view.verification?.reset();
-  else view.verification?.close({cancel:true});
-  const preserveBiomes = !next.reload && nextSeed === seed && (next.dimension ?? dimension) === dimension && !next.config;
-  if(next.config && next.config.overworldGenerator !== config.overworldGenerator) {
-    spawnImportRevision++; savedSpawn=null; $('clear-saved-spawn').hidden=true;
-  }
-  seed = nextSeed;
-  dimension = next.dimension ?? dimension;
-  config = next.config ?? config;
-  syncOverworldMode();
-  view.markerMode = next.markerMode ?? view.markerMode;
-  view.terrainFallback = null;
-  view.markerError=null;
-  $("seed").value = seed;
-  $("dimension").value = dimension;
-  $("marker-mode").value = view.markerMode;
-  $("chaos").checked = config.chaosEnabled;
-  $("chaos-separation").value = config.chaosSeparation;
-  worldRevision++;
-  // Layer switches cancel obsolete work but can reuse completed structure and resource regions.
-  if (!preserveBiomes || next.markerMode === undefined) regionWorldRevision = worldRevision;
-  structureRevision++;
-  loadedBounds = null;
-  resourcesTruncated = false;
-  structuresTruncated = false;
-  applyColors();
-  workerClient.reset();
-  view.setWorld(seed, dimension, {preserveBiomes});
-  $("detail").hidden = true;
-  $("biome-name").textContent = "";
-  worldText();
-  renderFilters();
-  renderCapabilities();
-  return true;
+function getWorld() {
+  return {seed, dimension, config, worldRevision, regionWorldRevision};
 }
-function invalidateMarkers() {
-  structureRevision++;
-  markerController?.abort();
-  markerController=null;
-  loadedBounds=null;
-  $("progress").hidden=true;
-}
-async function refreshStructures(bounds) {
-  if(view.frozen)return;
-  invalidateMarkers();
-  if(view.suspended)return;
-  const revision = ++structureRevision,
-    world = worldRevision;
-  if(view.markerMode==='STRUCTURE' && !view.showStructures)return;
-  const controller=new AbortController();markerController=controller;
-  const currentRequest=(action,query,options={})=>request(action,query,{signal:options.signal??controller.signal,
-    priority:query.structureGroup==='seed'?0:1,viewportStructure:action==='predictStructures',
-    viewportResource:action==='predictResources'});
-  const isCancelled=()=>controller.signal.aborted || revision!==structureRevision || world!==worldRevision;
-  $("progress").hidden = false;
-  $("progress").textContent = language === "zh" ? "计算中…" : "Computing…";
-  try {
-    const resourceMode=view.markerMode !== "STRUCTURE";
-    const query = {
-      seed,
-      dimension,
-      bounds,
-      mode:view.markerMode,
-    };
-    let result;
-    if (resourceMode) {
-      const filter={...view.resourceFilter};
-      const collected = await collectResourceView(currentRequest, {...query, includeTerrainStatus:view.markerMode === 'ORES'}, {
-        centreFirst:true,
-        select:values=>values.filter(d=>resourceMatches(d,filter)),
-        isCancelled,
-        onBatch:(items, progress)=>{
-          if(isCancelled()||view.frozen)return;
-          if (view.terrainFallback !== progress.terrainFallback) {
-            view.terrainFallback = progress.terrainFallback;
-            resourceStatus();
-          }
-          view.resources=items; view.markers=[]; view.dirty=true;
-          resourcesTruncated=progress.truncated;
-          updateCount();
-          $("progress").textContent=`${language==='zh'?'计算中':'Computing'} ${progress.scanned}/${progress.total}`;
-        },
-      });
-      if(isCancelled())return;
-      result=collected.available ? collected.items : null;
-      resourcesTruncated=collected.truncated;
-    } else {
-      const scanDungeons=dimension==='overworld'&&!view.filtered.has(DUNGEON_KIND);
-      const standardQuery=scanDungeons?{...query,excludedKinds:[...view.filtered,DUNGEON_KIND]}:query;
-      const staged=dimension==='overworld'&&['rwg2-smooth','rwg2-smooth-291'].includes(config.overworldGenerator);
-      const near=staged&&view.step()<8;
-      const release=staged&&!near?workerClient.holdRefinement(controller.signal):()=>{};
-      const collect=staged?collectStagedStructureView:collectStructureView;
-      let filterUpdate=0,nextMarkerUpdate=0;
-      const shouldPublish=progress=>{
-        // Several cached regions can finish before a single browser frame.
-        const now=Date.now();
-        if(progress.scanned!==1&&progress.scanned!==progress.total&&!progress.truncated&&now<nextMarkerUpdate)return false;
-        nextMarkerUpdate=now+16;
-        return true;
-      };
-      const collected=await collect(currentRequest,standardQuery,{
-        signal:controller.signal,concurrency:4,
-        ...(near?{firstRegionOnly:true,batchSize:1024}:{}),
-        onQuickComplete:release,
-        centreFirst:true,isCancelled,
-        onBatch:(items,progress)=>{
-          if(isCancelled()||view.frozen||!shouldPublish(progress))return;
-          view.markers=items.map(m=>({...m,color:kinds[markerTypeKey(m)]?.color}));view.resources=[];view.dirty=true;
-          structuresTruncated=progress.truncated;updateCount();
-          if(Date.now()>=filterUpdate||progress.scanned===progress.total||progress.truncated){renderFilters();filterUpdate=Date.now()+250;}
-          const label=progress.phase==='seed'?(language==='zh'?'结构位置推导':'Locating structures'):(language==='zh'?'计算中':'Computing');
-          $("progress").textContent=`${label} ${progress.scanned}/${progress.total}`;
-        },
-      });
-      if(isCancelled())return;
-      result=collected.items;structuresTruncated=collected.truncated;
-      if(scanDungeons&&result.length===20000)structuresTruncated=true;
-      if(scanDungeons&&!structuresTruncated){
-        renderFilters();
-        let partialDungeons=[];
-        try {
-          const dungeons=await collectDungeonView(currentRequest,query,{
-            limit:20000-result.length,isCancelled,
-            onBatch:(items,progress)=>{
-              if(isCancelled()||view.frozen)return;
-              partialDungeons=items;
-              if(!shouldPublish(progress))return;
-              view.markers=[...result,...items].map(m=>({...m,color:kinds[markerTypeKey(m)]?.color}));view.dirty=true;
-              structuresTruncated=progress.truncated;updateCount();
-              $("progress").textContent=`${language==='zh'?'刷怪笼扫描':'Scanning spawner candidates'} ${progress.scanned}/${progress.total}`;
-            },
-          });
-          if(isCancelled())return;
-          result=[...result,...dungeons.items];structuresTruncated=dungeons.truncated;
-        } catch(error) {
-          if(isCancelled())return;
-          // A dungeon failure must not erase the independently completed landmarks.
-          if(partialDungeons.length)view.markers=[...result,...partialDungeons].map(m=>({...m,color:kinds[markerTypeKey(m)]?.color}));
-          loadedBounds=null;view.markerError=error.message;view.dirty=true;renderFilters();toast(error.message);return;
-        }
-      }
+const {loadWorld, bindGeneratorSelectors, syncOverworldControls} = createWorldControls({
+  $, view, getWorld, toast, savePreferences, validateWorldConfig,
+  clearSavedSpawn() {
+    spawnImportRevision++;
+    savedSpawn = null;
+  },
+  commitWorld(world,next) {
+    const leaveTerrain = world.dimension !== dimension || (dimension === 'overworld'
+      && world.config.overworldGenerator !== config.overworldGenerator);
+    if (preferencesReady && preferencesKey && (world.seed!==seed || world.dimension!==dimension ||
+        world.config.overworldGenerator!==config.overworldGenerator)) {
+      try { rememberView(localStorage,preferencesKey,currentPreferences()); } catch {}
     }
-    if (revision !== structureRevision || world !== worldRevision) return;
-    if(resourceMode){view.resources=result||[];view.markers=[];resourceStatus(result!==null);
-      if(resourcesTruncated)toast(language==='zh'?'当前视野已显示 20,000 个资源位置；放大地图可查看局部完整结果。':'Showing 20,000 resource locations; zoom in for complete local results.');
-    }
-    else {view.markers = result.map((m) => ({ ...m, color: kinds[markerTypeKey(m)]?.color }));view.resources=[];}
-    loadedBounds = bounds;
-    view.markerError=null;
-    view.dirty = true;
+    if (world.config.overworldGenerator !== config.overworldGenerator)
+      dimensions = withOverworldGenerator(dimensions, installedPacks, world.config.overworldGenerator);
+    if (world.config.biomeColors !== config.biomeColors) view.setBiomeColors(world.config.biomeColors);
+    ({seed, dimension, config, worldRevision, regionWorldRevision} = world);
+    syncTileStore();
+    if (next.reload) view.tileStore?.clear();
+    viewportScan.invalidate();
+    mapExportJob.cancel();
+    resourcesTruncated = false;
+    structuresTruncated = false;
+    workerClient.reset({releaseTerrain:leaveTerrain});
+  },
+  renderWorld() {
+    worldText();
     renderFilters();
-  } catch (error) {
-    if (revision === structureRevision && error.message !== "CANCELLED") {
-      loadedBounds = null;
-      resourcesTruncated = false;
-      structuresTruncated = false;
-      view.markers = [];
-      view.resources = [];
-      view.markerError=error.message;
-      view.dirty = true;
-      renderFilters();
-      toast(error.message);
-    }
-  } finally {
-    if (revision === structureRevision) $("progress").hidden = true;
+    renderCapabilities();
+  },
+});
+function refreshHistory() {
+  const select = $('seed-history');
+  try {
+    if (preferencesReady && preferencesKey) rememberView(localStorage,preferencesKey,currentPreferences());
+    historyOptions = preferencesKey ? recentViews(localStorage,preferencesKey).filter(item=>dimensions.some(d=>d.key===item.dimension)) : [];
   }
+  catch { historyOptions = []; }
+  select.replaceChildren(new Option(language==='zh'?'选择最近视图…':'Choose a recent view…',''),
+    ...historyOptions.map((item,index)=>{
+      const name = dimensions.find(d=>d.key===item.dimension)[language];
+      const mode = [...$('overworld-generator').options].find(o=>o.value===item.generator)?.text || item.generator;
+      return new Option(item.seed+' · '+name+' · '+mode+' · ('+Math.round(item.x)+', '+Math.round(item.z)+')',String(index));
+    }));
+  select.disabled = !historyOptions.length;
+}
+$('settings-open').addEventListener('click',refreshHistory);
+$('seed-history').onchange = () => {
+  const select = $('seed-history'), item = select.value!=='' && historyOptions[Number(select.value)];
+  if (!item) return;
+  $('seed').value = item.seed;
+  if (loadWorld({dimension:item.dimension,config:{...config,overworldGenerator:item.generator},position:item})) {
+    persistPreferences();
+    $('settings-dialog').close();
+  }
+};
+function refreshStructures(bounds) {
+  return viewportScan.refresh({seed, dimension, bounds, mode:view.markerMode}, {
+    frozen:view.frozen, suspended:view.suspended, showStructures:view.showStructures,
+    overworldGenerator:config.overworldGenerator, step:view.step(), filtered:view.filtered,
+    resourceFilter:view.resourceFilter,
+  });
+}
+
+function showViewportItems(items, mode, truncated) {
+  if (mode === 'STRUCTURE') {
+    // A collector can append to its array after publishing this batch.
+    view.markers = items.slice();
+    view.resources = [];
+    structuresTruncated = truncated;
+  } else {
+    view.resources = items;
+    view.markers = [];
+    resourcesTruncated = truncated;
+  }
+  view.dirty = true;
+}
+
+function showViewportBatch(items, progress, mode) {
+  showViewportItems(items, mode, progress.truncated);
+  if (mode !== 'STRUCTURE' && view.terrainFallback !== progress.terrainFallback) {
+    view.terrainFallback = progress.terrainFallback;
+    resourceStatus();
+  }
+  updateCount();
+  if (mode === 'STRUCTURE' && progress.phase !== 'dungeons' &&
+      (Date.now() >= nextFilterUpdate || progress.scanned === progress.total || progress.truncated)) {
+    renderFilters();
+    nextFilterUpdate = Date.now() + 250;
+  }
+  let label = language === 'zh' ? '计算中' : 'Computing';
+  if (progress.phase === 'seed') label = language === 'zh' ? '结构位置推导' : 'Locating structures';
+  if (progress.phase === 'dungeons') label = language === 'zh' ? '刷怪笼扫描' : 'Scanning spawner candidates';
+  $('progress').textContent = `${label} ${progress.scanned}/${progress.total}`;
+}
+
+function finishViewportScan(result, mode) {
+  showViewportItems(result.items, mode, result.truncated);
+  if (mode !== 'STRUCTURE') {
+    resourceStatus(result.available);
+    if (result.truncated) toast(language === 'zh'
+      ? '当前视野已显示 20,000 个资源位置；放大地图可查看局部完整结果。'
+      : 'Showing 20,000 resource locations; zoom in for complete local results.');
+  }
+  view.markerError = null;
+  renderFilters();
+}
+
+function showViewportError(error, partialStructures) {
+  if (partialStructures) {
+    showViewportItems(partialStructures, 'STRUCTURE', structuresTruncated);
+  } else {
+    resourcesTruncated = false;
+    structuresTruncated = false;
+    view.markers = [];
+    view.resources = [];
+  }
+  view.markerError = error.message;
+  view.dirty = true;
+  renderFilters();
+  toast(error.message);
 }
 function renderFilters() {
+  $('thaumcraft-ore-warning').hidden=!view.thaumcraftOresEnabled;
   const optionalKinds=dimensions.find(d=>d.key===dimension)?.structureKinds||[];
   const counts=structureFilterCounts(view.markers,optionalKinds);
   const previous = new Map([...$("kind-filters").children].map(row=>[row.dataset.kind,row]));
@@ -591,7 +416,8 @@ function renderFilters() {
         input.checked ? view.filtered.delete(kind) : view.filtered.add(kind);
         view.dirty = true;
         updateCount();
-        if(optionalKinds.includes(kind)) {
+        const advertised=dimensions.find(d=>d.key===dimension)?.structureKinds || [];
+        if(isScannedStructureFilter(kind,advertised)) {
           // Only the landmark query changed. Keep completed biome tiles visible.
           void refreshStructures(view.bounds());
         }
@@ -629,7 +455,7 @@ function openMapMenu(clientX, clientY) {
   const point = view.world(clientX-rect.left, clientY-rect.top);
   const marker = view.contextMarkerAt(point);
   const d = dimensions.find(entry => entry.key === dimension);
-  const biome = !marker && (biomeByIndex(view.biomeAt(point.x,point.z)) || biomeRegistry.get(d.uniformBiome || d.biome));
+  const biome = !marker && (view.displayBiomes.at(view.biomeAt(point.x,point.z)) || view.displayBiomes.get(d.uniformBiome || d.biome));
   const name = marker ? markerName(marker) : biome?.[language] || (language === 'zh' ? '未知生物群系' : 'Unknown biome');
   const signal = mapMenu.open({
     clientX, clientY, point, marker, name, src:marker && markerIcon(marker), color:biome?.color,
@@ -637,7 +463,7 @@ function openMapMenu(clientX, clientY) {
   if (!marker && !biome && d.map && !view.frozen) {
     const query = {seed,dimension,x:Math.floor(point.x),z:Math.floor(point.z),width:1,height:1,step:1};
     request('sampleBiomes',query,{priority:0,signal}).then(data => {
-      const sampled = biomeByIndex(data?.[0]);
+      const sampled = view.displayBiomes.at(data?.[0]);
       if (!signal.aborted && sampled) mapMenu.updateBiome(sampled[language],sampled.color);
     }).catch(() => {}); // Keep the unknown-biome label when the provider is unavailable.
   }
@@ -692,7 +518,7 @@ function showDetail(marker, point) {
       marker.source,
     );
   } else {
-    const b = biomeByIndex(view.biomeAt(point.x, point.z));
+    const b = view.displayBiomes.at(view.biomeAt(point.x, point.z));
     if (b) lines.push(b[language], b.key);
   }
   $("detail-content").replaceChildren(
@@ -735,17 +561,13 @@ $("random").onclick = () => {
   $("seed").value = BigInt.asIntN(64, values[0]).toString();
   loadWorld();
 };
-$("dimension").onchange = () => {
-  loadWorld({dimension:$("dimension").value});
-};
-$("marker-mode").onchange=()=>loadWorld({markerMode:$("marker-mode").value});
 function resourceFilterChanged(){
   const minimum=Number($("minimum-fluid").value);
   if(!Number.isInteger(minimum)||minimum<0||minimum>429496)return toast('最低产量须为有效的非负整数', 'Minimum output must be an integer from 0 to 429,496.');
   const minY=Number($("ore-min-y").value),maxY=Number($("ore-max-y").value);
   if(!Number.isInteger(minY)||!Number.isInteger(maxY)||minY<0||maxY>255||minY>maxY)return toast('矿脉高度范围须在 0–255 之间，最小值不能大于最大值', 'Ore heights must be integers from 0 to 255, with the minimum at or below the maximum.');
   view.resourceFilter={...view.resourceFilter,text:$("resource-search").value,minimum,id:$("resource-type").value,minY,maxY};view.selected=null;$("detail").hidden=true;view.dirty=true;updateCount();
-  invalidateMarkers();clearTimeout(resourceFilterChanged.timer);
+  viewportScan.invalidate();clearTimeout(resourceFilterChanged.timer);
   resourceFilterChanged.timer=setTimeout(()=>refreshStructures(view.bounds()),200);
 }
 for(const id of ['resource-search','minimum-fluid','resource-type','ore-min-y','ore-max-y'])$(id).oninput=resourceFilterChanged;
@@ -756,8 +578,8 @@ $("goto-form").onsubmit = (e) => {
   if (
     !Number.isSafeInteger(x) ||
     !Number.isSafeInteger(z) ||
-    Math.abs(x) > 29999000 ||
-    Math.abs(z) > 29999000
+    Math.abs(x) > MAP_CENTER_LIMIT ||
+    Math.abs(z) > MAP_CENTER_LIMIT
   )
     return toast("坐标须为 ±29,999,000 范围内的整数", "Coordinates must be integers within ±29,999,000.");
   view.goto(x, z);
@@ -775,29 +597,6 @@ for (const [id, key] of [
     else view.dirty=true;
   };
 $("zoom-in").onclick = () => view.zoom(-1);
-$('gpu-rendering').onchange=()=>{
-  const mode=gpuModeAtLevel($('gpu-rendering').value);setGpuMode(mode);renderGpuLevel();
-  try{writeGpuPreference(localStorage,mode);}catch{}
-};
-function setGpuMode(mode) {
-  gpuComputeState=gpuComputeLevel(mode)?'idle':'off';
-  workerClient.setGpuCompute(gpuComputeLevel(mode));view.setGpuMode(mode);
-}
-$('gpu-rendering').oninput=renderGpuLevel;
-$('gpu-retry').onclick=()=>setGpuMode(gpuModeAtLevel($('gpu-rendering').value));
-$('compute-parallelism').oninput=renderParallelism;
-function applyParallelism() {
-  const level=Number($('compute-parallelism').value),custom=Number($('custom-threads').value);
-  if(level===5&&!$('custom-threads').checkValidity()){$('custom-threads').reportValidity();return;}
-  workerClient.setParallelism(level===5?custom:level);renderParallelism();
-  try{writeParallelismSelection(localStorage,level,custom);}catch{}
-}
-$('compute-parallelism').onchange=applyParallelism;
-$('custom-threads').oninput=renderParallelism;
-$('custom-threads').onchange=applyParallelism;
-$('parallelism-retry').onclick=()=>{workerClient.retryCapacity();view.retryFailedTiles();};
-$('compute-allocation').oninput=()=>{workerClient.setAllocation($('compute-allocation').value);renderAllocation();};
-$('compute-allocation').onchange=()=>{try{writeAllocation(localStorage,$('compute-allocation').value);}catch{}};
 $("zoom-out").onclick = () => view.zoom(1);
 $("home").onclick = () => view.goto(0, 0);
 $('spawn').onclick=async()=>{
@@ -833,20 +632,38 @@ $("retry-map").onclick = async () => {
     if(registryFailed){
       registryRequest=readRegistry();
       descriptors=await registryRequest;
+    }
+    // Keep recovery available if a world change interrupts the worker retry.
+    const errors=await request('retryPacks',descriptors?{descriptors}:{}, {priority:0});
+    let sourceChanged = false;
+    if(descriptors){
+      const resumeSaved=JSON.stringify(currentPreferences())===viewBeforeRegistryRetry;
       installPacks(descriptors);
       registryFailed=false;
       // The environment may assign custom IDs to dimensions absent at startup.
-      let installedConfig=validateConfig(defaults);
+      let installedConfig=validateWorldConfig(defaults);
       try {
-        if(environment.status==='fulfilled'&&environment.value!==undefined)installedConfig=validateConfig(environment.value);
+        if(environment.status==='fulfilled'&&environment.value!==undefined)installedConfig=validateWorldConfig(environment.value);
       }catch(error){toast(error.message);}
-      config=validateConfig({...config,dimensionIds:{...installedConfig.dimensionIds,...config.dimensionIds}});
-      preferencesKey='amidst-view-v1:'+packageIdentity+':'+JSON.stringify(installedConfig);
-      syncOverworldMode();applyColors();applyLanguage();
+      config=validateWorldConfig({...config,dimensionIds:{...installedConfig.dimensionIds,...config.dimensionIds}});
+      const restored=restoreInstalledView(descriptors,installedConfig,resumeSaved);
+      if (restored && startupGenerator) config={...config,overworldGenerator:startupGenerator};
+      syncTileStore();
+      dimensions = withOverworldGenerator(dimensions, installedPacks, config.overworldGenerator);
+      view.setBiomeColors(config.biomeColors);
+      if(restored){
+        $('seed').value=seed;
+        loadWorld({config,dimension});
+      } else {
+        // Native fallback samples and in-progress exports used the old providers.
+        mapExportJob.cancel();
+        sourceChanged = true;
+      }
+      if(!resumeSaved || restored?.migrated || startupGenerator)persistPreferences();
+      syncOverworldControls();applyLanguage();
     }
-    const errors=await request('retryPacks',descriptors?{descriptors}:{}, {priority:0});
     if(errors.length)toast(errors.map(e=>e.id+': '+e.error).join('\n'));
-    view.retryFailedTiles();
+    view.retryFailedTiles({sourceChanged});
     refreshStructures(view.bounds());
   }catch(error){toast(error.message);}finally{$("retry-map").disabled=false;}
 };
@@ -875,287 +692,69 @@ $("language").onclick = () => {
   } catch {}
   applyLanguage();
 };
-function updateConfig() {
-  const separation = Number($("chaos-separation").value);
-  if (
-    !Number.isInteger(separation) ||
-    separation < 256 ||
-    separation > 1000000
-  ) {
-    toast("混沌岛间距须在 256–1,000,000 之间", "Chaos island spacing must be an integer from 256 to 1,000,000.");
-    return;
-  }
-  loadWorld({config:{...config,chaosEnabled:$("chaos").checked,chaosSeparation:separation}});
-}
-$("chaos").onchange = updateConfig;
-$("chaos-separation").onchange = updateConfig;
-$("config-file").onchange = async () => {
-  const file = $("config-file").files[0];
-  if (!file) return;
-  try {
-    if (file.size > 1048576) throw new Error(language === 'zh' ? "配置文件超过 1 MB" : "Configuration file exceeds 1 MB");
-    const nextConfig = validateConfig(JSON.parse(await file.text()));
-    if(loadWorld({config:nextConfig})) toast("已导入环境配置", "Environment configuration imported.");
-  } catch (error) {
-    toast(error.message);
-  } finally {
-    $("config-file").value = "";
-  }
-};
 $("config-download").onclick = () =>
   download("gtnh-environment.json", JSON.stringify(config, null, 2));
-const exportJob=new ExportJob((active,p)=>{
-  for(const format of ['csv','json','journeymap','biomes'])$('export-'+format).disabled=active;
-  $('export-cancel').hidden=!active;$('export-progress').hidden=!active;
-  if(active)$('export-progress').textContent=p.total?`${language==='zh'?'已扫描批次':'Batches scanned'} ${p.scanned}/${p.total}`:(language==='zh'?'准备导出…':'Preparing export…');
-});
-function chosenExportBounds(){return exportBounds($('export-range-mode').value,['minX','minZ','maxX','maxZ'].map(k=>$('export-'+k).value),view.bounds());}
-$('export-range-mode').onchange=()=>{
-  const custom=$('export-range-mode').value==='custom';$('export-coordinates').hidden=!custom;
-  if(custom)for(const [k,v] of Object.entries(view.bounds()))$('export-'+k).value=v;
-};
-$('export-cancel').onclick=()=>exportJob.cancel();
-$('export-dialog').addEventListener('close',()=>exportJob.cancel());
-async function exportView(format) {
-  const limit = Number($("export-limit").value),
-    y = Number($("waypoint-y").value);
-  if (
-    !Number.isInteger(limit) ||
-    limit < 1 ||
-    limit > 10000 ||
-    !Number.isInteger(y) ||
-    y < 0 ||
-    y > 255
-  )
-    return toast("导出数量或高度无效", "Export count must be 1–10,000 and height must be 0–255.");
-  let bounds,controller;
-  try{bounds=chosenExportBounds();controller=exportJob.begin();}catch(error){return toast(error.message);}
-  const revision = worldRevision;
-  const button = $("export-" + format);
-  button.disabled = true;
-  try {
-    const mode=view.markerMode,resourceMode=mode!=="STRUCTURE";
-    const filter={...view.resourceFilter,fluidChunks:$("export-fluid-chunks").value};
-    const excludedKinds=[...view.filtered],isCancelled=()=>controller.signal.aborted||revision!==worldRevision;
-    const exportRequest=(action,q)=>request(action,{...q,excludedKinds},{priority:2,signal:controller.signal});
-    const onBatch=(_,p)=>exportJob.progress(p);
-    const collected = resourceMode ? await collectResourceView(exportRequest, {seed,dimension,bounds,mode,includeTerrainStatus:mode === 'ORES'}, {
-      limit, select:values=>resourcePoints(values,filter,bounds),
-      isCancelled,onBatch,
-    }) : await collectStructureView(exportRequest,{seed,dimension,bounds},{
-      limit,isCancelled,onBatch,select:values=>values.filter(m=>!excludedKinds.includes(m.kind)&&!excludedKinds.includes(markerTypeKey(m))),
-    });
-    const all = resourceMode ? (collected.available ? collected.items : null)
-      : collected.items;
-    if (revision !== worldRevision) throw new Error(language === 'zh' ? "地图已切换，请重新导出" : "The map has changed. Export again.");
-    if(controller.signal.aborted)throw new Error('CANCELLED');
-    if(all===null)throw new Error(language === 'zh' ? '此资源图层尚未接入函数包' : 'No provider is installed for this resource layer');
-    const filtered = all
-        .filter((m) => !excludedKinds.includes(m.kind) && !excludedKinds.includes(markerTypeKey(m)))
-        .sort((a, b) => a.z - b.z || a.x - b.x || a.kind.localeCompare(b.kind)),
-      markers = filtered.slice(0, limit);
-    const terrainWarning = collected.terrainFallback ? oreTerrainWarning(collected.terrainFallback) : '';
-    if (!markers.length) {
-      const empty = language === "zh" ? "当前视野及筛选内没有可导出的标记" : "No markers in the current view and filters";
-      return toast([empty, terrainWarning].filter(Boolean).join(' '));
-    }
-    const context = {
-      seed,
-      dimension,
-      dimensionId: config.dimensionIds[dimension],
-      bounds,
-      config,
-      recordSource: markers.some(m=>m.recordSource==='saved-world')?'mixed':"prediction",
-      markerMode:mode,
-      ...(terrainWarning && {terrainFallback:collected.terrainFallback, terrainWarning}),
-      selectionOrder:'region-scan',
-      ...(resourceMode?{resourceFilter:filter}:{}),
-      truncated: collected?.truncated || filtered.length > limit,
-    };
-    const name = `amidst-${dimension}-${seed}${resourceMode?'-'+mode.toLowerCase():''}`;
-    if (format === "csv")
-      download(name + ".csv", (resourceMode?resourceCsv:csv)(markers, context), "text/csv;charset=utf-8");
-    else if (format === "json")
-      download(
-        name + ".json",
-        JSON.stringify(
-          { schemaVersion: 1, ...context, [resourceMode?'resources':'structures']: markers },
-          null,
-          2,
-        ),
-      );
-    else download(name + ".zip", journeyMap(markers, context, y));
-    toast(
-      `${language === "zh" ? "已导出" : "Exported"} ${markers.length}${context.truncated ? (language === "zh" ? "（达到数量上限）" : " (limit reached)") : ""}${terrainWarning ? " " + terrainWarning : ""}`,
-    );
-  } catch (error) {
-    if (error.message !== "CANCELLED") toast(error.message);
-  } finally {
-    button.disabled = false;
-    exportJob.finish(controller);
-  }
-}
-for (const format of ["csv", "json", "journeymap"])
-  $("export-" + format).onclick = () => exportView(format);
-$("export-biomes").onclick = async () => {
-  let requestedBounds,controller;
-  try{requestedBounds=chosenExportBounds();controller=exportJob.begin();}catch(error){return toast(error.message);}
-  const revision = worldRevision;
-  $("export-biomes").disabled = true;
-  try {
-    const query = biomeExportQuery(requestedBounds, dimension);
-    const {x,z,width,height,step} = query;
-    const bounds = {minX:x,minZ:z,maxX:x+(width-1)*step+1,maxZ:z+(height-1)*step+1};
-    exportJob.progress({scanned:0,total:1});
-    const data = await request("sampleBiomes", {
-      seed,
-      ...query,
-    },{priority:2,signal:controller.signal});
-    if (revision !== worldRevision) throw new Error(language === 'zh' ? "地图已切换，请重新导出" : "The map has changed. Export again.");
-    if(controller.signal.aborted)throw new Error('CANCELLED');
-    if (!data)
-      throw new Error(
-        language === "zh"
-          ? "此维度底图尚未接入"
-          : "Biome map is not available for this dimension",
-      );
-    const palette = [],
-      local = new Map(),
-      indices = [];
-    for (const index of data) {
-      const biome = biomeByIndex(index);
-      if (!biome) throw new Error(language === 'zh' ? "未注册的生物群系" : "Unregistered biome");
-      if (!local.has(biome.key)) {
-        local.set(biome.key, palette.length);
-        palette.push(biome.key);
-      }
-      indices.push(local.get(biome.key));
-    }
-    download(
-      `amidst-${dimension}-${seed}-biomes.json`,
-      JSON.stringify({
-        schemaVersion: 2,
-        seed,
-        dimension,
-        source: "prediction",
-        bounds,
-        requestedBounds,
-        x,
-        z,
-        width,
-        height,
-        step,
-        palette,
-        indices,
-      }),
-    );
-    toast(language === "zh" ? "已导出生物群系" : "Biomes exported");
-  } catch (error) {
-    if (error.message !== "CANCELLED") toast(error.message);
-  } finally {
-    $("export-biomes").disabled = false;
-    exportJob.finish(controller);
-  }
-};
-$("screenshot").onclick = () => {
-  const bounds=view.bounds();
-  const needsMarkers=view.markerMode!=='STRUCTURE'||view.showStructures;
-  const markersReady=loadedBounds && ['minX','minZ','maxX','maxZ'].every(k=>loadedBounds[k]===bounds[k]);
-  if (!view.isFullyLoaded() || (needsMarkers && (!markersReady || !$("progress").hidden)))
-    return toast(
-      language === "zh"
-        ? "地图或标记仍在计算，请稍后保存"
-        : "Map tiles or markers are still loading",
-    );
-  view.draw();
-  const filename=`amidst-${dimension}-${seed}.png`;
-  view.canvas.toBlob((blob) => {
-    if (blob) download(filename, blob);
-  }, "image/png");
-};
-const originalColors = Object.fromEntries(
-  Object.entries(biomes).map(([id, b]) => [id, b.color]),
-);
-function applyColors() {
-  for (const [id, b] of Object.entries(biomes))
-    b.color = config.biomeColors?.[id] || originalColors[id];
-  themeUI?.sync();
-}
-let packageIdentity='native',registryFailed=false;
+const mapExportJob = bindMapExports({$, view, viewportScan, getWorld, getLanguage:()=>language, request, toast});
+let registryFailed=false;
 function installPacks(packs) {
-  packageIdentity=JSON.stringify(packs.map(p=>[p.id,p.environmentId||p.url]));
   for (const pack of packs) {
     try {
-    const registered=registerPackBiomes(pack);
-    installedPacks.push(pack);
-    for (const entry of pack.dimensions) {
-      const d = registerDimension(entry);
-      if (d) {
-        d.map = entry.capabilities.includes("biomes") || d.map;
-        if(entry.capabilities.includes('biomes'))d.biomePreview=entry.biomePreview||'progressive';
-        if(entry.capabilities.includes('biomes') && registered.length){
-          const scoped=registered.filter(b=>b.legacy?.some(a=>a.dimension===d.key));
-          d.biomeKeys=(scoped.length?scoped:registered).map(b=>b.key);
-        }
-        d.structures =
-          entry.capabilities.includes("structures") || d.structures;
-        d.resources=entry.capabilities.includes("resources") || d.resources;
-        if(entry.capabilities.includes("resources") && entry.resourceModes) d.resourceModes=entry.resourceModes;
-        if(entry.resourceOptions)d.resourceOptions=entry.resourceOptions;
-        if(entry.capabilities.includes('spawn'))d.spawn=true;
-        if(entry.structureKinds)d.structureKinds=[...new Set([...(d.structureKinds||[]),...entry.structureKinds])];
-        if (entry.note) d.note = String(entry.note);
-        if (entry.noteEn) d.noteEn = entry.noteEn;
-        if (entry.uniformBiome) d.uniformBiome = entry.uniformBiome;
-      }
-    }
-    for (const b of registered) {
-      biomes[b.key] = b;
-      originalColors[b.key] = b.color;
-    }
+      // Match the worker's palette indices even when a dimension descriptor fails.
+      const registered = registerPackBiomes(pack);
+      for (const b of registered) biomes[b.key] = b;
+      dimensions = withPackDimensions(dimensions, pack);
+      installedPacks.push(pack);
     }catch(error){toast(pack.id+': '+error.message);}
   }
 }
-const [registered,environment]=await startupData;
+// Apply device preferences before users can edit the controls while packs are loading.
+diskCachePreference.onChange = syncTileStore;
+computeControls.restore();
+const [registered,environment,buildInfo]=await startupData;
 if(registered.status==='fulfilled')installPacks(registered.value);
 else {registryFailed=true;toast(registered.reason.message);}
 try {
   if(environment.status==='rejected')throw environment.reason;
   if (environment.value!==undefined) {
-    config = validateConfig(environment.value);
+    config = validateWorldConfig(environment.value);
     $("chaos").checked = config.chaosEnabled;
     $("chaos-separation").value = config.chaosSeparation;
-    applyColors();
   }
 } catch (error) {
   toast(error.message);
 }
-preferencesKey='amidst-view-v1:'+packageIdentity+':'+JSON.stringify(config);
-let migratedView = false;
-try{
-  const dimensionKeys = dimensions.map(d=>d.key);
-  let p=readPreferences(localStorage,preferencesKey,dimensionKeys);
-  if (!p && installedPacks.some(pack => pack.id === 'rwg2-smooth-2.0.9')) {
-    // The previous release keyed views by its registry and its older default generator.
-    const previousRegistry = installedPacks.filter(pack => pack.id !== 'rwg2-smooth-2.0.9')
-      .map(pack => [pack.id, pack.environmentId || pack.url]);
-    const previousConfig = {...config, overworldGenerator:environment.value?.overworldGenerator ?? 'rwg2-smooth'};
-    const previousKey = 'amidst-view-v1:'+JSON.stringify(previousRegistry)+':'+JSON.stringify(previousConfig);
-    p = readPreferences(localStorage, previousKey, dimensionKeys);
-    migratedView = !!p;
-  }
-  if(p){
-    seed=p.seed;dimension=p.dimension;config=p.config;view.markerMode=p.markerMode;view.x=p.x;view.z=p.z;view.level=p.level;view.scale=view.targetScale=.25*2**(-p.level/8);
+function restoreInstalledView(packs,installedConfig,restore=true) {
+  tileStorage = installedPacks.length===packs.length && tileStorageForInstallation({
+    directory:new URL('./',import.meta.url).pathname,build:buildInfo.value,packs,
+    palette:biomeRegistry.indices.map(b=>b.key),
+  }) || null;
+  const store=viewPreferenceStore({directory:new URL('./',document.baseURI).pathname,build:buildInfo.value,
+    packs,config:installedConfig,previousGenerator:environment.value?.overworldGenerator});
+  preferencesKey=store.key;
+  if(!restore)return null;
+  try{
+    const restored=store.read(localStorage,dimensions.map(d=>d.key),validateWorldConfig);
+    if(!restored)return null;
+    const p=restored.value;
+    seed=p.seed;dimension=p.dimension;config=p.config;view.markerMode=p.markerMode;
+    view.restorePosition(p);
     view.filtered=restoreStructureFilters(p.filtered);view.resourceFilter=p.resourceFilter;Object.assign(view,p.flags);
     view.biomeSelection=new BiomeSelection(p.biomeSelection);
     for(const [id,key] of [['show-biomes','showBiomes'],['show-structures','showStructures'],['show-grid','grid'],['inertia','inertia'],['smooth','smooth']])$(id).checked=view[key];
     for(const [id,key] of [['resource-search','text'],['minimum-fluid','minimum'],['ore-min-y','minY'],['ore-max-y','maxY']])$(id).value=p.resourceFilter[key];
-  }
-}catch{}
+    return restored;
+  }catch{return null;}
+}
+const restoredView=registryFailed?null:restoreInstalledView(registered.value,config);
+// Older custom deployments without environment.json used the built-in defaults
+// as their preference identity. Fill pack IDs after looking up that view.
+if (!restoredView) config = validateWorldConfig(config);
 if (startupGenerator) config = {...config, overworldGenerator: startupGenerator};
+syncTileStore();
 $('ore-terrain-check').addEventListener('change', () => {
   view.verification?.reset();
   config = {...config, oreTerrainCheck: $('ore-terrain-check').checked};
+  syncTileStore();
   if (supportsOreTerrain(dimension, config) && view.markerMode === 'ORES') {
     view.terrainFallback = null;
     resourceStatus();
@@ -1165,23 +764,19 @@ $('ore-terrain-check').addEventListener('change', () => {
   }
   savePreferences();
 });
-for (const id of overworldSelectIds) $(id).onchange = () => {
-  if (loadWorld({config: {...config, overworldGenerator: $(id).value}})) savePreferences();
-};
-syncOverworldMode();
+bindGeneratorSelectors();
+syncOverworldControls();
+dimensions = withOverworldGenerator(dimensions, installedPacks, config.overworldGenerator);
+view.setBiomeColors(config.biomeColors);
 $('seed').value=seed;$('marker-mode').value=view.markerMode;$('chaos').checked=config.chaosEnabled;$('chaos-separation').value=config.chaosSeparation;
 themeUI=createThemeUI({view,getState:()=>({dimensions,dimension,language,overworldGenerator:config.overworldGenerator}),onResourceChange:resourceFilterChanged,onBiomeChange:savePreferences,toast});
-applyColors();applyLanguage();
+applyLanguage();
 view.setWorld(seed, dimension);
-let gpuMode='off';try{gpuMode=readGpuPreference(localStorage);}catch{}
-const parallelism=readParallelismSelection();
-$('compute-parallelism').value=parallelism.level;$('custom-threads').value=parallelism.custom;
-let allocation=0;try{allocation=readAllocation(localStorage);}catch{}
-$('compute-allocation').value=allocation;workerClient.setAllocation(allocation);renderAllocation();
-workerClient.setParallelism(parallelism.threads);renderParallelism();
-$('gpu-rendering').value=gpuLevelForMode(gpuMode);setGpuMode(gpuMode);renderGpuLevel();
 preferencesReady=true;
-if (startupGenerator || migratedView) persistPreferences();
+// If the user changes the active view during a registry outage, keep those
+// edits when retrying. Otherwise restore the identified environment normally.
+const viewBeforeRegistryRetry=registryFailed?JSON.stringify(currentPreferences()):null;
+if (startupGenerator || restoredView?.migrated) persistPreferences();
 observePageLifecycle({
   suspend:()=>{workerClient.setPaused(true);view.setSuspended(true);persistPreferences();},
   resume:()=>{view.setSuspended(false);workerClient.setPaused(false);},
@@ -1189,21 +784,34 @@ observePageLifecycle({
 document.addEventListener('change',savePreferences);document.addEventListener('input',savePreferences);document.addEventListener('submit',savePreferences);window.addEventListener('pagehide',persistPreferences);
 function renderColorEditor(){
   const current=$('color-biome').value;
-  $('color-biome').replaceChildren(...Object.values(biomes).map(b=>new Option(b[language]+' · '+b.key,b.key)));
-  if(biomes[current])$('color-biome').value=current;
-  $('biome-color').value=biomes[$('color-biome').value]?.color||'#000000';
+  $('color-biome').replaceChildren(...view.displayBiomes.indices.map(b=>new Option(b[language]+' · '+b.key,b.key)));
+  if(view.displayBiomes.get(current))$('color-biome').value=current;
+  $('biome-color').value=view.displayBiomes.get($('color-biome').value)?.color||'#000000';
 }
-$('color-biome').onchange=()=>{$('biome-color').value=biomes[$('color-biome').value].color;};
+// The legacy editor is hidden and inert. Only populate it if it receives focus.
+$('color-biome').onfocus=renderColorEditor;
+$('color-biome').onchange=()=>{$('biome-color').value=view.displayBiomes.get($('color-biome').value).color;};
+function applyEditorColors(biomeColors) {
+  config={...config,biomeColors};
+  view.setBiomeColors(biomeColors);
+  worldText();
+  savePreferences();
+}
 $('biome-color').onchange=()=>{
-  const key=$('color-biome').value;config={...config,biomeColors:{...config.biomeColors,[key]:$('biome-color').value}};applyColors();view.recolorTiles();savePreferences();
+  const key=$('color-biome').value;
+  if (key) applyEditorColors({...config.biomeColors,[key]:$('biome-color').value});
 };
 $('reset-color').onclick=()=>{
-  const key=$('color-biome').value;if(config.biomeColors)delete config.biomeColors[key];applyColors();view.recolorTiles();renderColorEditor();savePreferences();
+  const key=$('color-biome').value;
+  if (!key) return;
+  const colors={...config.biomeColors};
+  delete colors[key];
+  applyEditorColors(colors);
+  renderColorEditor();
 };
-renderColorEditor();
 try{
-  const response=await fetch(new URL('./build-info.json',import.meta.url));
-  if(response.ok){const info=await response.json();const label=info.type==='calibrated-static'?'完整校准包':info.type==='private-calibrated'?'本地校准包':'基础静态包';$('package-info').textContent=`${info.environment} · ${label}${info.environmentId?' · '+info.environmentId.slice(0,12):''}`;}
+  const info=buildInfo.value;
+  if(info){const label=info.type==='calibrated-static'?'完整校准包':info.type==='private-calibrated'?'本地校准包':'基础静态包';$('package-info').textContent=`${info.environment} · ${label}${info.environmentId?' · '+info.environmentId.slice(0,12):''}`;}
 }catch{}
 if (document.modelContext?.registerTool) {
   const lifecycle = new AbortController();
@@ -1232,8 +840,8 @@ if (document.modelContext?.registerTool) {
       inputSchema: {
         type: "object",
         properties: {
-          x: { type: "integer", minimum: -29999000, maximum: 29999000 },
-          z: { type: "integer", minimum: -29999000, maximum: 29999000 },
+          x: { type: "integer", minimum: -MAP_CENTER_LIMIT, maximum: MAP_CENTER_LIMIT },
+          z: { type: "integer", minimum: -MAP_CENTER_LIMIT, maximum: MAP_CENTER_LIMIT },
         },
         required: ["x", "z"],
         additionalProperties: false,
@@ -1244,8 +852,8 @@ if (document.modelContext?.registerTool) {
           !input ||
           !Number.isSafeInteger(input.x) ||
           !Number.isSafeInteger(input.z) ||
-          Math.abs(input.x) > 29999000 ||
-          Math.abs(input.z) > 29999000
+          Math.abs(input.x) > MAP_CENTER_LIMIT ||
+          Math.abs(input.z) > MAP_CENTER_LIMIT
         )
           throw new Error("Invalid coordinates");
         view.goto(input.x, input.z);

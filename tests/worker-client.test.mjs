@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { WorkerClient } from "../dist/engine/worker-client.js";
 import { biomeRegistry } from "../dist/engine/catalog.js";
+import { packOreDisplay } from "../dist/engine/ore-display.js";
 function fixture() {
   const worker = {
     messages: [],
@@ -19,6 +20,30 @@ function fixture() {
   });
   return { worker, client, creations: () => creations };
 }
+test('ore replies retain display variants, optional fields and terrain status across the worker boundary',async()=>{
+  const {worker,client}=fixture();
+  const base={id:'same',name:'ore',color:'#efefef',icon:'iVBORw0KGgoA',display:'custom',x:0};
+  const rows=[base,{...base,x:1},{...base,x:2,icon:'iVBORw0KGgoB'},{...base,x:3,materials:undefined}];
+  for (const result of [rows,{items:rows,terrainFallback:'test'}]) {
+    const packed=packOreDisplay(result);
+    assert.equal(packed.oreDisplays.length,3);
+    const response=client.request('predictResources',{mode:'ORES'});
+    const message=worker.messages.at(-1);
+    assert.equal(message.oreDisplayProtocol,1);
+    worker.onmessage({data:{...message,...structuredClone(packed)}});
+    assert.deepEqual(await response,result);
+  }
+  for (const result of [null,[],[base],{items:null},{basis:'seed',options:[null,base]},[{...base,materials:[]},base]])
+    assert.equal(packOreDisplay(result),undefined);
+  for (const query of [{mode:'FLUID'},{mode:'ORES',verifyPoint:true}]) {
+    const response=client.request('predictResources',query);
+    const message=worker.messages.at(-1);
+    assert.equal(message.oreDisplayProtocol,undefined);
+    worker.onmessage({data:{...message,result:null}});
+    assert.equal(await response,null);
+  }
+  client.close();
+});
 test("switching worlds keeps one worker and discards delayed responses", async () => {
   const { client, worker, creations } = fixture();
   const old = client.request("predictStructures", { dimension: "moon" });

@@ -58,6 +58,18 @@ test('startup failures replace the spinner and recovery can finish normally', ()
   assert.equal(panel.hidden, true);
 });
 
+test('registry retry remains available when native tiles finish and no marker query failed', () => {
+  const {state,report} = setup(), retry = {};
+  state.$ = id => id === 'retry-map' ? retry : {};
+  state.preferencesReady = true;
+  state.registryFailed = true;
+  report({remaining:0});
+  assert.equal(retry.hidden,false);
+  state.registryFailed = false;
+  report({remaining:0});
+  assert.equal(retry.hidden,true);
+});
+
 test('a frozen, disabled or unavailable terrain layer does not keep showing a loading message', () => {
   for (const view of [{frozen:true}, {showBiomes:false}, {backgroundColor:'#737b83'}]) {
     const {state, panel, report} = setup();
@@ -66,4 +78,21 @@ test('a frozen, disabled or unavailable terrain layer does not keep showing a lo
     report({total:0, remaining:0});
     assert.equal(panel.hidden, true);
   }
+});
+
+test('hiding structures hides their error while tile and resource errors retain their retry action', () => {
+  const {state,report} = setup();
+  const retry = {}, error = {};
+  state.$ = id => id === 'retry-map' ? retry : id === 'marker-error' ? error : {};
+  Object.assign(state.view,{markerMode:'STRUCTURE',showStructures:false,markerError:'Structure scan failed'});
+  report({remaining:0});
+  assert.equal(error.hidden,true);
+  assert.equal(retry.hidden,true);
+  report({failed:1});
+  assert.equal(retry.hidden,false);
+  Object.assign(state.view,{markerMode:'ORES',markerError:'Ore scan failed'});
+  report({remaining:0});
+  assert.equal(error.hidden,false);
+  assert.equal(error.textContent,'Ore scan failed');
+  assert.equal(retry.hidden,false);
 });

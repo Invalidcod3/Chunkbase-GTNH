@@ -1,15 +1,31 @@
 import {WorkerClient} from './worker-client.js';
-import {deviceHints} from '../device-budget.js';
+import {deviceBudget,deviceHints} from '../device-budget.js';
 import {normalizeParallelism,parallelismBudget} from '../gpu-settings.js';
 import {normalizeAllocation,refinementWorkers,nextAllocatedWork} from '../compute-allocation.js';
+
+const scanWorkerLimit=2;
+function taskAffinity(action,query) {
+  if(action==='predictResources')return 'resources';
+  if(action==='predictSpawn')return 'spawn';
+  if(action!=='predictStructures')return;
+  if(query.verifyStructure)return 'verification';
+  if(query.structureGroup==='dungeons')return 'dungeons';
+  if(query.dimension==='overworld'&&!query.structureGroup){
+    // An ungrouped export can run the cave scan; ordinary visible structures can also call predictSpawn.
+    if(!query.excludedKinds?.includes('VANILLA_SPAWNER_DUNGEON'))return 'dungeons';
+    if(!query.excludedKinds?.includes('WORLD_SPAWN'))return 'spawn';
+  }
+}
 
 // Each client has its own Worker/module graph, Java state and existing caches.
 // Workers serialize their own requests; never parallelize one mutable engine.
 export class ComputePool {
   constructor(createClient,{getHints=deviceHints,now=()=>performance.now(),idleTimeoutMs=60000,getRegistry}={}) {
-    createClient??=({primary})=>new WorkerClient(undefined,{startupTimeoutMs:primary?0:15000,waitForReady:true,getRegistry});
+    createClient??=({primary})=>new WorkerClient(undefined,{primary,startupTimeoutMs:primary?0:15000,waitForReady:true,getRegistry});
     if(!Number.isFinite(idleTimeoutMs)||idleTimeoutMs<1000)throw Error('Invalid idle worker timeout');
     this.idleTimeoutMs=idleTimeoutMs;this.idleSince=new WeakMap();
+    this.warmTasks=new WeakMap();
+    this.releasePrimaryWhenIdle=deviceBudget(getHints()).compactMemory;
     this.allocation=0;
     Object.assign(this,{createClient,getHints,now,clients:[],states:new Map(),queue:[],jobs:new Set(),running:new Map(),costs:new Map(),startupMs:0,parallelism:1,computeLevel:0,epoch:0,adaptiveLimit:Infinity,reason:null,handledFailures:new WeakSet()});
     this.addClient();
@@ -18,6 +34,7 @@ export class ComputePool {
   addClient() {
     // Slow pack loading must not destroy the only engine. Auxiliary startup
     // still has a deadline, since healthy workers can take over its work.
+    this.sleeping=false;
     const started=this.now(),client=this.createClient({primary:!this.clients.some(c=>!c.failure&&!c.closed)});this.clients.push(client);
     client.onGpuComputeStatus=state=>{
       if(!this.clients.includes(client))return;
@@ -34,7 +51,7 @@ export class ComputePool {
   reportCapacity() {
     if(this.closed)return;
     const healthy=this.clients.filter(c=>!c.failure&&!c.closed),budget=parallelismBudget(this.getHints());
-    this.onParallelismStatus?.({requested:this.parallelism,effective:this.effectiveParallelism,
+    this.onParallelismStatus?.({requested:this.parallelism,effective:this.effectiveParallelism,sleeping:!!this.sleeping,
       started:healthy.length,ready:healthy.filter(c=>c.isReady!==false).length,
       draining:Math.max(0,healthy.length-this.effectiveParallelism),
       allocation:this.allocation,refinement:refinementWorkers(Math.max(1,Math.min(healthy.filter(c=>c.isReady!==false).length,this.effectiveParallelism)),this.allocation),
@@ -95,21 +112,28 @@ export class ComputePool {
   scheduleIdleTrim() {
     clearTimeout(this.idleTimer);
     if(this.closed)return;
-    const idle=this.clients.slice(1).filter(c=>c.isReady!==false&&!c.pending.size&&!this.running.has(c)&&this.idleSince.has(c));
+    const idle=this.clients.filter(c=>!c.failure&&c.isReady!==false&&!c.pending.size&&!this.running.has(c)&&this.idleSince.has(c));
     if(!idle.length)return;
-    const delay=Math.max(1000,Math.min(...idle.map(c=>this.idleTimeoutMs-(this.now()-this.idleSince.get(c)))));
+    const deadlines=idle.filter(c=>c!==this.clients[0]).map(c=>this.idleSince.get(c)+this.idleTimeoutMs);
+    if(this.releasePrimaryWhenIdle && idle.length===this.clients.length && (this.paused || !this.queue.some(job=>!job.done)))
+      deadlines.push(Math.max(...idle.map(c=>this.idleSince.get(c)))+this.idleTimeoutMs);
+    if(!deadlines.length)return;
+    const delay=Math.max(1000,Math.min(...deadlines)-this.now());
     this.idleTimer=setTimeout(()=>this.trimIdleWorkers(),delay);this.idleTimer.unref?.();
   }
   trimIdleWorkers() {
-    // Keep the primary module graph and its warm caches. Idle auxiliary graphs
-    // can be recreated on demand without changing the user's requested limit.
-    if(this.paused||!this.queue.some(job=>!job.done))this.clients=this.clients.filter((c,index)=>{
-      if(index&&!c.pending.size&&!this.running.has(c)&&(this.paused||
-        (c.isReady!==false&&this.idleSince.has(c)&&this.now()-this.idleSince.get(c)>=this.idleTimeoutMs))){
-        this.states.delete(c);c.close();return false;
-      }
-      return true;
-    });
+    if(this.paused||!this.queue.some(job=>!job.done)){
+      const expired=c=>this.idleSince.has(c)&&this.now()-this.idleSince.get(c)>=this.idleTimeoutMs;
+      const sleep=this.releasePrimaryWhenIdle && this.clients.length>0 && this.clients.every(c=>
+        !c.failure && c.isReady!==false && !c.pending.size && !this.running.has(c) && expired(c));
+      this.clients=this.clients.filter((c,index)=>{
+        if(sleep || (index&&!c.pending.size&&!this.running.has(c)&&(this.paused||(c.isReady!==false&&expired(c))))){
+          this.states.delete(c);c.close();return false;
+        }
+        return true;
+      });
+      if(sleep)this.sleeping=true;
+    }
     this.reportStatus();this.scheduleIdleTrim();
   }
   setGpuCompute(value) {
@@ -118,9 +142,9 @@ export class ComputePool {
       try{c.setGpuCompute(this.computeLevel);}catch(error){c.fail(error);}}
     this.reportStatus();
   }
-  reset() {
+  reset(options) {
     this.epoch++;for(const job of this.jobs)this.finish(job,new Error('CANCELLED'));
-    this.queue=[];for(const c of this.clients)c.reset();this.retire();this.reportCapacity();
+    this.queue=[];for(const c of this.clients)c.reset(options);this.retire();this.reportCapacity();
   }
   async request(action,query,options={}) {
     if(this.closed)throw new Error('CANCELLED');
@@ -133,12 +157,19 @@ export class ComputePool {
       try {
         const results=await Promise.all(clients.map(c=>c.request(action,query,options)));
         return [...new Map(results.flat().map(e=>[e.id,e])).values()];
-      } finally {this.retire();this.reportCapacity();this.pump();}
+      } finally {
+        for(const c of clients)if(!c.pending.size&&!this.running.has(c))this.idleSince.set(c,this.now());
+        this.retire();this.reportCapacity();this.pump();this.scheduleIdleTrim();
+      }
     }
     const key=[action,query.seed,query.dimension,Math.floor((query.x??query.bounds?.minX??0)/512),Math.floor((query.z??query.bounds?.minZ??0)/512)].join('/');
     let hash=0;for(const c of key)hash=(Math.imul(hash,31)+c.charCodeAt(0))>>>0;
     return new Promise((resolve,reject)=>{
       const job={action,query,options,hash,epoch:this.epoch,resolve,reject,priority:[0,1,2].includes(options.priority)?options.priority:2};
+      job.affinity=taskAffinity(action,query);
+      job.interactive=action==='predictSpawn'||(action==='predictStructures'&&!!query.verifyStructure)
+        ||(action==='predictResources'&&!!query.verifyPoint);
+      job.scan=!job.interactive&&(job.affinity==='resources'||job.affinity==='dungeons');
       job.workClass=action==='sampleBiomes'&&options.workClass==='refine'?'refine':'coverage';
       job.abort=()=>{this.finish(job,new Error('CANCELLED'));this.pump();};
       options.signal?.addEventListener('abort',job.abort,{once:true});
@@ -150,9 +181,9 @@ export class ComputePool {
     job.done=true;this.jobs.delete(job);job.options.signal?.removeEventListener('abort',job.abort);
     if(error)job.reject(error);else job.resolve(result);
   }
-  worthStarting(readyCount) {
+  worthStarting(readyCount,jobs=this.queue) {
     let work=0;
-    for(const job of this.queue) {
+    for(const job of jobs) {
       const cost=this.costs.get(this.costKey(job));
       if(cost===undefined)return true; // Permit gradual discovery for a new workload.
       work+=cost*Math.max(1,Math.min(1024,Number(job.options.remainingBlocks)||1));
@@ -169,30 +200,40 @@ export class ComputePool {
     this.pumping=true;
     try {
       this.queue=this.queue.filter(job=>!job.done).sort((a,b)=>a.priority-b.priority);
+      if (this.sleeping && this.queue.length) {
+        try {this.addClient();this.reportStatus();} catch {this.constrain('startup');}
+      }
       while(this.queue.length) {
         const candidates=this.clients.filter(c=>!c.failure&&!c.closed).slice(0,this.effectiveParallelism);
         if(!candidates.length){for(const job of this.queue)this.finish(job,new Error('没有可用的计算线程，请刷新页面'));this.queue=[];break;}
-        const idle=candidates.filter(c=>c.isReady!==false&&!c.pending.size&&!this.running.has(c));
+        const ready=candidates.filter(c=>c.isReady!==false);
+        const idle=ready.filter(c=>!c.pending.size&&!this.running.has(c));
+        // Serial viewport batches reuse a primary and, under contention, one helper.
+        const scanIdle=ready.slice(0,scanWorkerLimit).filter(c=>idle.includes(c));
         const active=[...this.running.values()];
         const terrainBusy=this.mapLoading||active.some(job=>job.action==='sampleBiomes')||this.queue.some(job=>job.action==='sampleBiomes');
         const structureLimit=terrainBusy?1:Math.min(4,this.effectiveParallelism);
         const structures=active.filter(job=>job.options.viewportStructure&&job.query.structureGroup!=='seed').length;
-        const eligible=this.queue.filter(job=>!(this.refinementHolds?.size&&job.workClass==='refine')
+        const eligible=this.queue.filter(job=>(!job.scan||scanIdle.length||candidates.length<scanWorkerLimit)
+          &&!(this.refinementHolds?.size&&job.workClass==='refine')
           &&(!job.options.viewportStructure||job.query.structureGroup==='seed'||structures<structureLimit));
         if(!eligible.length)break;
         if(idle.length) {
           // A clicked navigation action should not wait for every visible terrain tile.
           // Finish the active replay first, preserving its mutable state and caches.
-          const navigation=eligible.findIndex(job=>job.action==='predictSpawn');
+          const navigation=eligible.findIndex(job=>job.interactive);
           const seed=eligible.findIndex(job=>job.query.structureGroup==='seed'&&job.priority===0);
           // At one worker, alternate full structure checks and terrain batches;
           // a persistent high-priority structure queue must not starve refinement.
           const terrain=this.effectiveParallelism===1&&terrainBusy&&this.lastViewportWork==='structure'
             ?eligible.findIndex(job=>job.action==='sampleBiomes'):-1;
-          const selected=navigation>=0?navigation:seed>=0?seed:terrain>=0?terrain:nextAllocatedWork(eligible,active,Math.max(1,candidates.filter(c=>c.isReady!==false).length),this.allocation);
+          const selected=navigation>=0?navigation:seed>=0?seed:terrain>=0?terrain:nextAllocatedWork(eligible,active,Math.max(1,ready.length),this.allocation);
           const index=this.queue.indexOf(eligible[selected]);
-          const [job]=this.queue.splice(index,1),preferred=candidates[job.hash%candidates.length];
-          const client=idle.includes(preferred)?preferred:idle[0];
+          const [job]=this.queue.splice(index,1);
+          const available=job.scan?scanIdle:idle;
+          const preferred=job.affinity ? available.find(c=>this.warmTasks.get(c)?.has(job.affinity))
+            : candidates[job.hash%candidates.length];
+          const client=available.includes(preferred)?preferred:available[0];
           this.idleSince.delete(client);
           if(job.options.viewportStructure)this.lastViewportWork='structure';
           else if(job.action==='sampleBiomes')this.lastViewportWork='terrain';
@@ -200,7 +241,8 @@ export class ComputePool {
         }
         // Keep unassigned work here: a ready worker can take it immediately,
         // instead of waiting behind another worker's initialization or job.
-        if(candidates.length<this.effectiveParallelism&&candidates.every(c=>c.isReady!==false)&&this.worthStarting(candidates.length)) {
+        if(candidates.length<this.effectiveParallelism&&ready.length===candidates.length&&
+            (eligible.some(job=>job.interactive)||this.worthStarting(candidates.length,eligible))) {
           try{this.addClient();this.reportCapacity();continue;}
           catch{this.constrain('startup');}
         }
@@ -213,6 +255,14 @@ export class ComputePool {
     try {
       const result=await client.request(job.action,job.query,job.options);
       if(!job.done) {
+        if(job.affinity) {
+          let warm=this.warmTasks.get(client);
+          if(!warm)this.warmTasks.set(client,warm=new Set());
+          warm.add(job.affinity);
+          // A full overworld batch may have run both cave and spawn replay.
+          if(job.affinity==='dungeons'&&!job.query.structureGroup&&!job.query.excludedKinds?.includes('WORLD_SPAWN'))
+            warm.add('spawn');
+        }
         const key=this.costKey(job),elapsed=Math.max(0,this.now()-started),previous=this.costs.get(key);
         this.costs.set(key,previous===undefined?elapsed:(previous+elapsed)/2);
         if(this.costs.size>256)this.costs.delete(this.costs.keys().next().value);
