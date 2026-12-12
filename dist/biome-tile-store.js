@@ -4,8 +4,8 @@ import {overworldGenerator} from './engine/overworld.js';
 // Each record holds at most a 128 x 128 R16 tile. The bound is shared by all
 // worlds, tabs and deployments using this database on the same origin.
 const databaseName = 'chunkbasenh-biome-tiles-v1';
-const maxTiles = 1024;
-let connection, pendingWrites = 0;
+const maxTiles = 1024, readTimeoutMs = 1200;
+let connection, pendingWrites = 0, stalledRead;
 
 function database() {
   if (connection) return connection;
@@ -25,7 +25,7 @@ function database() {
   });
   // All tiles share one deadline. A later success enables subsequent reads and writes.
   const available = new Promise(resolve => {
-    const timer = setTimeout(()=>resolve(null),1200);
+    const timer = setTimeout(()=>resolve(null),readTimeoutMs);
     ready.then(db=>{
       clearTimeout(timer);
       connection.available = ready;
@@ -61,6 +61,7 @@ export function tileStorageForInstallation({directory,build,packs,palette}) {
     const dimensionId = config.dimensionIds?.[dimension] ?? null;
     const generator = dimension==='overworld' ? overworldGenerator(config) : null;
     const scope = identity.then(id=>id && fingerprint([id,seed,dimension,dimensionId,generator])).catch(()=>null);
+    const readers = new Set();
     let clearing;
     return {
       clear() {
@@ -75,21 +76,56 @@ export function tileStorageForInstallation({directory,build,packs,palette}) {
           });
         }).catch(()=>{});
       },
-      async read(tileKey,length) {
-        try {
-          const id = await scope, db = id && await database().available;
-          if (!db) return null;
+      cancelReads() {
+        for (const cancel of readers) cancel();
+      },
+      async read(tileKey,length,signal) {
+        if (signal?.aborted || stalledRead) return null;
+        let tx, done = false;
+        async function lookup() {
+          const id = await scope;
+          if (!id || done) return null;
+          const db = await database().available;
+          if (!db || done) return null;
           if (clearing) await clearing;
-          return await new Promise(resolve => {
-            const tx = db.transaction('tiles'), req = tx.objectStore('tiles').get([id,tileKey]);
-            req.onsuccess = () => {
-              const record = req.result;
-              resolve(record?.data instanceof Uint16Array && record.data.length===length &&
-                Number.isInteger(record.checksum) && sampleChecksum(record.data,paletteLength)===record.checksum ? record.data : null);
-            };
-            tx.onabort = req.onerror = () => resolve(null);
+          if (done) return null;
+          const record = await new Promise((resolve,reject) => {
+            tx = db.transaction('tiles');
+            const req = tx.objectStore('tiles').get([id,tileKey]);
+            tx.oncomplete = () => resolve(req.result);
+            tx.onabort = req.onerror = () => reject(tx.error);
           });
-        } catch { return null; }
+          return !done && record?.data instanceof Uint16Array && record.data.length===length &&
+            Number.isInteger(record.checksum) && sampleChecksum(record.data,paletteLength)===record.checksum ? record.data : null;
+        }
+        // One deadline covers hashing, opening, clearing and the read transaction.
+        // A blocked writer affects all tiles. Skip further waits until a late
+        // lookup settles, but never use its result after live sampling starts.
+        const pending = lookup().catch(()=>null);
+        return new Promise(resolve => {
+          function finish(data) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            signal?.removeEventListener('abort',cancel);
+            readers.delete(cancel);
+            resolve(data);
+          }
+          function cancel() {
+            finish(null);
+            try { tx?.abort(); } catch { /* Already completed. */ }
+          }
+          const timer = setTimeout(()=>{
+            stalledRead ??= pending;
+            finish(null);
+          },readTimeoutMs);
+          readers.add(cancel);
+          signal?.addEventListener('abort',cancel,{once:true});
+          pending.then(data=>{
+            if (stalledRead===pending) stalledRead = undefined;
+            finish(data);
+          });
+        });
       },
       async write(tileKey,data) {
         if (!(data instanceof Uint16Array) || data.length>128*128 || !data.length || pendingWrites>=8) return;

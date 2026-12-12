@@ -35,7 +35,7 @@ import {bindComputeControls} from './compute-controls.js';
 import {readSavedSpawn,matchingSavedSpawn} from './saved-spawn.js';
 import {requestMapData} from './map-request.js';
 import {bindMapExports} from './map-exports.js';
-import {viewPreferenceStore,writePreferences} from './preferences.js';
+import {readInstallationSettings,viewPreferenceStore,writePreferences} from './preferences.js';
 import {recentViews,rememberView} from './view-history.js';
 import {tileStorageForInstallation} from './biome-tile-store.js';
 const $ = (id) => document.getElementById(id);
@@ -53,7 +53,7 @@ let config = structuredClone(defaults),
   regionWorldRevision = 0,
   resourcesTruncated = false,
   structuresTruncated = false;
-let preferencesReady=false,preferencesKey='';
+let preferencesReady=false,preferencesKey='',importedConfig=false;
 let tileStorage, historyOptions = [];
 function syncTileStore() {
   view.tileStore = diskCachePreference.enabled ? tileStorage?.(seed,dimension,config) : null;
@@ -72,6 +72,7 @@ function persistPreferences(){
 }
 function currentPreferences(){
   return {seed,dimension,markerMode:view.markerMode,x:view.x,z:view.z,level:view.level,
+    ...(importedConfig && {importedConfig:true}),
     filtered:[...view.filtered],biomeSelection:view.biomeSelection,
     resourceFilter:{id:'',minY:0,maxY:255,...view.resourceFilter},
     flags:Object.fromEntries(['showBiomes','showStructures','grid','inertia','smooth'].map(k=>[k,view[k]])),config};
@@ -83,11 +84,8 @@ function toast(message, english) {
   toast.timer = setTimeout(() => ($("toast").hidden = true), 5000);
 }
 let registryRequest=readRegistry();
-const environmentRequest=fetch(new URL("./environment.json",import.meta.url))
-  .then(response=>response.ok?response.json():undefined);
-const buildInfoRequest=fetch(new URL('./build-info.json',import.meta.url))
-  .then(response=>response.ok?response.json():undefined);
-const startupData=Promise.allSettled([registryRequest,environmentRequest,buildInfoRequest]);
+const settingsRequest=readInstallationSettings();
+const registryResult=registryRequest.then(packs=>({packs}),error=>({error}));
 const workerClient = new ComputePool(undefined,{getRegistry:()=>registryRequest});
 const structureRegions=createStructureRegionCache();
 const resourceRegions=createResourceRegionCache();
@@ -105,6 +103,7 @@ const viewportScan = createViewportScan({
 });
 let savedSpawn=null,spawnImportRevision=0;
 function request(action, query, options) {
+  if(!preferencesReady && action!=='retryPacks')return Promise.reject(Error('CANCELLED'));
   return requestMapData(action, query, options, {
     config, view, savedSpawn, workerClient, regionWorldRevision, structureRegions, resourceRegions,
   });
@@ -145,6 +144,10 @@ const view = new MapView($("map-canvas"), {
     if (error.message !== "CANCELLED") toast(error.message);
   },
 });
+// Keep the worker and UI loading, but never sample the constructor's placeholder world.
+view.setSuspended(true);
+const pendingControls=['seed-form','dimension-menu','layer-menu','map-canvas','goto-form','filter-panel','ore-terrain-setting','config-file','config-download'];
+for(const id of pendingControls)$(id).inert=true;
 view.verification=createVerificationPanel($('verification-panel'),view,{
   request,copy:copyMapText,getWorld:()=>({seed,dimension,config}),getLanguage:()=>language,markerName,markerIcon,
 });
@@ -286,6 +289,7 @@ const {loadWorld, bindGeneratorSelectors, syncOverworldControls} = createWorldCo
     if (world.config.overworldGenerator !== config.overworldGenerator)
       dimensions = withOverworldGenerator(dimensions, installedPacks, world.config.overworldGenerator);
     if (world.config.biomeColors !== config.biomeColors) view.setBiomeColors(world.config.biomeColors);
+    if (next.imported) importedConfig=true;
     ({seed, dimension, config, worldRevision, regionWorldRevision} = world);
     syncTileStore();
     if (next.reload) view.tileStore?.clear();
@@ -303,8 +307,10 @@ const {loadWorld, bindGeneratorSelectors, syncOverworldControls} = createWorldCo
 });
 function refreshHistory() {
   const select = $('seed-history');
+  if (preferencesReady && preferencesKey) {
+    try { rememberView(localStorage,preferencesKey,currentPreferences()); } catch {}
+  }
   try {
-    if (preferencesReady && preferencesKey) rememberView(localStorage,preferencesKey,currentPreferences());
     historyOptions = preferencesKey ? recentViews(localStorage,preferencesKey).filter(item=>dimensions.some(d=>d.key===item.dimension)) : [];
   }
   catch { historyOptions = []; }
@@ -327,6 +333,7 @@ $('seed-history').onchange = () => {
   }
 };
 function refreshStructures(bounds) {
+  if(!preferencesReady)return;
   return viewportScan.refresh({seed, dimension, bounds, mode:view.markerMode}, {
     frozen:view.frozen, suspended:view.suspended, showStructures:view.showStructures,
     overworldGenerator:config.overworldGenerator, step:view.step(), filtered:view.filtered,
@@ -354,7 +361,9 @@ function showViewportBatch(items, progress, mode) {
     view.terrainFallback = progress.terrainFallback;
     resourceStatus();
   }
-  updateCount();
+  // Only the active scan publishes batches. Its resource filter already ran
+  // before the limit. Editing a filter or freezing the map still recounts.
+  updateCount(mode === 'STRUCTURE' ? undefined : items.length);
   if (mode === 'STRUCTURE' && progress.phase !== 'dungeons' &&
       (Date.now() >= nextFilterUpdate || progress.scanned === progress.total || progress.truncated)) {
     renderFilters();
@@ -437,9 +446,9 @@ function renderFilters() {
   );
   updateCount();
 }
-function updateCount() {
+function updateCount(selectedResources) {
   $("count").textContent =
-    view.markerMode === "STRUCTURE" ? `${view.visibleMarkers().length.toLocaleString()} ${language === "zh" ? "个结构" : "structures"}` : `${view.visibleResources().length.toLocaleString()} ${language==='zh' ? (view.markerMode==='ORES'?'个矿脉候选':'个流体区') : (view.markerMode==='ORES'?'ore candidates':'fluid fields')}`;
+    view.markerMode === "STRUCTURE" ? `${view.visibleMarkers().length.toLocaleString()} ${language === "zh" ? "个结构" : "structures"}` : `${(selectedResources ?? view.visibleResources().length).toLocaleString()} ${language==='zh' ? (view.markerMode==='ORES'?'个矿脉候选':'个流体区') : (view.markerMode==='ORES'?'ore candidates':'fluid fields')}`;
   if(view.markerMode === 'STRUCTURE' ? structuresTruncated : resourcesTruncated)
     $("count").textContent += language==='zh'?'（部分结果，请放大）':' (partial; zoom in)';
 }
@@ -584,6 +593,7 @@ $("goto-form").onsubmit = (e) => {
     return toast("坐标须为 ±29,999,000 范围内的整数", "Coordinates must be integers within ±29,999,000.");
   view.goto(x, z);
 };
+const pendingFlags={};
 for (const [id, key] of [
   ["show-biomes", "showBiomes"],
   ["show-structures", "showStructures"],
@@ -593,6 +603,7 @@ for (const [id, key] of [
 ])
   $(id).onchange = () => {
     view[key] = $(id).checked;
+    if(!preferencesReady)pendingFlags[key]=view[key];
     if(key==='showStructures')view.changed();
     else view.dirty=true;
   };
@@ -626,37 +637,23 @@ $('clear-saved-spawn').onclick=()=>{
   $('seed').value=seed.toString();loadWorld();renderCapabilities();
 };
 $("retry-map").onclick = async () => {
+  if(!preferencesReady)return;
   $("retry-map").disabled=true;
   try {
-    let descriptors;
-    if(registryFailed){
-      registryRequest=readRegistry();
-      descriptors=await registryRequest;
-    }
-    // Keep recovery available if a world change interrupts the worker retry.
-    const errors=await request('retryPacks',descriptors?{descriptors}:{}, {priority:0});
+    const {descriptors,errors}=await retryPacks();
     let sourceChanged = false;
     if(descriptors){
       const resumeSaved=JSON.stringify(currentPreferences())===viewBeforeRegistryRetry;
-      installPacks(descriptors);
-      registryFailed=false;
-      // The environment may assign custom IDs to dimensions absent at startup.
-      let installedConfig=validateWorldConfig(defaults);
-      try {
-        if(environment.status==='fulfilled'&&environment.value!==undefined)installedConfig=validateWorldConfig(environment.value);
-      }catch(error){toast(error.message);}
-      config=validateWorldConfig({...config,dimensionIds:{...installedConfig.dimensionIds,...config.dimensionIds}});
-      const restored=restoreInstalledView(descriptors,installedConfig,resumeSaved);
-      if (restored && startupGenerator) config={...config,overworldGenerator:startupGenerator};
-      syncTileStore();
-      dimensions = withOverworldGenerator(dimensions, installedPacks, config.overworldGenerator);
-      view.setBiomeColors(config.biomeColors);
+      const restored=installWorld(descriptors,installedConfig(),resumeSaved);
       if(restored){
         $('seed').value=seed;
         loadWorld({config,dimension});
       } else {
         // Native fallback samples and in-progress exports used the old providers.
         mapExportJob.cancel();
+        viewportScan.invalidate();
+        regionWorldRevision=++worldRevision;
+        workerClient.reset();
         sourceChanged = true;
       }
       if(!resumeSaved || restored?.migrated || startupGenerator)persistPreferences();
@@ -696,6 +693,19 @@ $("config-download").onclick = () =>
   download("gtnh-environment.json", JSON.stringify(config, null, 2));
 const mapExportJob = bindMapExports({$, view, viewportScan, getWorld, getLanguage:()=>language, request, toast});
 let registryFailed=false;
+async function retryPacks() {
+  const descriptors=registryFailed?await readRegistry():null;
+  // Keep recovery available if a world change interrupts the worker retry.
+  const errors=await request('retryPacks',descriptors?{descriptors}:{}, {priority:0});
+  if(descriptors){
+    const failure=errors.find(e=>e.id==='registry');
+    if(failure)throw Error(failure.error);
+    registryRequest=Promise.resolve(descriptors);
+    installPacks(descriptors);
+    registryFailed=false;
+  }
+  return {descriptors,errors};
+}
 function installPacks(packs) {
   for (const pack of packs) {
     try {
@@ -710,47 +720,71 @@ function installPacks(packs) {
 // Apply device preferences before users can edit the controls while packs are loading.
 diskCachePreference.onChange = syncTileStore;
 computeControls.restore();
-const [registered,environment,buildInfo]=await startupData;
-if(registered.status==='fulfilled')installPacks(registered.value);
-else {registryFailed=true;toast(registered.reason.message);}
-try {
-  if(environment.status==='rejected')throw environment.reason;
-  if (environment.value!==undefined) {
-    config = validateWorldConfig(environment.value);
-    $("chaos").checked = config.chaosEnabled;
-    $("chaos-separation").value = config.chaosSeparation;
-  }
-} catch (error) {
-  toast(error.message);
+const registered=await registryResult;
+let descriptors=registered.packs;
+if(descriptors)installPacks(descriptors);
+else {registryFailed=true;toast(registered.error.message);}
+let settings=await settingsRequest;
+function installedConfig() {
+  return settings.environment===undefined ? defaults : validateWorldConfig(settings.environment);
 }
-function restoreInstalledView(packs,installedConfig,restore=true) {
+function showSettingsError(error) {
+  for(const el of startupLoading.querySelectorAll('[data-settings-error]'))el.hidden=el.dataset.settingsError!==error;
+  startupLoading.toggleAttribute('data-failed',!!error);
+  $('retry-map').hidden=!error;
+}
+for(;;) {
+  if(!settings.error) {
+    try {
+      config=installedConfig();
+      break;
+    } catch { settings={error:'invalid'}; }
+  }
+  showSettingsError(settings.error);
+  await new Promise(resolve=>$('retry-map').addEventListener('click',resolve,{once:true}));
+  showSettingsError(null);
+  const next=readInstallationSettings();
+  if(registryFailed) {
+    try { descriptors=(await retryPacks()).descriptors; }
+    catch(error){ toast(error.message); }
+  }
+  settings=await next;
+}
+function restoreInstalledView(packs,installedConfig,restore) {
   tileStorage = installedPacks.length===packs.length && tileStorageForInstallation({
-    directory:new URL('./',import.meta.url).pathname,build:buildInfo.value,packs,
+    directory:new URL('./',import.meta.url).pathname,build:settings.build,packs,
     palette:biomeRegistry.indices.map(b=>b.key),
   }) || null;
-  const store=viewPreferenceStore({directory:new URL('./',document.baseURI).pathname,build:buildInfo.value,
-    packs,config:installedConfig,previousGenerator:environment.value?.overworldGenerator});
+  const store=viewPreferenceStore({directory:new URL('./',document.baseURI).pathname,build:settings.build,
+    packs,config:installedConfig,previousGenerator:settings.environment?.overworldGenerator});
   preferencesKey=store.key;
   if(!restore)return null;
   try{
     const restored=store.read(localStorage,dimensions.map(d=>d.key),validateWorldConfig);
     if(!restored)return null;
     const p=restored.value;
+    importedConfig=p.importedConfig===true;
     seed=p.seed;dimension=p.dimension;config=p.config;view.markerMode=p.markerMode;
     view.restorePosition(p);
-    view.filtered=restoreStructureFilters(p.filtered);view.resourceFilter=p.resourceFilter;Object.assign(view,p.flags);
+    view.filtered=restoreStructureFilters(p.filtered);view.resourceFilter=p.resourceFilter;Object.assign(view,p.flags,pendingFlags);
     view.biomeSelection=new BiomeSelection(p.biomeSelection);
     for(const [id,key] of [['show-biomes','showBiomes'],['show-structures','showStructures'],['show-grid','grid'],['inertia','inertia'],['smooth','smooth']])$(id).checked=view[key];
     for(const [id,key] of [['resource-search','text'],['minimum-fluid','minimum'],['ore-min-y','minY'],['ore-max-y','maxY']])$(id).value=p.resourceFilter[key];
     return restored;
   }catch{return null;}
 }
-const restoredView=registryFailed?null:restoreInstalledView(registered.value,config);
-// Older custom deployments without environment.json used the built-in defaults
-// as their preference identity. Fill pack IDs after looking up that view.
-if (!restoredView) config = validateWorldConfig(config);
-if (startupGenerator) config = {...config, overworldGenerator: startupGenerator};
-syncTileStore();
+function installWorld(packs,installed,restore=true) {
+  // Legacy sites without environment.json use the original defaults for preference identity.
+  const restored=packs && restoreInstalledView(packs,installed,restore);
+  if(!restore)config=validateWorldConfig({...config,dimensionIds:{...installed.dimensionIds,...config.dimensionIds}});
+  else if(!restored)config=installed===defaults ? validateWorldConfig(defaults) : installed;
+  if(restore && startupGenerator)config={...config,overworldGenerator:startupGenerator};
+  syncTileStore();
+  dimensions=withOverworldGenerator(dimensions,installedPacks,config.overworldGenerator);
+  view.setBiomeColors(config.biomeColors);
+  return restored;
+}
+const restoredView=installWorld(descriptors,config);
 $('ore-terrain-check').addEventListener('change', () => {
   view.verification?.reset();
   config = {...config, oreTerrainCheck: $('ore-terrain-check').checked};
@@ -766,17 +800,17 @@ $('ore-terrain-check').addEventListener('change', () => {
 });
 bindGeneratorSelectors();
 syncOverworldControls();
-dimensions = withOverworldGenerator(dimensions, installedPacks, config.overworldGenerator);
-view.setBiomeColors(config.biomeColors);
+for(const id of pendingControls)$(id).inert=false;
 $('seed').value=seed;$('marker-mode').value=view.markerMode;$('chaos').checked=config.chaosEnabled;$('chaos-separation').value=config.chaosSeparation;
 themeUI=createThemeUI({view,getState:()=>({dimensions,dimension,language,overworldGenerator:config.overworldGenerator}),onResourceChange:resourceFilterChanged,onBiomeChange:savePreferences,toast});
 applyLanguage();
 view.setWorld(seed, dimension);
+view.setSuspended(false);
 preferencesReady=true;
 // If the user changes the active view during a registry outage, keep those
 // edits when retrying. Otherwise restore the identified environment normally.
 const viewBeforeRegistryRetry=registryFailed?JSON.stringify(currentPreferences()):null;
-if (startupGenerator || restoredView?.migrated) persistPreferences();
+if (startupGenerator || restoredView?.migrated || Object.keys(pendingFlags).length) persistPreferences();
 observePageLifecycle({
   suspend:()=>{workerClient.setPaused(true);view.setSuspended(true);persistPreferences();},
   resume:()=>{view.setSuspended(false);workerClient.setPaused(false);},
@@ -810,7 +844,7 @@ $('reset-color').onclick=()=>{
   renderColorEditor();
 };
 try{
-  const info=buildInfo.value;
+  const info=settings.build;
   if(info){const label=info.type==='calibrated-static'?'完整校准包':info.type==='private-calibrated'?'本地校准包':'基础静态包';$('package-info').textContent=`${info.environment} · ${label}${info.environmentId?' · '+info.environmentId.slice(0,12):''}`;}
 }catch{}
 if (document.modelContext?.registerTool) {

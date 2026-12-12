@@ -63,7 +63,7 @@ export function validateRegistry(registry, base = registryUrl) {
   });
 }
 export async function readRegistry() {
-  const response = await fetch(registryUrl);
+  const response = await fetch(registryUrl, {signal:AbortSignal.timeout?.(15000)});
   if (!response.ok) throw new Error("Cannot load function pack registry");
   return validateRegistry(await response.json());
 }

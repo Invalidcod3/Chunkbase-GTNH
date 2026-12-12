@@ -80,13 +80,26 @@ function createRegionCache({maxRegions, maxMarkers, maxBytes}, resources) {
 // nested payloads out of the cache so they cannot bypass the byte budget.
 function regionBytes(key,items,limit,resources){
   let bytes=160+2*key.length+80*items.length;
+  const icons=resources ? new Map() : null;
   for(const marker of items){
     if(bytes>limit)return bytes;
     if(!marker||typeof marker.kind!=='string'||!Number.isFinite(marker.x)||!Number.isFinite(marker.z))return Infinity;
     for(const name of Object.keys(marker)){
       const value=marker[name],type=typeof value;
       bytes+=24+2*name.length;
-      if(type==='string')bytes+=2*value.length;
+      if(type==='string'){
+        // Retain a single copy of each PNG per reply, including display
+        // variants. Keep charging every field and any read-only copies.
+        if(icons && name==='icon'){
+          const shared=icons.get(value);
+          if(shared!==undefined && Reflect.set(marker,name,shared))continue;
+          if(shared===undefined){
+            icons.set(value,value);
+            bytes+=64;
+          }
+        }
+        bytes+=2*value.length;
+      }
       else if (resources && name === 'amounts' && Array.isArray(value) && value.length === 64
           && value.every(Number.isFinite)) bytes += 64 + 8*value.length;
       else if(value!=null&&type!=='number'&&type!=='boolean')return Infinity;

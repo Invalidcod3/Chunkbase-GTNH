@@ -39,7 +39,7 @@ window.addEventListener('storage', ({key}) => {
 
 // The calibrated environment and its saved generator may still be loading.
 export let startupGenerator = null;
-const generatorSelects = [$('notice-overworld-generator'), $('update-overworld-generator')];
+const generatorSelects = [$('notice-overworld-generator'), $('update-overworld-generator'), $('overworld-generator')];
 for (const select of generatorSelects) {
   select.onchange = () => {
     startupGenerator = select.value;

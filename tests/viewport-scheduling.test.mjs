@@ -8,6 +8,60 @@ import {testViewportScan} from './helpers/viewport-scan.mjs';
 const structureQuery = bounds => ({seed:'0', dimension:'overworld', mode:'STRUCTURE', bounds});
 const structureOptions = () => ({showStructures:true, filtered:new Set([DUNGEON_KIND])});
 
+test('dense scans coalesce intermediate paints while small scans and both endpoints stay responsive', async () => {
+  const bounds={minX:0,minZ:0,maxX:20*1024,maxZ:1024};
+  for (const count of [1,16000]) {
+    const frames=[];
+    let time=0, result;
+    const scan=testViewportScan({
+      now:()=>time,
+      async request(_,q) {
+        time+=20;
+        if(time!==20)return [];
+        return Array.from({length:count},(_,i)=>({
+          kind:'MINESHAFT',x:q.bounds.minX+i%128,z:q.bounds.minZ+Math.floor(i/128),
+        }));
+      },
+      onBatch(items,p){frames.push({at:time,scanned:p.scanned,count:items.length});},
+      onComplete:r=>{result=r;},
+    });
+    await scan.refresh(structureQuery(bounds),structureOptions());
+    assert.equal(frames[0].scanned,1);
+    assert.equal(frames.at(-1).scanned,20);
+    assert.ok(frames.every(f=>f.count===count));
+    assert.equal(result.items.length,count);
+    assert.equal(result.truncated,false);
+    assert.equal(frames[1].at-frames[0].at,count===1?20:200);
+    if(count>1)assert.deepEqual(frames.map(f=>f.scanned),[1,11,20]);
+  }
+});
+
+test('a distant capped scan retains the centre through preview, terrain updates and completion',async()=>{
+  const bounds={minX:-30720,minZ:-17280,maxX:30720,maxZ:17280};
+  const marker={kind:'STRONGHOLD',x:-8,z:-8}, phases=[];
+  let result;
+  const scan=testViewportScan({
+    now:()=>0,holdRefinement:()=>()=>{},
+    async request(_action,q){
+      const b=q.bounds;
+      const rows=Array.from({length:64},(_,i)=>({kind:'MINESHAFT',x:b.minX+i,z:b.minZ}));
+      if(b.minX<=marker.x && marker.x<b.maxX && b.minZ<=marker.z && marker.z<b.maxZ)rows.push(marker);
+      return rows;
+    },
+    onBatch(items,p){
+      assert.equal(items.filter(m=>m===marker).length,1);
+      assert.ok(items.length<=20000);
+      phases.push([p.phase,p.scanned,p.truncated]);
+    },
+    onComplete:r=>{result=r},
+  });
+  await scan.refresh(structureQuery(bounds),{...structureOptions(),overworldGenerator:'rwg2-smooth-291',step:32});
+  assert.deepEqual(phases,[['seed',1,false],['seed',313,true],['terrain',1,false],['terrain',313,true]]);
+  assert.equal(result.items.length,20000);
+  assert.equal(result.truncated,true);
+  assert.ok(result.items.includes(marker));
+});
+
 test('both Smooth modes stage overworld structures and hold refinement only for the distant seed scan', async () => {
   const query = structureQuery({minX:0, minZ:0, maxX:128, maxZ:128});
   for (const generator of ['rwg2-smooth-291', 'rwg2-smooth', 'rwg-alpha']) {
@@ -121,6 +175,23 @@ test('a late batch from an old world cannot publish or mark its replacement scan
   assert.deepEqual(published,['MINESHAFT','MINESHAFT']);
   assert.equal(busy,false);
   assert.equal(scan.loadedBounds,bounds);
+});
+
+test('a superseded ore search cannot publish counts or results over the active search',async()=>{
+  const q={...structureQuery({minX:-1024,minZ:-1024,maxX:0,maxZ:0}),mode:'ORES'};
+  const pending=Promise.withResolvers(),events=[];
+  const rows=['Iron','Tin','Iron'].map((name,i)=>({id:'mix',kind:'ORE_VEIN',x:-8-i*48,z:-8,name,minY:i*10,maxY:i*10+10}));
+  let calls=0;
+  const scan=testViewportScan({
+    request:()=>++calls===1?pending.promise:rows,
+    onBatch:items=>events.push(['batch',items.length]),
+    onComplete:r=>events.push(['complete',...r.items.map(d=>d.x)]),
+  });
+  const first=scan.refresh(q,{resourceFilter:{text:'Tin'}});
+  await scan.refresh(q,{resourceFilter:{text:'铁',minY:20}});
+  pending.resolve(rows);
+  await first;
+  assert.deepEqual(events,[['batch',1],['complete',-104]]);
 });
 
 test('PNG file identity is captured before the asynchronous encoder returns',()=>{

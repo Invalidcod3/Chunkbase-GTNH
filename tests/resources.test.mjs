@@ -26,6 +26,26 @@ test('resource hit testing excludes filtered-out fluid cells and uses native neg
   const view={scale:4,resourceFilter:{minimum:56},visibleResources:()=>[fluid]};
   assert.equal(hitResource(view,{x:-1,z:-1}),fluid);assert.equal(hitResource(view,{x:-128,z:-128}),null);assert.equal(hitResource(view,{x:0,z:-1}),null);
 });
+test('far fluid drawing skips offscreen cells but keeps outlines, labels and selection outside the field',()=>{
+  const paints=[],c=new Proxy({}, {get:(_,k)=>(...args)=>paints.push([k,...args])});
+  const view={markerMode:'FLUID',scale:1/16,width:100,height:80,resourceFilter:{minimum:1},
+    bounds:()=>({minX:0,minZ:0,maxX:100,maxZ:80}),visibleResources:()=>[fluid]};
+  function draw(x,y){
+    paints.length=0;
+    view.screen=()=>({x,y});
+    drawResources(view,c);
+    return paints.filter(([k])=>k==='fillRect').length;
+  }
+  for(const [x,y] of [[-11,0],[0,-11],[103,0],[0,83]])assert.equal(draw(x,y),1);
+  for(const [x,y] of [[-8.5,0],[0,-8.5],[100.5,0],[0,80.5]])assert.equal(draw(x,y),64);
+  view.selected=fluid;
+  draw(110,2);
+  assert.ok(paints.some(([k,x,,w])=>k==='strokeRect'&&x===98&&w===24));
+  view.selected=null;view.scale=1;
+  draw(-140,1);
+  assert.ok(paints.some(([k])=>k==='fillText'));
+});
+
 test('resource drawing preserves Amidst chunk values and filtered cell geometry',()=>{
   const labels=[],rects=[],c=new Proxy({}, {get(target,key){if(key in target)return target[key];return (...args)=>{if(key==='fillText')labels.push(args);if(key==='fillRect')rects.push(args);};}});
   const view={markerMode:'FLUID',scale:4,width:512,height:512,bounds:()=>({minX:-128,minZ:-128,maxX:0,maxZ:0}),resourceFilter:{minimum:56},visibleResources:()=>[fluid],screen:(x,z)=>({x:(x+128)*4,y:(z+128)*4})};

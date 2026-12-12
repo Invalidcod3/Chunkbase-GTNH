@@ -79,7 +79,7 @@ export function createWorldControls({$, view, getWorld, commitWorld, clearSavedS
     try {
       if (file.size > 1048576) return toast('配置文件超过 1 MB', 'Configuration file exceeds 1 MB');
       const config = validateWorldConfig(JSON.parse(await file.text()));
-      if (loadWorld({config})) toast('已导入环境配置', 'Environment configuration imported.');
+      if (loadWorld({config,imported:true})) toast('已导入环境配置', 'Environment configuration imported.');
     } catch (error) {
       toast(error.message);
     } finally {

@@ -88,3 +88,34 @@ test('retiring a previously registered dimension preserves the view and uses ins
   assert.equal(value.config.dimensionIds.moon,77);
   assert.deepEqual(value.resourceFilter,saved.resourceFilter);
 });
+
+test('only the known public fallback recovers missing environment fields, keeping the chosen view',()=>{
+  const s=storage(), release={...build,environmentId:'c0feb8185eada0652d0bbc0bcb2078ad40a2d115c01cbc722c447db23e1e5510'};
+  const installed=validateConfig({schemaVersion:2,modStructures:{lootGamesEnabled:true,meteoritesEnabled:true},
+    biomeColors:{'minecraft:plains':'#abcdef'}});
+  const store=setup({build:release,config:installed});
+  const fallback={...saved,config:{...config,overworldGenerator:'rwg-alpha',oreTerrainCheck:false}};
+  writePreferences(s,store.key,fallback);
+  const fixed=store.read(s,dims);
+  assert.deepEqual(fixed,{migrated:true,value:{version:1,...fallback,config:{...installed,overworldGenerator:'rwg-alpha',oreTerrainCheck:false}}});
+  assert.equal(JSON.parse(s.getItem(store.key)).config.modStructures,undefined,'reading alone never changes storage');
+  writePreferences(s,store.key,fixed.value);
+  assert.equal(store.read(s,dims).migrated,false);
+  for(const change of [
+    {importedConfig:true},
+    {config:{...config,chaosSeparation:30000}},
+    {config:{...config,dimensionIds:{...config.dimensionIds,moon:99}}},
+    {config:{...config,biomeColors:{'minecraft:plains':'#123456'}}},
+    {config:{...config,mineshaftsEnabled:false}},
+    {config:validateConfig({...config,modStructures:{lootGamesEnabled:false}})},
+  ]) {
+    const value={...fallback,...change};
+    writePreferences(s,store.key,value);
+    assert.deepEqual(store.read(s,dims),{migrated:false,value:{version:1,...value}});
+  }
+  for(const custom of [build,{...release,type:'private-calibrated'},undefined]){
+    const other=setup({build:custom,config:installed});
+    writePreferences(s,other.key,fallback);
+    assert.deepEqual(other.read(s,dims),{migrated:false,value:{version:1,...fallback}});
+  }
+});

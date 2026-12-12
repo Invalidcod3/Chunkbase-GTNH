@@ -1,36 +1,25 @@
 import {validateBounds} from './native.js';
+import {queryRegions} from './query-regions.js';
 
 // Providers retain their own generation neighbourhoods; only the requested
 // output bounds are split. In particular RWG keeps its dungeon exclusion halo.
 export async function collectStructureView(request,query,{
   limit=20000,select=values=>values,onBatch=()=>{},isCancelled=()=>false,centreFirst=false,batchSize=1024,
-  concurrency=1,signal,
+  concurrency=1,signal,shouldPublish,
 }={}) {
-  validateBounds(query.bounds,3600000000000000);
+  if(![256,512,1024].includes(batchSize))throw new Error('Invalid structure batch size');
+  const b=query.bounds,{count,batches}=queryRegions(b,batchSize,centreFirst);
   if(!Number.isInteger(limit)||limit<1)throw new Error('Invalid structure limit');
   const check=()=>{if(signal?.aborted||isCancelled())throw new Error('CANCELLED');};check();
   if(!Number.isInteger(concurrency)||concurrency<1||concurrency>4)throw new Error('Invalid structure concurrency');
-  if(![256,512,1024].includes(batchSize))throw new Error('Invalid structure batch size');
-  const b=query.bounds,size=batchSize;
-  const count=(Math.ceil(b.maxX/size)-Math.floor(b.minX/size))*(Math.ceil(b.maxZ/size)-Math.floor(b.minZ/size));
-  function* regions(){
-    for(let z=Math.floor(b.minZ/size)*size;z<b.maxZ;z+=size)
-      for(let x=Math.floor(b.minX/size)*size;x<b.maxX;x+=size)
-        yield {minX:Math.max(x,b.minX),minZ:Math.max(z,b.minZ),maxX:Math.min(x+size,b.maxX),maxZ:Math.min(z+size,b.maxZ)};
-  }
-  let batches=regions();
-  if(centreFirst&&count<=16384){
-    const cx=(b.minX+b.maxX)/2,cz=(b.minZ+b.maxZ)/2;
-    batches=[...batches].sort((a,c)=>Math.hypot((a.minX+a.maxX)/2-cx,(a.minZ+a.maxZ)/2-cz)-Math.hypot((c.minX+c.maxX)/2-cx,(c.minZ+c.maxZ)/2-cz));
-  }
   // Keep a bounded look-ahead, but publish in scan order. Completion order must
   // not change the selected markers at the limit or the staged replacement area.
   const scan=new AbortController(),abort=()=>scan.abort();
   signal?.addEventListener('abort',abort,{once:true});
-  const iterator=batches[Symbol.iterator](),pending=[];
+  const pending=[];
   const fill=()=>{
     while(pending.length<concurrency){
-      check();const next=iterator.next();if(next.done)break;
+      check();const next=batches.next();if(next.done)break;
       const bounds=next.value;
       const done=(async()=>{check();if(scan.signal.aborted)throw Error('CANCELLED');
         return request('predictStructures',{...query,bounds},{signal:scan.signal});
@@ -56,7 +45,9 @@ export async function collectStructureView(request,query,{
       }
       scanned++;
       const truncated=overflow||(items.length===limit&&scanned<count);
-      onBatch(items,{scanned,total:count,truncated,bounds});check();
+      const progress={scanned,total:count,truncated,bounds};
+      if(!shouldPublish || shouldPublish(progress))onBatch(items,progress);
+      check();
       if(truncated)return {items,truncated:true};
       fill();
     }
@@ -69,7 +60,9 @@ export async function collectStructureView(request,query,{
 
 // Seed-only candidates appear first. The complete scan replaces each covered
 // region, so preview density never consumes the final terrain markers' limit.
-export async function collectStagedStructureView(request,query,{onBatch=()=>{},onQuickComplete=()=>{},firstRegionOnly=false,...options}={}) {
+export async function collectStagedStructureView(request,query,{
+  onBatch,shouldPublish,onQuickComplete=()=>{},firstRegionOnly=false,...options
+}={}) {
   let quick;
   try {
     let bounds=query.bounds;
@@ -82,17 +75,27 @@ export async function collectStagedStructureView(request,query,{onBatch=()=>{},o
       bounds={minX:Math.max(x,bounds.minX),minZ:Math.max(z,bounds.minZ),
         maxX:Math.min(x+size,bounds.maxX),maxZ:Math.min(z+size,bounds.maxZ)};
     }
-    quick=await collectStructureView(request,{...query,bounds,structureGroup:'seed'}, {...options,
-      onBatch:(items,progress)=>onBatch(items,{...progress,phase:'seed'})});
+    quick=await collectStructureView(request,{...query,bounds,structureGroup:'seed'}, {...options,shouldPublish,
+      onBatch:(items,progress)=>onBatch?.(items,{...progress,phase:'seed'})});
   } catch(error) {
     if(!firstRegionOnly||options.signal?.aborted||options.isCancelled?.()||error.message==='CANCELLED')throw error;
     // The centre preview is optional. Let the regular provider finish the view.
     quick={items:[]};
   } finally {onQuickComplete();}
-  let remaining=quick.items;
-  return collectStructureView(request,query,{batchSize:256,...options,onBatch:(items,progress)=>{
-    const b=progress.bounds;
-    remaining=remaining.filter(m=>m.x<b.minX||m.x>=b.maxX||m.z<b.minZ||m.z>=b.maxZ);
-    onBatch([...items,...remaining].slice(0,options.limit??20000),{...progress,phase:'terrain'});
+  const batchSize=options.batchSize??256, limit=options.limit??20000;
+  if(!onBatch)return collectStructureView(request,query,{...options,batchSize});
+  // Index only cells with previews. Every completed region retires its previews,
+  // even if the UI skips that frame. Preserve seed order when composing a frame.
+  const b=query.bounds, columns=Math.ceil(b.maxX/batchSize)-Math.floor(b.minX/batchSize);
+  const cell=(x,z)=>Math.floor(z/batchSize)*columns+Math.floor(x/batchSize);
+  const cells=quick.items.map(m=>cell(m.x,m.z)), pending=new Set(cells);
+  return collectStructureView(request,query,{...options,batchSize,onBatch:(items,progress)=>{
+    pending.delete(cell(progress.bounds.minX,progress.bounds.minZ));
+    if(shouldPublish && !shouldPublish(progress))return;
+    const frame=items.slice();
+    if(pending.size)for(let i=0;i<cells.length && frame.length<limit;i++) {
+      if(pending.has(cells[i]))frame.push(quick.items[i]);
+    }
+    onBatch(frame,{...progress,phase:'terrain'});
   }});
 }

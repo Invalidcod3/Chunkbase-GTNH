@@ -355,6 +355,25 @@ test('blocked preference storage still permits changing settings and keeping the
   assert.equal(Number(custom.value),6);
 });
 
+test('completed regions with unchanged capacity do not invalidate the map between published frames',async t=>{
+  const {pool,workers,answer,view} = computeControlsFixture(t);
+  pool.setParallelism(1);
+  pool.setAllocation(0);
+  view.dirty=false;
+  for(const action of ['predictStructures','predictResources']){
+    const pending=pool.request(action,query);
+    answer(workers[0],[]);
+    await pending;
+    assert.equal(view.dirty,false);
+  }
+  pool.setAllocation(50);
+  assert.equal(view.allocation,50);
+  assert.equal(view.dirty,true);
+  view.dirty=false;
+  pool.reportCapacity();
+  assert.equal(view.dirty,false);
+});
+
 test('changing the worker target in settings expands queued work and drains busy workers on a reduction',async t=>{
   const {pool,workers,answer,view,$} = computeControlsFixture(t);
   const slider = $('compute-parallelism');

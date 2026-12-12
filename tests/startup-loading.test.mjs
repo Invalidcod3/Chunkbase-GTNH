@@ -2,8 +2,55 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {renderMapProgress} from '../dist/map-progress.js';
+import {readInstallationSettings} from '../dist/preferences.js';
 
 const html = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
+
+test('only legacy deployments may omit environment settings, and a failed request never supplies defaults',async t=>{
+  const build={schemaVersion:1,type:'calibrated-static',environmentId:'fixture'};
+  const environment={schemaVersion:2,modStructures:{lootGamesEnabled:true}};
+  const responses=new Map();
+  t.mock.method(globalThis,'fetch',async url=>{
+    const value=responses.get(url.pathname.split('/').pop());
+    if(value instanceof Error)throw value;
+    return value instanceof Response ? value : Response.json(value);
+  });
+  function read(info,data) {
+    responses.set('build-info.json',info);
+    responses.set('environment.json',data);
+    return readInstallationSettings();
+  }
+  const missing=()=>new Response(null,{status:404});
+  assert.deepEqual(await read(build,environment),{build,environment});
+  assert.deepEqual(await read(missing(),missing()),{build:undefined,environment:undefined});
+  assert.deepEqual(await read(missing(),environment),{build:undefined,environment});
+  for(const info of [build,{...build,type:'private-calibrated'},{schemaVersion:1,type:'native-static'}])
+    assert.deepEqual(await read(info,missing()),{error:'unavailable'});
+  for(const bad of [new Response(null,{status:503}),new TypeError('network')])
+    assert.deepEqual(await read(build,bad),{error:'unavailable'});
+  assert.deepEqual(await read(new Response(null,{status:502}),environment),{error:'unavailable'});
+  assert.deepEqual(await read({},environment),{error:'invalid'});
+  assert.deepEqual(await read(build,new Response('{')),{error:'invalid'});
+  assert.deepEqual(await read(build,{...environment,dimensionIds:{not_yet_installed:'abc'}}),{error:'invalid'});
+  assert.deepEqual(await read({...build,environmentId:'c0feb8185eada0652d0bbc0bcb2078ad40a2d115c01cbc722c447db23e1e5510'},
+    {schemaVersion:2}),{error:'invalid'});
+  assert.deepEqual(await read({...build,environmentId:'c0feb8185eada0652d0bbc0bcb2078ad40a2d115c01cbc722c447db23e1e5510'},
+    environment),{error:'invalid'});
+});
+
+test('installation deadline includes an interrupted response body and retry starts a fresh request',async t=>{
+  let delayed=true,stale;
+  t.mock.method(globalThis,'fetch',async (url,{signal})=>{
+    if(url.pathname.endsWith('build-info.json'))return Response.json({schemaVersion:1,type:'native-static'});
+    if(!delayed)return Response.json({schemaVersion:2});
+    stale=signal;
+    return {ok:true,json:()=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)))};
+  });
+  assert.deepEqual(await readInstallationSettings({timeoutMs:15}),{error:'timeout'});
+  assert.equal(stale.aborted,true);
+  delayed=false;
+  assert.equal((await readInstallationSettings()).environment.schemaVersion,2);
+});
 
 test('the map has a visible loading message and a reload link before scripts start', () => {
   const panel = html.match(/<div id="map-loading"[^>]*>/)?.[0];

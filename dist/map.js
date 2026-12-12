@@ -1,5 +1,5 @@
 import { biomeRegistry, kinds, markerTypeKey } from "./engine/catalog.js";
-import { resourceMatches } from "./engine/resources.js";
+import { createResourceMatcher } from "./engine/resources.js";
 import { drawResources, hitResource } from "./resource-view.js";
 import { clipBiomeQuery } from "./engine/biome-query.js";
 import { drawCoordinateGrid } from "./map-grid.js";
@@ -16,6 +16,12 @@ function structureImage(images, marker) {
 
 export class MapView extends MapViewport {
   #showBiomes = true;
+  #tileStore;
+  get tileStore() { return this.#tileStore; }
+  set tileStore(store) {
+    if (store !== this.#tileStore) this.#tileStore?.cancelReads?.();
+    this.#tileStore = store;
+  }
 
   constructor(canvas, { request, previewPolicy, refinementPolicy, onMove, onSelect, onContextMenu, onViewport, onViewportChange, onError, onMapProgress, onGpuStatus, onFreezeChange, onScale }) {
     super();
@@ -444,7 +450,7 @@ export class MapView extends MapViewport {
       seed:this.seed, dimension:this.dimension, x:tx * size, z:tz * size, width:128, height:128, step,
     });
     const store = this.tileStore;
-    const diskTile = store && exact ? await store.read(key,exact.query.width*exact.query.height) : null;
+    const diskTile = store && exact ? await store.read(key,exact.query.width*exact.query.height,signal) : null;
     if (signal.aborted) return;
     const cached = store === this.tileStore ? diskTile : null;
     if (cached) preview = false;
@@ -496,7 +502,7 @@ export class MapView extends MapViewport {
     return this.markers.filter((m) => !this.filtered.has(m.kind) && !this.filtered.has(markerTypeKey(m)));
   }
   visibleResources() {
-    return this.resources.filter(d=>resourceMatches(d,this.resourceFilter));
+    return this.resources.filter(createResourceMatcher(this.resourceFilter));
   }
   contextMarkerAt(point) {
     if (this.markerMode === 'ORES') return hitResource(this, point);

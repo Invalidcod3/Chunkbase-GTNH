@@ -27,6 +27,23 @@ test('negative partial bounds cover intersecting ore chunks and fluid fields; sp
   else assert.equal(full[0].x,-384);
  }
 });
+test('ordinary veins keep the full chunk scan order across partial edges and negative legacy coordinates',async()=>{
+ for(const orePattern of ['EQUAL_SPACING','LEGACY']){
+  const p=createProspectingProvider({...profile,orePattern},{overworld:0});
+  const match=n=>orePattern==='EQUAL_SPACING'?(n%3+3)%3===1:Math.abs(n)%3===1;
+  for(const [minX,minZ] of [[-143,-157],[-32,-17],[-16,-1],[0,0],[8,21],[37,-124],[-30000000,29999712]]){
+   for(const [w,h] of [[1,1],[16,15],[17,97],[264,288]]){
+    const bounds={minX,minZ,maxX:minX+w,maxZ:minZ+h}, expected=[];
+    for(let z=Math.floor(minZ/16);z*16<bounds.maxZ;z++)
+     for(let x=Math.floor(minX/16);x*16<bounds.maxX;x++)
+      if(match(x)&&match(z))expected.push([16*x+8,16*z+8]);
+    const rows=await p.predictResources({...query,bounds});
+    assert.deepEqual(rows.map(d=>[d.x,d.z]),expected);
+   }
+  }
+ }
+});
+
 test('GT fluid selection retains inclusive zero-weight entries and invisible ore candidates',async()=>{
  const altered=structuredClone(profile);altered.dimensions[0].fluids.unshift({weight:0,minRoot:0,drawBound:1,display:null});
  altered.dimensions[0].ores=[{weight:1,display:null}];

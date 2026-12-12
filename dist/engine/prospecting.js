@@ -142,6 +142,8 @@ export function validateProspectingProfile(profile) {
 export function createProspectingProvider(input, dimensionIds, { asteroidProfile, yieldTask = () => new Promise(r => setTimeout(r,0)), now = () => performance.now() } = {}) {
   // Clone once: later configuration edits cannot silently change an installed profile.
   const profile = validateProspectingProfile(structuredClone(input));
+  const equalSpacing = profile.orePattern === 'EQUAL_SPACING';
+  const veinChunk = v => (equalSpacing ? (v%3+3)%3 : Math.abs(v)%3) === 1;
   const ap=asteroidProfile?validateAsteroidResources(structuredClone(asteroidProfile)):null;
   const asteroidDefs=new Map(ap?.dimensions.map(d=>[d.id,d])||[]);
   const ids = {...dimensionIds}, dimensions = new Map(profile.dimensions.map(d => [d.id,d]));
@@ -161,9 +163,8 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
     if (q.config?.dimensionIds?.[q.dimension] !== undefined && q.config.dimensionIds[q.dimension] !== id)
       throw new Error('维度 ID 已改变，请重新导出匹配的资源配置包');
     const {oreChance,ores}=dimensions.get(id);
-    const mod=v=>profile.orePattern==='EQUAL_SPACING' ? (v%3+3)%3 : Math.abs(v)%3;
     const cx=(x-8)/16,cz=(z-8)/16,packed=veinSeed(seed,id,cx,cz);
-    if (mod(cx)!==1 || mod(cz)!==1 || new XstrRandom(packed).nextInt(100)>=oreChance)
+    if (!veinChunk(cx) || !veinChunk(cz) || new XstrRandom(packed).nextInt(100)>=oreChance)
       return {basis:'seed',options:[null]};
     const total=ores.reduce((n,e)=>n+e.weight,0);
     const display=entry=>entry.display===null ? undefined
@@ -180,7 +181,7 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
         density:q.dimension==='nether'?layer.density:undefined,placementState:random.state};
     }
     const result=await verifyOreOrders({q,seed:String(seed),id,x,z,signal,biome,getBiomeProvider,candidate,yieldTask,
-      standard:placement.stock && profile.orePattern==='EQUAL_SPACING' && oreChance===100 && id==={overworld:0,nether:-1,twilight:7}[q.dimension],
+      standard:placement.stock && equalSpacing && oreChance===100 && id==={overworld:0,nether:-1,twilight:7}[q.dimension],
       displayForId:key=>{const entry=ores.find(e=>placement.layers.get(e).id===key);return entry && display(entry);}});
     if(result===undefined && q.dimension==='overworld') {
       const first=candidate(0).marker;
@@ -216,9 +217,14 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
     if (terrainRequested && !heightLayers) onTerrainFallback?.('ore-table');
     else if (terrainRequested && !nether && !getBiomeProvider) onTerrainFallback?.(unavailable);
     const seedText = seed.toString();
+    // Validate the full footprint above. Only ordinary equal-spacing veins
+    // form this grid. End routing still needs to inspect each chunk.
+    const grid = !fluids && !asteroid && equalSpacing;
+    const first = v => grid ? v + ((1-v)%3+3)%3 : v;
+    const startX = first(minX), step = grid ? 3 : stride;
     let canHostOre;
     let deadline = now()+16;
-    for (let cz=minZ;cz<=endZ;cz+=stride) for(let cx=minX;cx<=endX;cx+=stride) {
+    for (let cz=first(minZ);cz<=endZ;cz+=step) for(let cx=startX;cx<=endX;cx+=step) {
       if (fluids) {
         const random = new XstrRandom(seed + BigInt(id)*2n + BigInt(cx>>3) + 8267n*BigInt(cz>>3));
         let roll = random.nextInt(1000), chosen;
@@ -233,8 +239,7 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
         if(deposit&&deposit.x>=b.minX&&deposit.x<b.maxX&&deposit.z>=b.minZ&&deposit.z<b.maxZ)
           result.push({...deposit,certainty:asteroid.routing==='end'?'EXACT_FRESH_END':'POSSIBLE'});
       } else {
-        const mod = x => profile.orePattern === 'EQUAL_SPACING' ? (x%3+3)%3 : Math.abs(x)%3;
-        if (mod(cx)===1 && mod(cz)===1 && total>0) {
+        if (total>0 && (grid || (veinChunk(cx) && veinChunk(cz)))) {
           const oreSeed = veinSeed(seed,id,cx,cz);
           if (new XstrRandom(oreSeed).nextInt(100) < d.oreChance) {
             let selection = oreSelectionSeed(oreSeed);

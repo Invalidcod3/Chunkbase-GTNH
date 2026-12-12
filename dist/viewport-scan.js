@@ -1,7 +1,7 @@
 import {collectDungeonView, DUNGEON_KIND} from './engine/dungeon-query.js';
 import {usesStagedStructureScan} from './engine/overworld.js';
 import {collectResourceView} from './engine/resource-query.js';
-import {resourceMatches} from './engine/resources.js';
+import {createResourceMatcher} from './engine/resources.js';
 import {collectStagedStructureView, collectStructureView} from './engine/structure-query.js';
 
 const markerLimit = 20000;
@@ -37,10 +37,10 @@ export function createViewportScan({request, holdRefinement, onBusy, onBatch, on
     try {
       let result;
       if (!structures) {
-        const filter = {...resourceFilter};
+        const matches = createResourceMatcher(resourceFilter);
         result = await collectResourceView(requestRegion, {...query, includeTerrainStatus:query.mode === 'ORES'}, {
           centreFirst:true, isCancelled,
-          select:items => items.filter(item => resourceMatches(item, filter)),
+          select:items => items.filter(matches),
           onBatch:(items, progress) => onBatch(items, progress, query.mode),
         });
       } else {
@@ -52,17 +52,17 @@ export function createViewportScan({request, holdRefinement, onBusy, onBatch, on
         const collect = staged ? collectStagedStructureView : collectStructureView;
         let nextUpdate = 0;
         function shouldPublish(progress) {
-          // Cache hits can finish several regions per frame. Always show the first and last batch.
-          const time = now();
-          if (progress.scanned !== 1 && progress.scanned !== progress.total && !progress.truncated && time < nextUpdate) return false;
-          nextUpdate = time + 16;
-          return true;
+          return progress.scanned === 1 || progress.scanned === progress.total || progress.truncated || now() >= nextUpdate;
+        }
+        function publish(items, progress) {
+          onBatch(items, progress, query.mode);
+          // Drawing a dense view can take longer than a frame. Leave time for
+          // worker replies between paints, up to 250 ms at the marker limit.
+          nextUpdate = now() + Math.max(16, 250 * items.length / markerLimit);
         }
         result = await collect(requestRegion, standard, {
           signal, isCancelled, concurrency:4, centreFirst:true, limit:markerLimit,
-          onBatch(items, progress) {
-            if (shouldPublish(progress)) onBatch(items, progress, query.mode);
-          },
+          shouldPublish, onBatch:publish,
           ...(near ? {firstRegionOnly:true, batchSize:1024} : {}),
           ...(staged && !near ? {onQuickComplete:holdRefinement(signal)} : {}),
         });
@@ -74,7 +74,7 @@ export function createViewportScan({request, holdRefinement, onBusy, onBatch, on
             isCancelled, limit:markerLimit - landmarks.length,
             onBatch(items, progress) {
               completedDungeons = items;
-              if (shouldPublish(progress)) onBatch([...landmarks, ...items], {...progress, phase:'dungeons'}, query.mode);
+              if (shouldPublish(progress)) publish([...landmarks, ...items], {...progress, phase:'dungeons'});
             },
           });
           result = {items:[...landmarks, ...dungeons.items], truncated:dungeons.truncated};

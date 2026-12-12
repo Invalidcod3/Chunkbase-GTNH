@@ -49,6 +49,9 @@
           </div>
           <div class="loading-error">
             <strong data-i18n="mapLoadFailed">地图资源加载失败</strong>
+            <span hidden data-settings-error="unavailable" data-i18n="settingsUnavailable">无法获取环境配置，请重试。</span>
+            <span hidden data-settings-error="timeout" data-i18n="settingsTimeout">环境配置加载超时，请重试。</span>
+            <span hidden data-settings-error="invalid" data-i18n="settingsInvalid">环境配置无效，请重试或联系站点维护者。</span>
             <a href="" data-i18n="reloadMap">重新加载页面</a>
           </div>
         </div>
@@ -59,7 +62,7 @@
             <div id="progress" role="status" class="map-panel" hidden>计算中…</div>
             <div id="map-quality" role="status" class="map-panel" hidden></div>
             <div id="marker-error" class="map-panel" role="status" hidden></div>
-            <button id="retry-map" class="map-panel" hidden data-i18n="retryMap">重试失败图层</button>
+            <button id="retry-map" class="map-panel" hidden data-i18n="retryMap">重试加载</button>
           </div>
         </div>
         <section id="detail" class="map-panel detail" hidden>

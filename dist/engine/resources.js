@@ -29,16 +29,30 @@ export function validateResources(value, mode) {
   }
   return value;
 }
-export function resourceMatches(d, {text='',minimum=0,id='',minY=0,maxY=255,excludedIds=[]}={}) {
+// One matcher per scan or displayed list. Only the text predicate is shared:
+// height and production can differ even between identical deposit names.
+export function createResourceMatcher({text='',minimum=0,id='',minY=0,maxY=255,excludedIds=[]}={}) {
   const search=text.trim().toLowerCase();
-  return (!search || resourceSearchText(d).includes(search))
-    && (!id || d.id===id)
-    && !excludedIds.includes(d.id)
-    && (d.amounts ? d.amounts.some(v=>v>=minimum) : d.maxY>=minY && d.minY<=maxY);
+  const excluded=new Set(excludedIds), matches=new Map();
+  return d=>{
+    if ((id && d.id!==id) || excluded.has(d.id))return false;
+    if (d.amounts ? !d.amounts.some(v=>v>=minimum) : !(d.maxY>=minY && d.minY<=maxY))return false;
+    if (!search)return true;
+    const cached=matches.get(d.id);
+    if (cached && cached.name===d.name && cached.materials===d.materials)return cached.found;
+    const found=resourceSearchText(d).includes(search);
+    // Third-party providers may use mutable material lists or many unique IDs.
+    if ((cached || matches.size<512) && (d.materials==null || typeof d.materials==='string'))
+      matches.set(d.id,{name:d.name,materials:d.materials,found});
+    return found;
+  };
+}
+export function resourceMatches(d,filter) {
+  return createResourceMatcher(filter)(d);
 }
 export function resourcePoints(deposits,filter,bounds) {
   const result=[],inside=(x,z)=>x>=bounds.minX&&x<bounds.maxX&&z>=bounds.minZ&&z<bounds.maxZ;
-  for(const d of deposits.filter(d=>resourceMatches(d,filter))) {
+  for(const d of deposits.filter(createResourceMatcher(filter))) {
     if(!d.amounts){if(inside(d.x,d.z))result.push({...d,certainty:d.certainty||'POSSIBLE'});continue;}
     const chunks=[];
     for(let dx=0;dx<8;dx++)for(let dz=0;dz<8;dz++) {

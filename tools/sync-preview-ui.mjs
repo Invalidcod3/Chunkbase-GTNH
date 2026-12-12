@@ -12,7 +12,7 @@ await stat(path.join(target,'build-info.json'));
 const engineModules=[
   'biome-display-colors','biome-query','biome-registry','catalog','compute-pool','config',
   'dungeon-query','end','gpu-compute-plans','gpu-compute','mod-structures','native',
-  'ore-display','overworld','packs','point-verification','random','resource-query','resources','structure-query','worker-client','worker-queue','worker',
+  'ore-display','overworld','packs','point-verification','query-regions','random','resource-query','resources','structure-query','worker-client','worker-queue','worker',
 ];
 const files=['index.html','style.css','theme.css','start-local.mjs','data/vegetation-catalog.js',
   ...(await readdir(source)).filter(name=>name.endsWith('.js')),

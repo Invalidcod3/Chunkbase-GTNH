@@ -160,6 +160,26 @@ test('resource cache retries unavailable providers and isolates status, seed, di
   assert.equal(calls, 9);
 });
 
+test('only shared icons in one ore reply count once towards the resource budget',async()=>{
+  const icon='x'.repeat(2048), q={...query,mode:'ORES'};
+  const ore={kind:'ORE_VEIN',x:-8,z:-8,id:'one',icon};
+  const other={...ore,x:8,id:'two',icon:['x'.repeat(1024),'x'.repeat(1024)].join('')};
+  for(const [row,callsExpected] of [[other,1],[{...other,icon:'y'+icon.slice(1)},2],
+    [Object.freeze({...other}),2],[{...other,extra:[]},2]]) {
+    const cache=createResourceRegionCache({maxBytes:6000});
+    let calls=0;
+    const scan=()=>cache.predict(1,q,null,()=>{calls++;return {items:[ore,row]};});
+    assert.deepEqual((await scan()).items,[ore,row]);
+    assert.deepEqual((await scan()).items,[ore,row]);
+    assert.equal(calls,callsExpected);
+  }
+  const cache=createResourceRegionCache({maxBytes:6000});
+  let calls=0;
+  for(const seed of ['1','2','1'])
+    await cache.predict(1,{...q,seed},null,()=>{calls++;return [ore,other];});
+  assert.equal(calls,3);
+});
+
 test('a fluid field that exceeds the resource byte budget is recomputed', async () => {
   const cache = createResourceRegionCache({maxBytes:1024});
   let calls = 0;

@@ -6,6 +6,7 @@ import {runChromeFixture} from './run-chrome-fixture.mjs';
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const script = await readFile(new URL('../tests/browser/map-smoke.mjs', import.meta.url));
 const notices = await readFile(new URL('../tests/browser/startup-notices.mjs', import.meta.url));
+const recovery = await readFile(new URL('../tests/browser/startup-recovery.mjs', import.meta.url));
 const rasterBudget = await readFile(new URL('../tests/browser/raster-budget-worker.mjs', import.meta.url));
 const provider = await readFile(new URL('../tests/browser/map-provider.mjs', import.meta.url));
 const packs = ['rwg2-smooth-291','rwg2-smooth'].map(id => ({
@@ -35,6 +36,8 @@ server.on('request', (req, res) => {
   } else if (req.url === '/startup-notices.mjs') {
     res.setHeader('Content-Type', 'text/javascript');
     res.end(notices);
+  } else if (req.url === '/startup-recovery.mjs') {
+    res.writeHead(200,{'Content-Type':'text/javascript'}).end(recovery);
   } else if (req.url.split('?')[0] === '/raster-budget-worker.mjs') {
     res.writeHead(200,{'Content-Type':'text/javascript'}).end(rasterBudget);
   } else if (req.url === '/app.js') {
@@ -74,4 +77,4 @@ server.on('request', (req, res) => {
   } else serve(req, res);
 });
 await runChromeFixture(server, '/smoke', result.promise);
-console.log('Browser passed startup notices, registry and tile recovery, zoom and pan, freeze/resume, layer cache, filters, profile warnings, dungeon failure, world switching, exports, compute preferences, seed history and persistent tile reuse, isolation and eviction checks.');
+console.log('Browser passed startup notices, environment failure and recovery, delayed settings, registry and tile recovery, zoom and pan, freeze/resume, layer cache, filters, profile warnings, dungeon failure, world switching, exports, compute preferences, read-only seed history, blocked IndexedDB, persistent tile reuse, isolation and eviction checks.');

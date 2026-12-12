@@ -1,4 +1,5 @@
 import {checkStartupNotices} from './startup-notices.mjs';
+import {checkStartupRecovery} from './startup-recovery.mjs';
 
 async function checkRasterBudgets(){
   for(const auxiliary of [false,true]){
@@ -340,6 +341,21 @@ async function checkHistoryAndDiskTiles() {
   const select = byId('seed-history');
   const option = [...select.options].find(o=>o.text.startsWith(seed+' ·'));
   if (!option) throw Error('Previous world missing from history');
+  byId('settings-dialog').close();
+  const storage = app.Storage.prototype, setItem = storage.setItem;
+  let blocked = false;
+  try {
+    storage.setItem = function(key,value) {
+      if (key.startsWith('amidst-history-v1:')) {
+        blocked = true;
+        throw new app.DOMException('Storage full','QuotaExceededError');
+      }
+      return setItem.call(this,key,value);
+    };
+    byId('settings-open').click();
+    if (!blocked || select.disabled || ![...select.options].some(o=>o.text===option.text))
+      throw Error('A failed history write hid previously saved views');
+  } finally { storage.setItem = setItem; }
   change('seed-history',option.value);
   await until('restored historic world',()=>byId('seed').value===seed && byId('dimension').value==='fixture_planet'
     && byId('goto-x').value===x && byId('goto-z').value===z && byId('scale').style.width===scale && finished());
@@ -388,6 +404,61 @@ async function checkHistoryAndDiskTiles() {
   await until('disk cache enabled in another window',()=>byId('map-disk-cache').checked && byId('update-map-disk-cache').checked);
 }
 
+// A second same-origin window can hold a write lock even when open() succeeded.
+async function checkBlockedTiles(db,world) {
+  const tx=db.transaction('tiles','readwrite'), store=tx.objectStore('tiles');
+  let held=true;
+  const done=new Promise((resolve,reject)=>{
+    tx.oncomplete=resolve;
+    tx.onabort=()=>reject(tx.error);
+    function keepAlive() { if(held)store.get('hold').onsuccess=keepAlive; }
+    keepAlive();
+  });
+  const prototype=app.IDBDatabase.prototype, transaction=prototype.transaction;
+  let reads=0;
+  prototype.transaction=function(...args) {
+    if(this.name===db.name && (!args[1]||args[1]==='readonly'))reads++;
+    return transaction.apply(this,args);
+  };
+  const samples=async()=>Number(await (await fetch('/history-samples',{cache:'no-store'})).text());
+  const submit=seed=>{byId('seed').value=seed;byId('seed-form').requestSubmit();};
+  try {
+    const initial=await samples();
+    submit('9223372036854775101');
+    await until('first map read behind the write lock',()=>reads>0);
+    // Changing the cache preference must wake the current tile jobs before the deadline.
+    byId('map-disk-cache').click();
+    await sleep(350);
+    if (await samples()===initial) throw Error('Disabling the blocked disk cache stalled live sampling');
+    await until('live map with disk cache disabled',()=>byId('map-quality').hidden);
+    const next=await samples();
+    submit('11112222');
+    byId('map-disk-cache').click();
+    const previous=reads;
+    const start=performance.now();
+    submit('9223372036854775101');
+    await until('new reads after re-enabling the cache',()=>reads>previous);
+    const controller=new AbortController();
+    const cancelled=world.read('new',2,controller.signal);
+    await sleep(50);
+    controller.abort();
+    if (await Promise.race([cancelled,sleep(300)])!==null) throw Error('A cancelled tile still waited for IndexedDB');
+    world.clear();
+    const miss=world.read('new',2);
+    await until('fallback after the read transaction deadline',()=>byId('map-quality').hidden);
+    if (await miss || await samples()===next || performance.now()-start>3000)
+      throw Error('A blocked tile store prevented live sampling or repeated the wait for each batch');
+    if (await Promise.race([world.read('later',2),sleep(300)])!==null)
+      throw Error('A new read waited for a second deadline while the store was still blocked');
+  } finally {
+    prototype.transaction=transaction;
+    held=false;
+    await done;
+  }
+  await world.write('resumed',new Uint16Array([1,0]));
+  if ((await world.read('resumed',2))?.join()!=='1,0') throw Error('The cache did not recover after a late transaction');
+}
+
 async function checkTileStorageBoundaries() {
   const {tileStorageForInstallation} = await import('./biome-tile-store.js');
   const install = {directory:'/test/',build:{type:'test'},packs:[{id:'test',environmentId:'a'}],palette:['a:a','a:b']};
@@ -427,6 +498,7 @@ async function checkTileStorageBoundaries() {
     req.onerror=()=>reject(req.error);
   });
   try {
+    await checkBlockedTiles(db,other);
     await other.write('corrupt-me',sample);
     await new Promise((resolve,reject)=>{
       const tx=db.transaction('tiles','readwrite'), cursor=tx.objectStore('tiles').openCursor();
@@ -596,6 +668,7 @@ async function run() {
   await checkPackDimensionConfig();
   await checkHistoryAndDiskTiles();
   await checkTileStorageBoundaries();
+  await checkStartupRecovery(until);
 }
 
 try {

@@ -150,6 +150,9 @@ export function bindComputeControls({$, view, pool, getLanguage, storage}) {
     renderGpuStatus();
   };
   pool.onParallelismStatus = status => {
+    // The pool reports after each job, including regions that do not publish
+    // a frame. Unchanged capacity must not redraw the map or settings.
+    if (capacity && Object.keys(status).every(key => status[key] === capacity[key])) return;
     capacity = status;
     // Keep four tile requests in flight at low settings, then grow with ready workers.
     view.tileConcurrency = Math.max(4, Math.min(status.effective, status.ready + 1));

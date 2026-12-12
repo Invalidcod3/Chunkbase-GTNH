@@ -1,5 +1,6 @@
 import {parseSeed} from './engine/random.js';
-import {validateConfig} from './engine/config.js';
+import {defaults,validateConfig} from './engine/config.js';
+import {modDefaults} from './engine/mod-structures.js';
 import {MAP_CENTER_LIMIT, MIN_ZOOM_LEVEL, MAX_ZOOM_LEVEL} from './map-viewport.js';
 const legacyPrefix='amidst-view-v1:';
 // The archived public packages and the rebuilt standard runtime have identical
@@ -9,6 +10,45 @@ const standardReleaseCaptures=[
   'c0feb8185eada0652d0bbc0bcb2078ad40a2d115c01cbc722c447db23e1e5510',
 ];
 
+// Fetch the two parts of the installation identity together. A 404 can mean an
+// older, unversioned site. Network failures must never create a preference key.
+export async function readInstallationSettings({timeoutMs=10000}={}) {
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  async function read(file) {
+    const response=await fetch(new URL(file,import.meta.url),{signal:controller.signal});
+    if(response.status===404)return undefined;
+    if(!response.ok)throw Error(file);
+    return response.json();
+  }
+  try {
+    const [build,environment]=await Promise.all([read('./build-info.json'),read('./environment.json')]);
+    if(build===undefined) {
+      if(/\/r\/[a-f0-9]{64}\/$/.test(new URL('./',import.meta.url).pathname))return {error:'unavailable'};
+    } else {
+      if(build?.schemaVersion!==1 || typeof build.type!=='string' || !build.type)return {error:'invalid'};
+      if(environment===undefined)return {error:'unavailable'};
+      if(['calibrated-static','private-calibrated'].includes(build.type) &&
+          (typeof build.environmentId!=='string' || !build.environmentId))return {error:'invalid'};
+      // The stock payload always lists every mod setting. Treat a partial object
+      // as a broken download, not as an instruction to turn off missing layers.
+      if(build.type==='calibrated-static' && standardReleaseCaptures.includes(build.environmentId) &&
+          Object.keys(modDefaults).some(key=>!Object.hasOwn(environment?.modStructures??{},key)))return {error:'invalid'};
+    }
+    // A failed registry request can leave some of these dimensions unknown
+    // until the user retries. Reject invalid IDs before starting either world.
+    const ids=environment?.dimensionIds;
+    if(ids!==undefined && (!ids || typeof ids!=='object' || Array.isArray(ids) ||
+        Object.values(ids).some(id=>!Number.isInteger(id)||Math.abs(id)>2147483647)))return {error:'invalid'};
+    return {build,environment};
+  } catch (error) {
+    return {error:controller.signal.aborted?'timeout':error instanceof SyntaxError?'invalid':'unavailable'};
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
+}
+
 // A calibrated build declares the identity of the installed environment. Its
 // optional providers and UI defaults can change independently between releases.
 export function viewPreferenceStore({directory,build,packs,config,previousGenerator}) {
@@ -17,8 +57,8 @@ export function viewPreferenceStore({directory,build,packs,config,previousGenera
   const exact=legacyKey(registry,config);
   const environmentId=build?.schemaVersion===1 && typeof build.environmentId==='string' && build.environmentId;
   const native=build?.schemaVersion===1 && build.type==='native-static';
-  const captures=build?.type==='calibrated-static' && standardReleaseCaptures.includes(environmentId)
-    ?standardReleaseCaptures:[environmentId];
+  const standard=build?.type==='calibrated-static' && standardReleaseCaptures.includes(environmentId);
+  const captures=standard ? standardReleaseCaptures : [environmentId];
   // Without a build identity a custom deployment can only be matched exactly.
   const scope=environmentId?[build.type,captures[0]]:native?['native']:['custom',registry,config];
   const key='amidst-view-v2:'+JSON.stringify([directory,...scope]);
@@ -51,9 +91,20 @@ export function viewPreferenceStore({directory,build,packs,config,previousGenera
         list.every(([id,identity])=>old.some(([oldId,v])=>id===oldId&&identity===v)));
     }catch{return false;}
   }
-  return {key,read(storage,dimensions,validateWorldConfig) {
+  return {key,read(storage,dimensions,validateWorldConfig=validateConfig) {
     const read=entry=>readPreferences(storage,entry,dimensions,config,validateWorldConfig);
     const current=read(key);
+    // v0.3.1 saved built-in defaults under the public installation key on a
+    // failed fetch. Compare normalized configs, allowing the two settings that
+    // are editable in the map. Never infer missing switches for a custom world.
+    if(standard && current && !current.importedConfig && !current.config.modStructures && config.modStructures) {
+      const {oreTerrainCheck,...saved}=current.config;
+      const fallback=validateWorldConfig({...defaults,overworldGenerator:saved.overworldGenerator});
+      if(JSON.stringify(saved)===JSON.stringify(fallback)) {
+        current.config={...config,...current.config};
+        return {value:current,migrated:true};
+      }
+    }
     if(current)return {value:current,migrated:false};
     for(const alias of aliases){
       const value=read(alias);

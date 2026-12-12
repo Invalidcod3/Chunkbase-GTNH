@@ -23,7 +23,12 @@ export function drawResources(view,c) {
       else {c.fillStyle=d.color;c.fillRect(p.x-size/2,p.y-size/2,size,size);}
       if(48*scale>=95){c.textAlign='center';label(resourceName(d,view.language),p.x,p.y+size/2+15);c.textAlign='left';}
     }else{
-      const threshold=view.resourceFilter.minimum,values=d.amounts.filter(a=>a>=threshold),min=Math.min(...values),max=Math.max(...d.amounts),cell=16*scale,field=Math.ceil(128*scale);
+      const cell=16*scale,field=Math.ceil(128*scale);
+      // Old fields can remain during a pan or a freeze. Keep room for cell
+      // rounding and outlines. Labels and selection boxes can extend farther.
+      if(field<120 && view.selected!==d && (p.x+field < -2 || p.y+field < -2 ||
+          p.x > view.width+2 || p.y > view.height+2))continue;
+      const threshold=view.resourceFilter.minimum,values=d.amounts.filter(a=>a>=threshold),min=Math.min(...values),max=Math.max(...d.amounts);
       if(!values.length)continue;
       if(threshold===0){c.fillStyle=d.color+'38';c.fillRect(p.x,p.y,field,field);}
       if(cell>=8 || threshold>0)for(let x=0;x<8;x++)for(let z=0;z<8;z++){
