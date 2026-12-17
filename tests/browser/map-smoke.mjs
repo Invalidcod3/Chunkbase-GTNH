@@ -234,6 +234,8 @@ async function checkGeneratorRoundTrip() {
       throw Error('Incorrect map, structures, resources or spawn for '+generator+': '+capabilities);
   }
   await rescan('legacy ores',()=>change('ore-generator','gt-2.8.4'));
+  await rescan('Alpha terrain with legacy ores',()=>change('overworld-generator','rwg-alpha'));
+  if (byId('ore-terrain-setting').hidden) throw Error('Missing Alpha terrain estimate for 2.8.4');
   await rescan('smooth terrain with legacy ores',()=>change('overworld-generator','rwg2-smooth-291'));
   if (byId('ore-generator').value!=='gt-2.8.4' || !byId('ore-terrain-setting').hidden)
     throw Error('Legacy ores exposed 2.9 terrain retries');

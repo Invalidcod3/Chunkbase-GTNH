@@ -8,6 +8,7 @@ import {createProspectingProvider} from '../dist/engine/prospecting.js';
 import {validateResources} from '../dist/engine/resources.js';
 import {createAsteroidProvider,asteroidKinds} from '../dist/engine/asteroids.js';
 import {supportsOreTerrain} from '../dist/engine/overworld.js';
+import {createRwgProvider} from '../dist/engine/rwg-provider.js';
 
 const ids={overworld:0,nether:-1,twilight:7,end:1};
 const seed='3310148732949477122';
@@ -44,18 +45,77 @@ test('Alpha reproduces the 2.8.4 global rolls and never replays 2.9 terrain retr
     ['nether','1c983a00dab414fd254db4afdbbdfee7ec7a6289d28aeeec0dfabbe8603ed8f6'],
     ['twilight','14476d268aeae752c030ac938bc39e69db93b1b56995bc8f4491566ea7602132'],
   ]) {
-    const q=query(dimension);
-    const values=validateResources(await resources.predictResources(q,{getBiomeProvider:()=>assert.fail('terrain')}),'ORES');
+    const q=query(dimension,{...alpha,oreTerrainCheck:false});
+    let loads=0;
+    const values=validateResources(await resources.predictResources(q,{getBiomeProvider:()=>{loads++;}}),'ORES');
+    assert.equal(loads,0);
     assert.equal(values.length,7396);
     assert.equal(hash(values.map(v=>[v.id,v.x,v.z].join(' '))),digest);
     assert.ok(values.every(v=>v.configuredHeight && !v.heightRerolls && v.certainty==='POSSIBLE'));
-    assert.equal(supportsOreTerrain(dimension,alpha),false);
+    assert.equal(supportsOreTerrain(dimension,alpha),dimension==='overworld');
     assert.equal(await resources.verifyOrePoint({...q,bounds:{minX:24,minZ:24,maxX:25,maxZ:25}}),undefined);
     if (dimension==='twilight') {
       const coal=values.find(v=>v.id==='ore.mix.coal');
       assert.deepEqual([coal.minY,coal.maxY],[30,80]);
     }
   }
+});
+
+const point=(x,z)=>({...query('overworld',{...alpha,oreGenerator:'gt-2.8.4'}),
+  bounds:{minX:x,minZ:z,maxX:x+1,maxZ:z+1}});
+const terrain=sample=>({getBiomeProvider:()=>({legacyOreTerrainSampler:()=>sample})});
+
+test('2.8.4 uses separate XSTR streams for global rolls, height and bottom-layer placement',async()=>{
+  // Audit284. These heights are rock ceilings, after the Alpha topsoil allowance.
+  for(const [x,z,ceiling,id,base,retries] of [
+    [-312,-312,66,'garnettin',50,1], // first choice dolomite, Y182
+    [-312,-312,182,'dolomite',182,0], // no overlap tests the base itself
+    [-312,-312,49,'soapstone',20,2],
+    [168,120,65,'apatite',54,1], // iron in rock but no ore placed in the overlap
+    [-264,24,71,'magnetite',72,0], // overlap tests the bottom layer at Y71
+    [-72,-72,56,'gold',50,2], // after eight failed placements, try the seed chunk
+  ]) {
+    const q=point(x,z),context=terrain(()=>ceiling);
+    const [m]=validateResources(await resources.predictResources(q,context),'ORES');
+    assert.deepEqual([m.id,m.candidateMinY,m.candidateMaxY,m.heightRerolls??0],['ore.mix.'+id,base-1,base+7,retries]);
+    assert.equal(m.certainty,'POSSIBLE');
+    assert.deepEqual(await resources.verifyOrePoint(q,context),{basis:'legacyOreTerrain',options:[m]});
+  }
+  const probes=[];
+  assert.deepEqual(await resources.predictResources(point(-312,-312),terrain((x,z)=>{probes.push([x,z]);return 0;})),[]);
+  assert.equal(probes.length,16);
+  assert.deepEqual(probes[0],[-345,-343]);
+  assert.ok(probes.slice(8).every(([x,z])=>x>=-318 && z>=-318));
+});
+
+test('missing Alpha heights restore the first draw even mid-retry and cancellation propagates',async()=>{
+  const q=point(-312,-312);
+  const first=await resources.predictResources({...q,config:{...q.config,oreTerrainCheck:false}});
+  assert.equal(first[0].id,'ore.mix.dolomite');
+  let calls=0;
+  for(const ctx of [{},{getBiomeProvider:()=>({})},terrain(()=>NaN),terrain(()=>{
+    if (++calls===1) return 65;
+    throw Error('terrain');
+  })]) {
+    const reasons=[];
+    assert.deepEqual(await resources.predictResources(q,{...ctx,onTerrainFallback:r=>reasons.push(r)}),first);
+    assert.deepEqual(reasons,['overworld-terrain']);
+  }
+  assert.deepEqual(await resources.verifyOrePoint(q),{basis:'oreFirstDraw',options:first});
+  await assert.rejects(resources.predictResources(q,terrain(()=>{throw Error('CANCELLED');})),/CANCELLED/);
+});
+
+test('Alpha height columns are cached per seed and released with the terrain provider',()=>{
+  let configured,calls=0;
+  const map=createRwgProvider({
+    configure(seed){configured=seed;},
+    rawHeight(x,z){calls++;return Number(configured)+x+z+0.8;},
+  },{noise:'perlin',groups:{snow:[],cold:[],hot:[],wet:[],small:[]}},{});
+  const a=map.legacyOreTerrainSampler({seed:'3'});
+  assert.equal(a(-1,65),64);assert.equal(a(-1,65),64);assert.equal(calls,1);
+  const b=map.legacyOreTerrainSampler({seed:'7'});
+  assert.equal(b(-1,65),68);assert.equal(a(-1,65),64);
+  map.releaseCaches();assert.equal(a(-1,65),64);assert.equal(calls,4);
 });
 
 test('Alpha End ore and structure layers agree with JVM rolls, including Java int overflow and 2.9 round trips',async()=>{

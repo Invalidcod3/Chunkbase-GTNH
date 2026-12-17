@@ -3,22 +3,23 @@
 // Even space-only mixes occupy slots in the global roll. Heights apply to veins only.
 import {XstrRandom} from './random.js';
 
+// Overworld rows also record primary material ID, size and density from 2.8.4.
 const layers = [
   ['naquadah', 30, 'A'],
-  ['lignite', 160, 'O', 80, 210],
-  ['coal', 80, 'OT', 30, 80],
-  ['magnetite', 160, 'OT', 60, 180],
-  ['gold', 160, 'OETA', 30, 60],
-  ['iron', 120, 'ONT', 10, 40],
-  ['cassiterite', 50, 'OETA', 60, 220],
+  ['lignite', 160, 'O', 80, 210, 538, 32, 7],
+  ['coal', 80, 'OT', 30, 80, 535, 32, 5],
+  ['magnetite', 160, 'OT', 60, 180, 870, 32, 2],
+  ['gold', 160, 'OETA', 30, 60, 870, 32, 2],
+  ['iron', 120, 'ONT', 10, 40, 930, 24, 3],
+  ['cassiterite', 50, 'OETA', 60, 220, 57, 24, 4],
   ['tetrahedrite', 70, 'NEA', 80, 120],
   ['netherquartz', 80, 'N', 40, 80],
   ['sulfur', 100, 'N', 5, 20],
-  ['copper', 80, 'ONEA', 5, 60],
+  ['copper', 80, 'ONEA', 5, 60, 855, 24, 3],
   ['bauxite', 80, ''],
-  ['salts', 50, 'OT', 50, 70],
-  ['redstone', 60, 'ON', 5, 40],
-  ['soapstone', 40, 'OT', 20, 50],
+  ['salts', 50, 'OT', 50, 70, 944, 24, 2],
+  ['redstone', 60, 'ON', 5, 40, 810, 24, 2],
+  ['soapstone', 40, 'OT', 20, 50, 877, 16, 2],
   ['nickel', 40, 'ETA', 10, 40],
   ['platinum', 5, 'A'],
   ['pitchblende', 40, ''],
@@ -26,27 +27,27 @@ const layers = [
   ['molybdenum', 5, 'NETA', 20, 50],
   ['tungstate', 10, 'A'],
   ['sapphire', 60, 'T', 10, 25],
-  ['manganese', 20, 'ONA', 20, 30],
+  ['manganese', 20, 'ONA', 20, 30, 831, 16, 2],
   ['quartz', 20, 'N', 80, 120],
-  ['diamond', 40, 'OT', 5, 20],
+  ['diamond', 40, 'OT', 5, 20, 865, 16, 1],
   ['olivine', 60, 'TA', 10, 25],
-  ['apatite', 60, 'OT', 40, 60],
+  ['apatite', 60, 'OT', 40, 60, 530, 16, 2],
   ['galena', 40, ''],
-  ['lapis', 40, 'OTA', 20, 50],
+  ['lapis', 40, 'OTA', 20, 50, 524, 16, 4],
   ['beryllium', 30, 'NEA', 5, 30],
   ['uranium', 20, ''],
-  ['oilsand', 40, 'O', 50, 80],
+  ['oilsand', 40, 'O', 50, 80, 878, 16, 5],
   ['neutronium', 10, ''],
   ['aquaignis', 16, 'T', 5, 20],
   ['terraaer', 16, 'T', 5, 20],
   ['perditioordo', 16, 'T', 5, 20],
-  ['coppertin', 80, 'O', 80, 200],
+  ['coppertin', 80, 'O', 80, 200, 855, 24, 3],
   ['titaniumchrome', 16, ''],
-  ['mineralsand', 80, 'O', 50, 60],
-  ['garnettin', 80, 'O', 50, 60],
-  ['kaolinitezeolite', 60, 'O', 50, 70],
-  ['mica', 20, 'O', 20, 40],
-  ['dolomite', 40, 'O', 150, 200],
+  ['mineralsand', 80, 'O', 50, 60, 935, 24, 3],
+  ['garnettin', 80, 'O', 50, 60, 937, 24, 3],
+  ['kaolinitezeolite', 60, 'O', 50, 70, 929, 16, 4],
+  ['mica', 20, 'O', 20, 40, 924, 16, 2],
+  ['dolomite', 40, 'O', 150, 200, 914, 24, 4],
   ['platinumchrome', 10, ''],
   ['iridiummytryl', 10, ''],
   ['osmium', 10, ''],
@@ -83,7 +84,8 @@ const layers = [
   ['naquadria', 40, ''],
   ['awakeneddraconium', 20, ''],
   ['tengam', 80, ''],
-].map(([name,weight,flags,minY,maxY]) => ({id:'ore.mix.'+name,weight,flags,minY,maxY}));
+].map(([name,weight,flags,minY,maxY,primary,size,density]) =>
+  ({id:'ore.mix.'+name,weight,flags,minY,maxY,primary,size,density}));
 
 // GT subtracts weights until <= 0, so the first range includes both 0 and
 // its upper bound. Asteroids continue forward until an eligible layer is found.
@@ -133,14 +135,54 @@ export function matchLegacyAsteroids(end, profile) {
   return displays;
 }
 
-export function selectLegacyVein(packed, displays) {
-  const random = new XstrRandom(packed);
-  random.nextInt(100); // oreveinPercentage=100 still advances the same stream.
-  for (let i=0;i<64;i++) {
-    const display = displays.get(byRoll[random.nextInt(total)].id);
-    if (display) return display;
+// Model a northwest-first chunk sweep over GT's 5x5 window. When the vein
+// misses that chunk, GT tests local (7,9) at the base, not the bottom layer.
+function placeInChunk(packed, layer, stoneTop, x, z, offset) {
+  const random = new XstrRandom(packed ^ BigInt(layer.primary));
+  const base = layer.minY + random.nextInt(layer.maxY-layer.minY-5);
+  const west = x-random.nextInt(layer.size), east = x+16+random.nextInt(layer.size);
+  const left = x+offset*16, top = z+offset*16;
+  const x0 = Math.max(west,left+2), x1 = Math.min(east,left+18);
+  const north = z-random.nextInt(layer.size), south = z+16+random.nextInt(layer.size);
+  const z0 = Math.max(north,top+2), z1 = Math.min(south,top+18);
+  // Approximate the overlap by its central column. Only the bottom layer
+  // decides acceptance. Keep Java's short-circuit order for the two ores.
+  const overlap = x0<x1 && z0<z1;
+  const ceiling = overlap ? stoneTop(Math.floor((x0+x1-1)/2),Math.floor((z0+z1-1)/2))
+    : stoneTop(left+7,top+9);
+  if (ceiling===null) return undefined; // Missing terrain, preserve the first draw.
+  if (!overlap) return base<=ceiling ? base : null;
+  if (base-1>ceiling) return null;
+  // floor(sqrt(2+dx²+dz²)) is 3 for (-2,-2) and 1 at the centre.
+  const density = Math.max(1,Math.trunc(layer.density / (offset===0 ? 1 : 3)));
+  for (let px=x0;px<x1;px++) {
+    const bx = Math.max(1,Math.trunc(Math.max(px-west,east-px)/density));
+    for (let pz=z0;pz<z1;pz++) {
+      const bz = Math.max(1,Math.trunc(Math.max(pz-north,south-pz)/density));
+      if (random.nextInt(bz)===0 || random.nextInt(bx)===0 ||
+          (random.nextInt(7)===0 && (random.nextInt(bz)===0 || random.nextInt(bx)===0))) return base;
+    }
   }
   return null;
+}
+
+export function selectLegacyVein(packed, displays, stoneTop, x, z, offset=-2) {
+  const random = new XstrRandom(packed);
+  random.nextInt(100); // oreveinPercentage=100 still advances the same stream.
+  let failures = 0;
+  for (let i=0;i<64;i++) {
+    const layer = byRoll[random.nextInt(total)], display = displays.get(layer.id);
+    if (!display) continue;
+    if (!stoneTop) return display;
+    const base = placeInChunk(packed,layer,stoneTop,x,z,offset);
+    if (base===undefined) return selectLegacyVein(packed,displays);
+    if (base!==null) return {...display,candidateMinY:base-1,candidateMaxY:base+7,
+      ...(failures ? {heightRerolls:failures} : {})};
+    if (++failures===8) break;
+  }
+  // GT only records an empty result at the seed chunk. If the first
+  // neighbour failed, retry the same stream at the centre before omitting it.
+  return stoneTop && offset!==0 ? selectLegacyVein(packed,displays,stoneTop,x,z,0) : null;
 }
 
 export function selectLegacyAsteroid(seed,cx,cz) {

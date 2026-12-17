@@ -23,7 +23,8 @@
 
 [官方 2.8.4 清单](https://github.com/GTNewHorizons/DreamAssemblerXXL/blob/master/releases/manifests/2.8.4.json) 指向 GT5U 5.09.51.482。完整包中，主世界 21 种矿脉和末地小行星 13 种混合矿的单项权重与新版一致，但旧版按 [OreMixes 注册顺序](https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.51.482/src/main/java/gregtech/api/enums/OreMixes.java) 从 79 个矿层的全局总权重 3568 中抽取。浏览器按矿种 ID 匹配显示信息。矿种或权重不同的自定义表保留原有选择器。
 
-- [普通矿脉](https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.51.482/src/main/java/gregtech/common/GTWorldgenerator.java#L300-L411)先抽填充率，再沿用同一个 XSTR。权重扣至零即命中，维度不符时重抽，最多 [64 次](https://github.com/GTNewHorizons/GT-New-Horizons-Modpack/blob/2.8.4/config/GregTech/GregTech.cfg)。主世界、下界、暮色森林及末地显示首个合格候选和旧版配置高度。末地普通矿脉仍以全新末地的岛屿范围近似可生成区域。2.8.4 的点位复查按种子复算，不应用 2.9 的地形重试和存档观察值。
+- [普通矿脉](https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.51.482/src/main/java/gregtech/common/GTWorldgenerator.java#L300-L411)先抽填充率，再沿用同一个 XSTR。权重扣至零即命中，维度不符时重抽，最多 [64 次](https://github.com/GTNewHorizons/GT-New-Horizons-Modpack/blob/2.8.4/config/GregTech/GregTech.cfg)。末地普通矿脉仍以全新末地的岛屿范围近似可生成区域。
+- **RWG-Alpha 主世界**可开启“按地形估算矿脉（试用）”。根据地形高度和底层放置结果，按 2.8.4 的原随机序列重抽，最多尝试放置 8 次。地图和右键核查采用同一估算，显示候选矿层高度。实际生成顺序和地下空洞可能改变矿种。关闭此项、缺少高度数据或使用其他维度和地形时，显示首个维度允许的候选。
 - [末地小行星](https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.51.482/src/main/java/gregtech/common/GTWorldgenerator.java#L566-L649)按[默认配置](https://github.com/GTNewHorizons/GT-New-Horizons-Modpack/blob/2.8.4/config/GregTech/WorldGeneration.cfg)每区块独立做一次 1/300 判定。权重命中后沿列表继续找允许生成小行星的矿层，走到表尾才重抽。资源层显示全部矿种，结构层只显示硅岩、白钨矿和铂。坐标取生成起点，Y 为 50 至 199。参数 200 是生成步数。未检查起点是否为空气，也未模拟逐块放置。
 
 ### 回归样本

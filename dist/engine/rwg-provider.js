@@ -42,6 +42,10 @@ export function createRwgProvider(engine, profile, keys, options = {}) {
   const chunks = new Map();
   const displayIndices = new Map();
   const altarSites = new Map();
+  // Most veins use one column. Keep one full 4096-block scan plus overlap
+  // probes on desktop and scale down with the other caches on small devices.
+  const oreHeightLimit = 3*cacheLimit;
+  const oreHeights = new Map();
   let terrainLoading, alphaSurface;
   async function terrainForSeed(signal) {
     if(!options.loadStructureTerrain)return engine;
@@ -128,6 +132,7 @@ export function createRwgProvider(engine, profile, keys, options = {}) {
   function clearMapCaches() {
     chunks.clear();
     altarSites.clear();
+    oreHeights.clear();
     alphaSurface=undefined;
     rasters.clear(); rasterBytes = 0;
   }
@@ -141,6 +146,25 @@ export function createRwgProvider(engine, profile, keys, options = {}) {
   }
   return {
     apiVersion: 1,
+    legacyOreTerrainSampler(q) {
+      if (typeof engine.rawHeight!=='function') return null;
+      const seed = parseSeed(q.seed);
+      configure(seed);
+      return (x,z) => {
+        configure(seed);
+        // A 26-bit stride separates every Z within the world border.
+        const key = x*0x4000000+z;
+        if (!oreHeights.has(key)) {
+          // Alpha's unblended height includes the surface. Allow three
+          // blocks for topsoil without generating a full 16x16 chunk.
+          const top = Math.floor(engine.rawHeight(x,z))-3;
+          if (!Number.isFinite(top)) throw Error('Invalid RWG height');
+          if (oreHeights.size>=oreHeightLimit) oreHeights.clear();
+          oreHeights.set(key,top);
+        }
+        return oreHeights.get(key);
+      };
+    },
     releaseCaches() {
       clearMapCaches();
       dungeons?.releaseCaches();

@@ -165,9 +165,17 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
     validateBounds(q.bounds,1);
     if(signal?.aborted)throw Error('CANCELLED');
     const seed=BigInt(parseSeed(q.seed)), x=q.bounds.minX, z=q.bounds.minZ, id=ids[q.dimension];
-    const placement=placements[q.dimension];
-    if (!placement?.layers || !supportsOreTerrain(q.dimension,q.config) || q.mode!=='ORES'
+    if (!supportsOreTerrain(q.dimension,q.config) || q.mode!=='ORES'
         || (x-8)%16 || (z-8)%16) return undefined;
+    if (oreGenerator(q.config)==='gt-2.8.4') {
+      // Point and map use the same legacy stream, never the 2.9 replay table.
+      if (!legacyOres.get(q.dimension) || q.config.oreTerrainCheck===false) return undefined;
+      let fallback = false;
+      const items = await predictResources(q,{signal,getBiomeProvider,onTerrainFallback:()=>{fallback=true;}});
+      return {basis:fallback?'oreFirstDraw':'legacyOreTerrain',options:[items[0]??null]};
+    }
+    const placement=placements[q.dimension];
+    if (!placement?.layers) return undefined;
     if (q.config?.dimensionIds?.[q.dimension] !== undefined && q.config.dimensionIds[q.dimension] !== id)
       throw new Error('维度 ID 已改变，请重新导出匹配的资源配置包');
     const {oreChance,ores}=dimensions.get(id);
@@ -197,7 +205,7 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
     }
     return result;
   }
-  return { apiVersion: 1, verifyOrePoint, async predictResources(q, { signal, getBiomeProvider, onTerrainFallback } = {}) {
+  async function predictResources(q, { signal, getBiomeProvider, onTerrainFallback } = {}) {
     const seed = BigInt(parseSeed(q.seed)); validateBounds(q.bounds, 16777216);
     if (!['ORES','FLUID'].includes(q.mode)) throw new Error('未知资源图层');
     if (signal?.aborted) throw new Error('CANCELLED');
@@ -223,10 +231,28 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
     const nether = q.dimension === 'nether';
     const heightLayers = placements[q.dimension]?.layers;
     const terrainRequested = !fluids && q.config?.oreTerrainCheck !== false && supportsOreTerrain(q.dimension, q.config);
-    const useHeights = terrainRequested && heightLayers && (nether || getBiomeProvider);
+    const useHeights = terrainRequested && !oldGT && heightLayers && (nether || getBiomeProvider);
     const unavailable = twilight ? 'biome-provider' : 'overworld-terrain';
-    if (terrainRequested && !heightLayers) onTerrainFallback?.('ore-table');
-    else if (terrainRequested && !nether && !getBiomeProvider) onTerrainFallback?.(unavailable);
+    let stoneTop;
+    if (terrainRequested && !(oldGT ? legacy : heightLayers)) onTerrainFallback?.('ore-table');
+    else if (terrainRequested && legacy) {
+      const sample = await loadOptionalOreTerrain(async()=>{
+        const provider = await getBiomeProvider?.();
+        return provider?.legacyOreTerrainSampler?.(q);
+      },signal);
+      if (typeof sample!=='function') onTerrainFallback?.(unavailable);
+      else stoneTop = (x,z)=>{
+        try {
+          const height = sample(x,z);
+          if (Number.isFinite(height)) return height;
+        } catch (error) {
+          if (signal?.aborted || error?.message==='CANCELLED') throw Error('CANCELLED');
+        }
+        onTerrainFallback?.(unavailable);
+        stoneTop = undefined;
+        return null;
+      };
+    } else if (terrainRequested && !nether && !getBiomeProvider) onTerrainFallback?.(unavailable);
     const seedText = seed.toString();
     // Validate the full footprint above. Only ordinary equal-spacing veins
     // form this grid. End routing still needs to inspect each chunk.
@@ -260,7 +286,8 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
       } else if ((grid || (veinChunk(cx) && veinChunk(cz))) && !(rock && rock.x===cx*16+8 && rock.z===cz*16+8)) {
         // One marker per X/Z. Prefer the asteroid at an identical position.
         if (legacy) {
-          const display = selectLegacyVein(veinSeed(seed,id,cx,cz),legacy);
+          const packed = veinSeed(seed,id,cx,cz);
+          const display = selectLegacyVein(packed,legacy,stoneTop,cx*16,cz*16);
           if (display) result.push({...display,kind:'ORE_VEIN',source:'PREDICTED',size:16,
             x:cx*16+8,z:cz*16+8,certainty:'POSSIBLE'});
         } else if (total>0) {
@@ -315,5 +342,6 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
     }
     if(signal?.aborted)throw new Error('CANCELLED');
     return result;
-  }};
+  }
+  return {apiVersion:1,verifyOrePoint,predictResources};
 }

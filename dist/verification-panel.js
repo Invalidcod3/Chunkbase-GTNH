@@ -3,6 +3,7 @@ import {verifyMapPoint} from './engine/point-verification.js';
 
 const descriptions={
   seed:['按当前种子复算','Seed prediction'],
+  legacyOreTerrain:['按 2.8.4 地形估算，区块加载顺序可能改变矿种。','2.8.4 terrain estimate. Chunk load order can change the ore mix.'],
   oreFirstDraw:['当前主世界地形无法核查，仅列出首次抽选。','Overworld terrain verification is unavailable. Showing the first ore draw only.'],
   saved:['存档记录的出生点','Spawn recorded in the save'],
   stairs:['预测的要塞起始楼梯中心','Predicted centre of the starting stairs'],

@@ -37,8 +37,8 @@ export function usesMineshaftFastRandom(config) {
 }
 
 export function supportsOreTerrain(dimension, config) {
-  // Placement retries and saved point observations are calibrated for GTNH 2.9 only.
-  if (oreGenerator(config)==='gt-2.8.4') return false;
+  if (oreGenerator(config)==='gt-2.8.4')
+    return dimension==='overworld' && overworldGenerator(config)==='rwg-alpha';
   return dimension === 'nether' || dimension === 'twilight'
     || (dimension === 'overworld' && overworldGenerator(config) === 'rwg2-smooth-291');
 }

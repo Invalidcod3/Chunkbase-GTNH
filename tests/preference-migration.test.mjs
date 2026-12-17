@@ -74,6 +74,7 @@ test('the public 0.2.1 capture migrates to the rebuilt release without linking u
   writePreferences(s,v1(old.packs.slice(0,-1),{...config,overworldGenerator:'rwg2-smooth'}),saved);
   assert.equal(setup(old).key,setup(updated).key);
   assert.equal(setup(updated).key,setup(release(recalibrated)).key);
+  assert.equal(setup(updated).key,setup(release('f544f3007a17d8d1e0e25de6a90cb4800511f3bf5f884305ccd1e5609e5ef5fe')).key);
   assert.deepEqual(setup(release(recalibrated)).read(s,dims),{value:{version:1,...saved},migrated:true});
   assert.deepEqual(setup(updated).read(s,dims),{value:{version:1,...saved},migrated:true});
   assert.equal(setup(release('custom-capture')).read(s,dims),null);
