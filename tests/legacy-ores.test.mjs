@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
 import {oreHeightLayers} from '../dist/data/overworld-ore-heights.js';
 import {netherOreLayers} from '../dist/data/nether-ore-heights.js';
 import {twilightOreLayers} from '../dist/data/twilight-ore-heights.js';
@@ -190,6 +191,46 @@ test('Alpha End ore and structure layers agree with JVM rolls, including Java in
   }
   assert.deepEqual(await resources.predictResources(before),modern);
   assert.deepEqual(await structures.predictStructures(before),prior);
+});
+
+test('2.8.4 End triggers only on zero from the original 300-way XSTR draw',async()=>{
+  const config={...smooth,oreGenerator:'gt-2.8.4'};
+  // Chunk rolls from GT5U 5.09.51.482 in Audit284, independent of the 2.9 probability setting.
+  for(const [cx,cz,roll] of [[-70,-99,0],[-86,74,1],[-89,68,299]]) {
+    const q={...query('end',config),bounds:{minX:cx*16,minZ:cz*16,maxX:cx*16+16,maxZ:cz*16+16}};
+    const rocks=(await resources.predictResources(q)).filter(v=>v.kind==='ASTEROID_VEIN');
+    assert.deepEqual(rocks.map(v=>[v.x,v.y,v.z]),roll===0?[[-1107,96,-1582]]:[],`roll ${roll}`);
+  }
+});
+
+test('both End algorithms recover every independently located asteroid in the continuous save area',async()=>{
+  // One natural large ore nearest each measured cluster's centroid. These are
+  // block positions, not generator starts. A block may cross the scan boundary.
+  const samples=JSON.parse(await readFile(new URL('./fixtures/end-asteroid-ores.json',import.meta.url)));
+  const pack=structuredClone(asteroidProfile);
+  pack.dimensions[0].materials.push(structuredClone(pack.dimensions[0].materials[0]));
+  const api=createProspectingProvider(profile,ids,{asteroidProfile:pack,now:()=>0});
+  for(const [oreGenerator,count] of [['gt-2.8.4',10],['gt-2.9',87]]) {
+    const q={...query('end',{...alpha,oreGenerator}),bounds:{minX:-2048,minZ:1024,maxX:-1024,maxZ:2048}};
+    const rocks=(await api.predictResources(q)).filter(v=>v.kind==='ASTEROID_VEIN');
+    assert.equal(rocks.length,count);
+    assert.equal(samples[oreGenerator].length,count);
+    const recovered=new Set();
+    for(const rock of rocks) {
+      const {x,z}=rock;
+      const {asteroid:a}=await api.verifyOrePoint({...q,bounds:{minX:x,minZ:z,maxX:x+1,maxZ:z+1}});
+      const width=a.maxX-a.minX+1,depth=a.maxZ-a.minZ+1;
+      const matches=samples[oreGenerator].filter(([mix,bx,by,bz,material])=>{
+        if(rock.id!=='asteroid.vein:ore.mix.'+mix || bx<a.minX || bx>a.maxX ||
+           by<a.minY || by>a.maxY || bz<a.minZ || bz>a.maxZ)return false;
+        const index=((by-a.minY)*depth+bz-a.minZ)*width+bx-a.minX;
+        return a.materials[a.blocks[index]-2]?.id===material;
+      });
+      assert.equal(matches.length,1,`${oreGenerator} at ${x},${z}`);
+      recovered.add(matches[0]);
+    }
+    assert.equal(recovered.size,count);
+  }
 });
 
 test('2.8.4 End replays match saved natural ore coordinates and material IDs in Y/Z/X order',async()=>{
