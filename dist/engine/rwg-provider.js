@@ -146,6 +146,16 @@ export function createRwgProvider(engine, profile, keys, options = {}) {
   }
   return {
     apiVersion: 1,
+    async legacyOreHostProbe(q,signal) {
+      const blocks=options.spawnProfile?.blocks;
+      if (!blocks?.includes('minecraft:stone') || !(options.loadStructureTerrain || engine.structureBlocks)) return null;
+      configure(parseSeed(q.seed));
+      const terrain=await terrainForSeed(signal);
+      if (typeof terrain.structureBlocks!=='function') return null;
+      // Share Alpha's cave/surface replay. The chunk cache lives for this point only.
+      const block=terrainReader(terrain,blocks);
+      return (x,y,z)=>block(x,y,z)==='minecraft:stone';
+    },
     legacyOreTerrainSampler(q) {
       if (typeof engine.rawHeight!=='function') return null;
       const seed = parseSeed(q.seed);

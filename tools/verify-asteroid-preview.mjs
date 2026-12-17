@@ -52,8 +52,10 @@ try {
   }
   // Real Alpha terrain and 2.8.4 save observations, including an empty
   // bottom layer and an exhausted neighbour followed by a seed-chunk retry.
-  for (const [x,z,first,placed,retries] of [
-    [-312,-312,'dolomite','garnettin',1],[168,120,'iron','apatite',1],[-72,-72,'coppertin','gold',2],
+  for (const [x,z,first,placed,retries,alternatives,counts] of [
+    [-312,-312,'dolomite','garnettin',1,['soapstone'],[24,1]],
+    [168,120,'iron','apatite',1,['iron'],[1,24]],
+    [-72,-72,'coppertin','gold',2,[],[25]],
   ]) {
     const point={dimension:'overworld',mode:'ORES',seed:'3310148732949477122',
       config:{...config,overworldGenerator:'rwg-alpha',oreGenerator:'gt-2.8.4',oreTerrainCheck:true},
@@ -61,7 +63,10 @@ try {
     const items=await client.request('predictResources',point);
     assert.deepEqual(items.map(m=>[m.id,m.heightRerolls]),[['ore.mix.'+placed,retries]]);
     const check=await client.request('predictResources',{...point,verifyPoint:true});
-    assert.deepEqual(check,{basis:'legacyOreTerrain',options:items});
+    assert.equal(check.basis,'legacyOreTerrain');
+    assert.deepEqual(check.options[0],items[0]);
+    assert.deepEqual(check.options.slice(1).map(m=>m.id),alternatives.map(name=>'ore.mix.'+name));
+    assert.deepEqual(check.orderCounts,counts);
     point.config.oreTerrainCheck=false;
     assert.deepEqual((await client.request('predictResources',point)).map(m=>m.id),['ore.mix.'+first]);
   }

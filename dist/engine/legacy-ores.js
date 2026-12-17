@@ -2,6 +2,7 @@
 // O = Overworld, N = Nether, E = End, T = Twilight, A = End asteroid.
 // Even space-only mixes occupy slots in the global roll. Heights apply to veins only.
 import {XstrRandom} from './random.js';
+import {rankPointOutcomes} from './point-verification.js';
 
 // Overworld rows also record primary material ID, size and density from 2.8.4.
 const layers = [
@@ -135,54 +136,83 @@ export function matchLegacyAsteroids(end, profile) {
   return displays;
 }
 
-// Model a northwest-first chunk sweep over GT's 5x5 window. When the vein
-// misses that chunk, GT tests local (7,9) at the base, not the bottom layer.
-function placeInChunk(packed, layer, stoneTop, x, z, offset) {
+// GT re-seeds placement for every mix in every possible first chunk.
+function placeInChunk(packed, layer, x, z, dx, dz, stoneTop, hasStone) {
   const random = new XstrRandom(packed ^ BigInt(layer.primary));
   const base = layer.minY + random.nextInt(layer.maxY-layer.minY-5);
   const west = x-random.nextInt(layer.size), east = x+16+random.nextInt(layer.size);
-  const left = x+offset*16, top = z+offset*16;
+  const left = x+dx*16, top = z+dz*16;
   const x0 = Math.max(west,left+2), x1 = Math.min(east,left+18);
   const north = z-random.nextInt(layer.size), south = z+16+random.nextInt(layer.size);
   const z0 = Math.max(north,top+2), z1 = Math.min(south,top+18);
-  // Approximate the overlap by its central column. Only the bottom layer
-  // decides acceptance. Keep Java's short-circuit order for the two ores.
   const overlap = x0<x1 && z0<z1;
-  const ceiling = overlap ? stoneTop(Math.floor((x0+x1-1)/2),Math.floor((z0+z1-1)/2))
-    : stoneTop(left+7,top+9);
-  if (ceiling===null) return undefined; // Missing terrain, preserve the first draw.
-  if (!overlap) return base<=ceiling ? base : null;
-  if (base-1>ceiling) return null;
-  // floor(sqrt(2+dx²+dz²)) is 3 for (-2,-2) and 1 at the centre.
-  const density = Math.max(1,Math.trunc(layer.density / (offset===0 ? 1 : 3)));
+  // Outside the vein GT tests local (7,9) at the base. The fast map pass
+  // approximates an overlap by one column. Verification tests each rolled block.
+  if (hasStone) {
+    if (!overlap) return hasStone(left+7,base,top+9) ? base : null;
+  } else {
+    const ceiling = overlap ? stoneTop(Math.floor((x0+x1-1)/2),Math.floor((z0+z1-1)/2))
+      : stoneTop(left+7,top+9);
+    if (!Number.isFinite(ceiling)) return undefined;
+    if (!overlap) return base<=ceiling ? base : null;
+    if (base-1>ceiling) return null;
+  }
+  const distance = Math.floor(Math.sqrt(2+dx*dx+dz*dz));
+  const density = Math.max(1,Math.trunc(layer.density/distance));
   for (let px=x0;px<x1;px++) {
     const bx = Math.max(1,Math.trunc(Math.max(px-west,east-px)/density));
     for (let pz=z0;pz<z1;pz++) {
       const bz = Math.max(1,Math.trunc(Math.max(pz-north,south-pz)/density));
-      if (random.nextInt(bz)===0 || random.nextInt(bx)===0 ||
-          (random.nextInt(7)===0 && (random.nextInt(bz)===0 || random.nextInt(bx)===0))) return base;
+      const rolled = random.nextInt(bz)===0 || random.nextInt(bx)===0 ||
+        (random.nextInt(7)===0 && (random.nextInt(bz)===0 || random.nextInt(bx)===0));
+      if (rolled && (!hasStone || hasStone(px,base-1,pz))) return base;
     }
   }
   return null;
 }
 
-export function selectLegacyVein(packed, displays, stoneTop, x, z, offset=-2) {
+function tryLegacyVein(packed, displays, x, z, dx, dz, stoneTop, hasStone) {
   const random = new XstrRandom(packed);
   random.nextInt(100); // oreveinPercentage=100 still advances the same stream.
   let failures = 0;
   for (let i=0;i<64;i++) {
     const layer = byRoll[random.nextInt(total)], display = displays.get(layer.id);
     if (!display) continue;
-    if (!stoneTop) return display;
-    const base = placeInChunk(packed,layer,stoneTop,x,z,offset);
-    if (base===undefined) return selectLegacyVein(packed,displays);
+    if (!stoneTop && !hasStone) return display;
+    const base = placeInChunk(packed,layer,x,z,dx,dz,stoneTop,hasStone);
+    if (base===undefined) return undefined;
     if (base!==null) return {...display,candidateMinY:base-1,candidateMaxY:base+7,
       ...(failures ? {heightRerolls:failures} : {})};
     if (++failures===8) break;
   }
-  // GT only records an empty result at the seed chunk. If the first
-  // neighbour failed, retry the same stream at the centre before omitting it.
-  return stoneTop && offset!==0 ? selectLegacyVein(packed,displays,stoneTop,x,z,0) : null;
+  return null;
+}
+
+export function selectLegacyVein(packed, displays, stoneTop, x, z) {
+  let result = tryLegacyVein(packed,displays,x,z,-2,-2,stoneTop);
+  if (result===null && stoneTop) result = tryLegacyVein(packed,displays,x,z,0,0,stoneTop);
+  return result===undefined ? tryLegacyVein(packed,displays) : result;
+}
+
+export async function verifyLegacyVein({packed,displays,x,z,stoneTop,hasStone,signal,yieldTask,now}) {
+  const trials=[];
+  let deadline=now()+16;
+  for (let dz=-2;dz<=2;dz++) for (let dx=-2;dx<=2;dx++) {
+    if (signal?.aborted) throw Error('CANCELLED');
+    const draw=tryLegacyVein(packed,displays,x-8,z-8,dx,dz,stoneTop,hasStone);
+    if (draw===undefined) return undefined;
+    trials.push(draw && {...draw,x,z,kind:'ORE_VEIN',source:'PREDICTED',size:16,certainty:'POSSIBLE'});
+    if (now()>=deadline) { await yieldTask(); deadline=now()+16; }
+  }
+  if (signal?.aborted) throw Error('CANCELLED');
+  // Only the seed chunk can cache a failed vein as empty. Reuse its outcome
+  // for failed neighbours, just as the overview does for the northwest case.
+  const centre=trials[12];
+  for (let i=0;i<trials.length;i++) trials[i]??=centre;
+  const first=trials[0];
+  const options=[first,...rankPointOutcomes(trials).filter(m=>m?.id!==first?.id)].slice(0,5);
+  const orderCounts=options.map(m=>trials.filter(t=>t?.id===m?.id).length);
+  return {basis:hasStone?'legacyOreTerrain':'legacyOreHeights',options,orderCounts};
 }
 
 export function selectLegacyAsteroid(seed,cx,cz) {

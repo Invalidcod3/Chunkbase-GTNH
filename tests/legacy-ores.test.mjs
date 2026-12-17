@@ -79,13 +79,61 @@ test('2.8.4 uses separate XSTR streams for global rolls, height and bottom-layer
     const [m]=validateResources(await resources.predictResources(q,context),'ORES');
     assert.deepEqual([m.id,m.candidateMinY,m.candidateMaxY,m.heightRerolls??0],['ore.mix.'+id,base-1,base+7,retries]);
     assert.equal(m.certainty,'POSSIBLE');
-    assert.deepEqual(await resources.verifyOrePoint(q,context),{basis:'legacyOreTerrain',options:[m]});
+    const result=await resources.verifyOrePoint(q,context);
+    assert.equal(result.basis,'legacyOreHeights');
+    assert.deepEqual(result.options[0],m);
+    assert.equal(result.orderCounts.reduce((a,b)=>a+b),25);
   }
   const probes=[];
   assert.deepEqual(await resources.predictResources(point(-312,-312),terrain((x,z)=>{probes.push([x,z]);return 0;})),[]);
   assert.equal(probes.length,16);
   assert.deepEqual(probes[0],[-345,-343]);
   assert.ok(probes.slice(8).every(([x,z])=>x>=-318 && z>=-318));
+});
+
+test('2.8.4 point replay checks each first chunk, prioritizes the northwest and ranks distinct alternatives',async()=>{
+  const q=point(-312,-312);
+  const probes=new Set();
+  const ctx={getBiomeProvider:()=>({
+    legacyOreTerrainSampler:()=>()=>182,
+    legacyOreHostProbe:()=> (x,y,z)=>{
+      probes.add(Math.floor((x+320-2)/16)+','+Math.floor((z+320-2)/16));
+      return y<=182 && !(x===-345 && z===-343 && y>20);
+    },
+  })};
+  const [marker]=await resources.predictResources(q,ctx);
+  assert.equal(marker.id,'ore.mix.dolomite');
+  assert.equal(probes.size,0);
+  const result=await resources.verifyOrePoint(q,ctx);
+  assert.equal(result.basis,'legacyOreTerrain');
+  assert.equal(probes.size,25);
+  assert.deepEqual(result.options.map(m=>[m.id,m.candidateMinY,m.candidateMaxY]),[
+    ['ore.mix.soapstone',19,27],['ore.mix.dolomite',181,189],['ore.mix.garnettin',49,57],
+  ]);
+  assert.deepEqual(result.orderCounts,[1,21,3]);
+  assert.equal(await resources.verifyOrePoint({...q,config:{...q.config,oreTerrainCheck:false}},ctx),undefined);
+  const empty=await resources.verifyOrePoint(q,{getBiomeProvider:()=>({legacyOreHostProbe:()=>()=>false})});
+  assert.deepEqual(empty,{basis:'legacyOreTerrain',options:[null],orderCounts:[25]});
+});
+
+test('2.8.4 point checks discard partial terrain on failure and stop when cancelled',async()=>{
+  const q=point(-312,-312);
+  let calls=0;
+  const ctx={getBiomeProvider:()=>({
+    legacyOreTerrainSampler:()=>()=>66,
+    legacyOreHostProbe:()=>()=>{if (++calls>3) throw Error('incomplete chunk');return true;},
+  })};
+  const fallback=await resources.verifyOrePoint(q,ctx);
+  assert.equal(calls,4);
+  assert.equal(fallback.basis,'legacyOreHeights');
+  assert.deepEqual(fallback.orderCounts,[25]);
+  assert.equal(fallback.options[0].id,'ore.mix.garnettin');
+  const controller=new AbortController();
+  let t=0;
+  const cancelling=createProspectingProvider(profile,ids,{now:()=>t+=20,yieldTask:()=>controller.abort()});
+  calls=0;
+  await assert.rejects(cancelling.verifyOrePoint(q,{...ctx,signal:controller.signal}),/CANCELLED/);
+  assert.equal(calls,1);
 });
 
 test('missing Alpha heights restore the first draw even mid-retry and cancellation propagates',async()=>{

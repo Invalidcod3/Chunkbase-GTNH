@@ -3,7 +3,7 @@ import { validateBounds } from './native.js';
 import { validateResources } from './resources.js';
 import {asteroidDimensions,validateAsteroidResources,selectAsteroidResource,createFreshEndClassifier} from './asteroid-resources.js';
 import { oreGenerator, supportsOreTerrain } from './overworld.js';
-import {matchLegacyLayers, matchLegacyAsteroids, selectLegacyVein, selectLegacyAsteroid} from './legacy-ores.js';
+import {matchLegacyLayers, matchLegacyAsteroids, selectLegacyVein, selectLegacyAsteroid, verifyLegacyVein} from './legacy-ores.js';
 import { oreHeightLayers } from '../data/overworld-ore-heights.js';
 import { twilightOreLayers } from '../data/twilight-ore-heights.js';
 import { netherOreLayers } from '../data/nether-ore-heights.js';
@@ -167,21 +167,34 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
     const seed=BigInt(parseSeed(q.seed)), x=q.bounds.minX, z=q.bounds.minZ, id=ids[q.dimension];
     if (!supportsOreTerrain(q.dimension,q.config) || q.mode!=='ORES'
         || (x-8)%16 || (z-8)%16) return undefined;
-    if (oreGenerator(q.config)==='gt-2.8.4') {
-      // Point and map use the same legacy stream, never the 2.9 replay table.
-      if (!legacyOres.get(q.dimension) || q.config.oreTerrainCheck===false) return undefined;
-      let fallback = false;
-      const items = await predictResources(q,{signal,getBiomeProvider,onTerrainFallback:()=>{fallback=true;}});
-      return {basis:fallback?'oreFirstDraw':'legacyOreTerrain',options:[items[0]??null]};
-    }
+    const legacy=oreGenerator(q.config)==='gt-2.8.4';
+    const displays=legacy && legacyOres.get(q.dimension);
     const placement=placements[q.dimension];
-    if (!placement?.layers) return undefined;
+    if (legacy ? !displays || q.config.oreTerrainCheck===false : !placement?.layers) return undefined;
     if (q.config?.dimensionIds?.[q.dimension] !== undefined && q.config.dimensionIds[q.dimension] !== id)
       throw new Error('维度 ID 已改变，请重新导出匹配的资源配置包');
     const {oreChance,ores}=dimensions.get(id);
     const cx=(x-8)/16,cz=(z-8)/16,packed=veinSeed(seed,id,cx,cz);
     if (!veinChunk(cx) || !veinChunk(cz) || new XstrRandom(packed).nextInt(100)>=oreChance)
       return {basis:'seed',options:[null]};
+    if (legacy) {
+      const biome=await loadOptionalOreTerrain(()=>getBiomeProvider?.(),signal);
+      const params={packed,displays,x,z,signal,yieldTask,now};
+      // Discard partial runs if the optional terrain fails. Do not mix
+      // block-based trials, height estimates or the modern observed table.
+      const full=await loadOptionalOreTerrain(async()=>{
+        const hasStone=await biome?.legacyOreHostProbe?.(q,signal);
+        if (hasStone) return verifyLegacyVein({...params,hasStone});
+      },signal);
+      if (full) return full;
+      const heights=await loadOptionalOreTerrain(async()=>{
+        const stoneTop=await biome?.legacyOreTerrainSampler?.(q);
+        if (stoneTop) return verifyLegacyVein({...params,stoneTop});
+      },signal);
+      if (heights) return heights;
+      const first=selectLegacyVein(packed,displays);
+      return {basis:'oreFirstDraw',options:[first && {...first,x,z,kind:'ORE_VEIN',source:'PREDICTED',size:16,certainty:'POSSIBLE'}]};
+    }
     const total=ores.reduce((n,e)=>n+e.weight,0);
     const display=entry=>entry.display===null ? undefined
       : {...profile.ores[entry.display],kind:'ORE_VEIN',source:'PREDICTED',size:16,x,z};

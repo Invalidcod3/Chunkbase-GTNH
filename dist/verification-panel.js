@@ -3,7 +3,8 @@ import {verifyMapPoint} from './engine/point-verification.js';
 
 const descriptions={
   seed:['按当前种子复算','Seed prediction'],
-  legacyOreTerrain:['按 2.8.4 地形估算，区块加载顺序可能改变矿种。','2.8.4 terrain estimate. Chunk load order can change the ore mix.'],
+  legacyOreTerrain:['结合岩层和洞穴模拟 25 种生成顺序。首项假设西北角先生成，其余按出现次数排序。','Checked rock and caves for 25 possible starting chunks. The first result assumes a northwest start. Others follow in order of frequency.'],
+  legacyOreHeights:['缺少方块数据，仅按高度模拟 25 种生成顺序。首项假设西北角先生成，其余按出现次数排序。','Block data unavailable. Estimated 25 starting chunks by height. The first result assumes a northwest start. Others follow in order of frequency.'],
   oreFirstDraw:['当前主世界地形无法核查，仅列出首次抽选。','Overworld terrain verification is unavailable. Showing the first ore draw only.'],
   saved:['存档记录的出生点','Spawn recorded in the save'],
   stairs:['预测的要塞起始楼梯中心','Predicted centre of the starting stairs'],
@@ -95,7 +96,8 @@ export function createVerificationPanel(panel,view,{request,copy,getWorld,getLan
           : `Estimated across 25 possible first chunks, with ${n} additional ${n===1?'outcome':'outcomes'} from block-by-block placement.`;
       }
       const hasCandidate=result.options.some(point=>point!==null);
-      for(const point of result.options) {
+      for(const [index,point] of result.options.entries()) {
+        const count=result.orderCounts?.[index];
         const item=document.createElement('li');
         const row=document.createElement(point?'button':'span');
         item.append(row);
@@ -106,17 +108,19 @@ export function createVerificationPanel(panel,view,{request,copy,getWorld,getLan
           if(src){const icon=document.createElement('img');icon.src=src;icon.alt='';row.append(icon);}
           const name=document.createElement('span'),coords=document.createElement('span');
           name.textContent=markerName(point);coords.textContent=mapCoordinateText(point);
+          if(count)coords.textContent='Y '+point.candidateMinY+'–'+point.candidateMaxY+' · '+count+'/25';
           if(point.yRange)coords.textContent+=' · Y '+point.yRange.join('–');
           if(Number.isInteger(point.groundY))coords.textContent+=(zh?' · 约 Y ':' · approx. Y ')+point.groundY;
           coords.className='verification-coordinates';row.append(name,coords);
           row.title=zh?'在地图上定位':'Locate on map';
           row.onclick=()=>{active.anchor=point;view.goto(point.x,point.z);};
-          appendCopyActions(item,name.textContent,mapCoordinateText(point),mapCoordinateText(point,true),zh,coords.textContent);
+          appendCopyActions(item,name.textContent,mapCoordinateText(point),mapCoordinateText(point,true),zh,count?mapCoordinateText(point):coords.textContent);
           if(active.mode==='STRUCTURE' && (point.x!==marker.x || point.z!==marker.z))displaced.push(point);
         } else if(result.basis==='dungeonWater')row.textContent=zh?'加载顺序未知，刷怪笼可能被地下湖覆盖':'Unknown load order · underground lake may overwrite spawner';
         else if(result.basis==='dungeonNoRoom')row.textContent=zh?'本次重放未找到房间':'No room found in this replay';
         else if(hasCandidate)row.textContent=zh?'概率不刷新':'May not generate';
         else row.textContent=zh?'不刷新':'Does not generate';
+        if(!point && count)row.textContent=(zh?'未生成':'No vein')+' · '+count+'/25';
         list.append(item);
       }
       if(result.basis==='dungeonWater' && Array.isArray(result.chests))for(const chest of result.chests) {
@@ -152,7 +156,7 @@ export function createVerificationPanel(panel,view,{request,copy,getWorld,getLan
     try {
       const result=await verifyMapPoint(request,world,marker,mode,controller.signal);
       if(controller.signal.aborted)return;
-      if(result && result.basis!=='oreFirstDraw')cache.set(key,result);
+      if(result && result.basis!=='oreFirstDraw' && result.basis!=='legacyOreHeights')cache.set(key,result);
       if(active?.key===key){active.result=result;render();}
     } catch(error) {
       if(!controller.signal.aborted && active?.key===key){active.error=error.message;render();}
