@@ -5,13 +5,14 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {parseArgs} from 'node:util';
-import {runtimeHash,runtimePrefix,isRuntimeFile,sourceDirectories,sourceFiles,verifyGitSource} from './release-runtime.mjs';
+import {runtimeHash,runtimePrefix,isRuntimeFile,sourceDirectories,sourceFiles,verifyAlphaCalibration,verifyGitSource} from './release-runtime.mjs';
 import {crc32} from '../dist/export.js';
 import {dimensions} from '../dist/engine/catalog.js';
 const root=fileURLToPath(new URL('../',import.meta.url)),out=path.join(root,'artifacts');
 const {values}=parseArgs({options:{'check-git':{type:'boolean'}}});
 const report=JSON.parse(await readFile(path.join(out,'release-report.json'),'utf8'));
-if(values['check-git'])assert.ok(report.archives['chunkbase-gtnh-source.zip'],'Missing source ZIP in build report');
+for(const name of ['chunkbase-gtnh-source.zip','chunkbase-gtnh-cloudflare.zip'])
+  assert.ok(report.archives[name],'Missing archive in build report: '+name);
 const pkg=JSON.parse(await readFile(path.join(root,'package.json'),'utf8'));
 assert.equal(report.version,pkg.version,'Build report version must match package metadata');
 const hashes=await readFile(path.join(out,'RELEASE-SHA256SUMS.txt'),'utf8');
@@ -38,6 +39,7 @@ function runtimeEntries(archive,prefix){
 }
 const sensitiveName=/(?:^|\/)(?:\.git|\.env(?:\.[^/]*)?|node_modules|\.wrangler|runtime-session|diagnostics|logs|saves)(?:\/|$)|\.(?:jar|class|dat|mca|log|pyc)$/i;
 const credentials=/(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{60,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
+let deployedAlpha,sourceAlpha;
 for(const [name,summary] of Object.entries(report.archives)){
   const bytes=await readFile(path.join(out,name)),files=entries(bytes);
   assert.ok(hashes.includes(`${createHash('sha256').update(bytes).digest('hex')}  ${name}`));
@@ -53,6 +55,7 @@ for(const [name,summary] of Object.entries(report.archives)){
     const prefix=runtimePrefix({hash:layout.current,flat:false});
     const runtime=runtimeEntries(files,prefix);
     assert.equal(runtimeHash(runtime),layout.current,'Active runtime SHA-256');
+    deployedAlpha=await verifyAlphaCalibration(file=>runtime.get(file));
     const allowed=[prefix];
     if(layout.previous){
       const old=runtimePrefix(layout.previous);
@@ -136,9 +139,7 @@ for(const [name,summary] of Object.entries(report.archives)){
     const display=JSON.parse(files.get('tools/desktop-display/manifest.json'));
     for(const [file,record] of Object.entries(display.files))
       assert.equal(createHash('sha256').update(files.get('tools/desktop-display/'+file)).digest('hex'),record.sha256,'Archived display snapshot changed: '+file);
-    const alpha=JSON.parse(files.get('runtime/packs/rwg/spawn-provenance.json'));
-    for(const file of ['tools/spawn-reference/alpha-2.8.4-terrain.json','tools/worldgen-compiler/dungeon-reach.js.inc'])
-      assert.equal(createHash('sha256').update(files.get(file)).digest('hex'),alpha.hashes[file],'Archived Alpha calibration changed: '+file);
+    sourceAlpha=await verifyAlphaCalibration(file=>files.get('runtime/'+file),file=>files.get(file));
     if(values['check-git']){
       const tree=execFileSync('git',['ls-tree','-r','-z','HEAD','--',...sourceDirectories,...sourceFiles],{cwd:root,encoding:'utf8'});
       console.log(`Source ZIP matches Git HEAD: ${verifyGitSource(files,tree)} files (runtime/ excluded).`);
@@ -146,3 +147,4 @@ for(const [name,summary] of Object.entries(report.archives)){
   }
   console.log(`${name}: ${files.size} files, hashes/CRC/path and content checks passed.`);
 }
+assert.equal(deployedAlpha,sourceAlpha,'RWG-Alpha calibration differs between the active deployment and source ZIP');

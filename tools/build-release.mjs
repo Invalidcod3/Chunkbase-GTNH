@@ -8,7 +8,7 @@ import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {zipStore} from '../dist/export.js';
 import {writeReleaseAssets} from './release-assets.mjs';
-import {releaseFiles as files,sourceDirectories,sourceFiles,versionRelease} from './release-runtime.mjs';
+import {releaseFiles as files,sourceDirectories,sourceFiles,verifyAlphaCalibration,versionRelease} from './release-runtime.mjs';
 import {mergePackRegistries} from './merge-pack-registry.mjs';
 import {NAMED_DISPLAY_COLORS} from '../dist/engine/biome-display-colors.js';
 
@@ -23,11 +23,9 @@ const villageProfile=JSON.parse(await readFile(path.join(root,'dist/data/village
 const rwgProvider=await readFile(path.join(runtime,'packs/rwg/provider.js'),'utf8');
 if(!rwgProvider.includes('villageProfile')||!rwgProvider.includes('../../data/village-profile.json'))
   throw new Error('Rebuild the runtime provider with the current Village Names profile before packaging.');
-const alphaValidation=JSON.parse(await readFile(path.join(runtime,'packs/rwg/spawn-provenance.json'),'utf8'));
-const alphaReplay=await readFile(path.join(runtime,'packs/spawn/selection.js'));
-if(!rwgProvider.includes('loadStructureTerrain') || !alphaValidation.terrainBlockChecks ||
-   alphaValidation.hashes?.['private-packs/spawn-browser/selection.js']!==createHash('sha256').update(alphaReplay).digest('hex'))
+if(!rwgProvider.includes('loadStructureTerrain'))
   throw new Error('Rebuild the calibrated RWG-Alpha structure terrain runtime before packaging.');
+await verifyAlphaCalibration(name=>readFile(path.join(runtime,name)),name=>readFile(path.join(root,name)));
 if(!runtimeInfo.environmentId||!runtimeInfo.options?.space||!runtimeInfo.options?.resources)
   throw new Error('A complete calibrated runtime is required; use --runtime-dir private-packs/rwg-local-preview in the maintainer workspace.');
 
@@ -75,7 +73,8 @@ await writeFile(path.join(web,'build-info.json'),JSON.stringify(info,null,2)+'\n
 // CLI launchers belong in the source/local package, not the hosted assets.
 const excludedHosted=new Set(['Start.cmd','start-local.mjs','HOW-TO-RUN.txt']);
 for(const name of excludedHosted)await unlink(path.join(web,name));
-const layout=await versionRelease({web,payload,runtime,previousDeploy,root});
+const {layout,retentionSource}=await versionRelease({web,payload,runtime,previousDeploy,root});
+if(!retentionSource)console.warn('No deployed runtime selected. For an existing site supply --previous-deploy or unpack the live site in artifacts/deployed.');
 await writeReleaseAssets(web,layout);
 const fileCount=(await files(web)).length;
 if(fileCount>1000)throw Error('Deployment requires '+fileCount+' files; dashboard limit is 1,000.');
@@ -94,5 +93,5 @@ for(const [name,dir] of [['chunkbase-gtnh-cloudflare.zip',web],['chunkbase-gtnh-
   summaries[name]={files:entries.length,bytes:bytes.length};
 }
 await writeFile(path.join(out,'RELEASE-SHA256SUMS.txt'),checksums.join('\n')+'\n');
-await writeFile(path.join(out,'release-report.json'),JSON.stringify({version:pkg.version,sourceDirectory:path.relative(root,source),deploymentDirectory:path.relative(root,web),environmentId:info.environmentId,layout,archives:summaries},null,2)+'\n');
-console.log(JSON.stringify({source,web,...summaries},null,2));
+await writeFile(path.join(out,'release-report.json'),JSON.stringify({version:pkg.version,sourceDirectory:path.relative(root,source),deploymentDirectory:path.relative(root,web),environmentId:info.environmentId,retentionSource,layout,archives:summaries},null,2)+'\n');
+console.log(JSON.stringify({source,web,retentionSource,layout,...summaries},null,2));

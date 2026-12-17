@@ -8,6 +8,7 @@ const legacyPrefix='amidst-view-v1:';
 const standardReleaseCaptures=[
   '041af20538180b0c6c3d034f0ce57278aa4502d3f773444f0576e8659aa609f7',
   'c0feb8185eada0652d0bbc0bcb2078ad40a2d115c01cbc722c447db23e1e5510',
+  '4c3d7e41d9cdfa9dd6c40ec4d04b9728e19e600c5ee56e4e208463acaf2aba4c',
 ];
 
 // Fetch the two parts of the installation identity together. A 404 can mean an

@@ -23,6 +23,7 @@ from worldgen_steps import STAGES, SESSION, steps
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIRS = ('dist', 'tools', 'tests', 'docs')
 SOURCE_FILES = ('package.json', 'README.md', 'LICENSE', '.gitignore', '.gitattributes', 'reference-lock.json')
+DEPLOYED = 'artifacts/deployed'
 PATH_KEYS = ('instance', 'runtime', 'previousDeploy', 'compilerCache', 'referenceSource', 'rwg2Sources', 'rwg2Jar', 'mappings', 'coverageTargets', 'extraTargets')
 SUPPORTED_ENVIRONMENT = 'GTNH 2.9.0-beta-3'
 
@@ -121,6 +122,8 @@ def identity(c, root=ROOT):
     external = [c['runtime']] if c['mode']=='release' else [c[k] for k in ('referenceSource', 'rwg2Sources', 'rwg2Jar', 'mappings', 'coverageTargets', 'extraTargets')]
     if c.get('previousDeploy'):
         external.append(c['previousDeploy'])
+    elif (root/DEPLOYED).exists():
+        external.append(root/DEPLOYED)
     if c['mode']=='refresh':
         external.extend(Path(c['compilerCache'])/name for name in ['repository', 'apache-maven-3.9.9'])
     return {'config': c, 'source': tree_hash([root/n for n in (*SOURCE_DIRS, *SOURCE_FILES)]),
@@ -128,7 +131,7 @@ def identity(c, root=ROOT):
 
 
 def workspace_hash(work):
-    return tree_hash([work/n for n in (*SOURCE_DIRS, *SOURCE_FILES) if (work/n).exists()])
+    return tree_hash([work/n for n in (*SOURCE_DIRS, *SOURCE_FILES, DEPLOYED) if (work/n).exists()])
 
 
 def verify_workspace(work, state):
@@ -226,6 +229,10 @@ def prepare(root, run, c):
         copy_tree(root/name, work/name)
     (work/'.test-work').mkdir(exist_ok=True)
     (work/SESSION).mkdir(parents=True)
+    if not c.get('previousDeploy') and (root/DEPLOYED).exists():
+        if not (root/DEPLOYED/'index.html').is_file():
+            raise Blocked('artifacts/deployed 缺少 index.html', '请检查已上线部署包的解压目录，或指定 previousDeploy。')
+        copy_tree(root/DEPLOYED, work/DEPLOYED)
     if c['mode']=='release':
         for name in ['packs', 'environment.json', 'build-info.json', 'display-revision.json', 'cpu-optimization.json']:
             copy_tree(Path(c['runtime'])/name, work/'runtime'/name)

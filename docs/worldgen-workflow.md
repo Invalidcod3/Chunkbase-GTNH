@@ -17,7 +17,7 @@ python tools/worldgen-workflow.py run --config private-packs/release-workflow.js
 
 `init` 自动选择项目中的 `runtime/` 或 `private-packs/rwg-local-preview/`，可在配置中修改。检查会拒绝只有 RWG2 的基础 `dist/`，要求完整函数包和环境元数据。执行会运行所有 Node 测试、Python 的运行时工具和工作流测试、完整打包和归档校验。需要采集器 JAR 的 JVM 集成测试在 `refresh` 中重新构建辅助程序后执行；重新发布现有运行时不依赖这些采集工具。
 
-`release` 和 `refresh` 均支持可选的 `previousDeploy` 配置项。更新已有站点时填写当前在线部署包的解压目录，构建将保留这个版本的运行文件。使用同版源码附件重建时，工作流也会携带 `runtime/` 自带的历史文件。[版本保留与回滚](release.md#保留上一版与回滚)
+`release` 和 `refresh` 均支持可选的 `previousDeploy` 配置项。可填写当前在线部署包的解压目录。未指定时，工作流将本机的 `artifacts/deployed/` 一同复制到隔离工作区，并在恢复执行前检查其内容是否改变。同版源码附件重建仍优先使用 `runtime/` 自带的历史文件。[版本保留与回滚](release.md#保留上一版与回滚)
 
 ## 更新整合包：从实例重新采集
 

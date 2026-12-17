@@ -19,7 +19,9 @@
 
 ### 保留上一版与回滚
 
-更新已有站点时，将**实际在线版本的部署包**解压到单独目录，作为 `--previous-deploy` 传入。若使用当次发布保存的 staging，也可以直接填写其 `deploymentDirectory`。
+**确认发布成功后**，将实际上传的部署 ZIP 解压到干净目录，核对入口和 `release-layout.json` 后，用整份目录替换本机的 `artifacts/deployed/`。入口应位于 `artifacts/deployed/index.html`。不要把几个版本叠加解压。构建只读取这个目录，预览包和本地构建报告不会改变已上线版本的记录。
+
+也可用 `--previous-deploy` 单次指定当前在线部署的解压目录，或填写对应构建报告中的 `deploymentDirectory`。
 
 ```sh
 node tools/build-release.mjs --runtime-dir private-packs/rwg-local-preview --previous-deploy <当前在线部署的解压目录>
@@ -28,7 +30,7 @@ node tools/verify-release.mjs
 
 部署包共用一份界面素材，保留当前及紧邻上一代的完整 JS 和 JSON。每代以全部运行文件的路径和字节计算 SHA-256，页面模块、Worker 和函数包一起放入 `r/<SHA-256>/`。首次迁移从旧部署逐字节保留平铺地址；下一代升级后保留上一个版本目录。页签跨过两个不同运行版本后，若首次打开已移除的模块，需要刷新页面。仅重打同一代会继续保留已有上一代。总数超过 1,000 时构建会在写出发布 ZIP 前停止。
 
-构建报告的 `layout.current` 和 `layout.previous` 记录两个版本，部署目录中的 `release-layout.json` 可用来定位当前的函数包目录和构建信息。未传 `--previous-deploy` 时，同版源码重建优先使用源码包内归档的上一代，再考虑工作区最近的构建报告。全新站点没有历史输入时只打包当前代。
+构建报告通过 `retentionSource` 记录选择依据，`layout.current` 和 `layout.previous` 记录版本哈希。依次优先使用显式传入的 `--previous-deploy`、同版源码包中的 `runtime/retained.json`、已确认上线的 `artifacts/deployed/`。构建不会根据 `release-report.json`、版本号或文件日期推测线上版本。所选部署的入口或运行文件校验失败时，构建停止。全新站点没有历史输入时只打包当前代，报告中 `retentionSource` 为 `null`。更新已有站点前，请将 `layout.previous.hash` 与当前线上 `release-layout.json` 的 `current` 比对。同代重打时检查其已保留的上一代。
 
 **回滚 B 到 A** 时，解压 A 的完整源码包，从 A 运行下列命令，把当前在线的 B 作为上一代带入回滚包。这样新打开的页面运行 A，仍开着的 B 标签页可以首次加载 B 的模块。直接重新上传当年的 A 部署包只包含当时保留的历史。
 
@@ -38,6 +40,19 @@ node tools/verify-release.mjs
 ```
 
 相同站点路径和环境的视图偏好随版本保留。磁盘瓦片沿用运行版本、环境和调色板隔离。只对包内版本目录下的 JS 设置一年浏览器缓存，首页、JSON 和平铺地址均重新验证。Pages 对重叠规则按顺序处理，生成的规则先移除通用缓存头，再设置 `immutable`。[Cloudflare 响应头规则](https://developers.cloudflare.com/pages/configuration/headers/)
+
+### RWG-Alpha 校准
+
+打包前会核对 `packs/rwg/spawn-provenance.json`、对应源码、地形参考数据和实际安装的引擎及配置。发布校验还会分别读取源码 ZIP 与部署 ZIP 的当前代，检查清单一致。上一代按其归档哈希原样保留。
+
+如果看到 `Stale RWG-Alpha calibration`，先检查列出的文件。完整源码附件应使用与其源码匹配的 `runtime/`。维护者已有本地采集数据时，可运行以下命令重新校准和组装。若其他报告也已过期，先执行相应校准并检查差异，或按[统一工作流](worldgen-workflow.md)重新采集。请保留真实校准结果，不要手改清单中的哈希。
+
+```sh
+node tools/calibrate-spawn.mjs
+python tools/build-rwg-preview.py --resources --surface --asteroids --twilight --dungeons --space
+node tools/build-release.mjs --runtime-dir private-packs/rwg-local-preview
+node tools/verify-release.mjs --check-git
+```
 
 ## GitHub
 

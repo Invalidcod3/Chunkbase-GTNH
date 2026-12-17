@@ -2,6 +2,7 @@
 // Worker and pack URLs, resolve inside the generation that created the page.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {lstatSync} from 'node:fs';
 import {mkdir,readFile,readdir,unlink,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
@@ -45,6 +46,42 @@ export async function releaseFiles(dir,prefix=''){
 }
 
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
+
+// The calibrator and release checks must agree on the complete public input set.
+export const alphaSourceInputs=[
+  'dist/engine/navigation.js','dist/engine/spawn.js','dist/engine/rwg-provider.js','dist/saved-spawn.js',
+  'tools/compile-spawn.py','tools/worldgen-compiler/dungeon-reach.js.inc',
+  'tools/spawn-reference/dungeon-point-terrain.js.inc','tools/spawn-reference/SpawnSlice.java',
+  'tools/spawn-reference/SpawnMethods.java.fragment','tools/spawn-reference/RwgChunkBiomeReplay.java',
+  'tools/spawn-reference/SpawnSearch.java','tools/spawn-reference/DesktopReplayOracle.java',
+  'tools/spawn-reference/validation.json','tools/spawn-reference/alpha-2.8.4-terrain.json',
+];
+const alphaPackInputs={
+  'private-packs/spawn-browser/selection.js':'packs/spawn/selection.js',
+  'private-packs/spawn-browser/profile.json':'packs/rwg/spawn-profile.json',
+  'private-packs/rwg-terrain-browser/selection.js':'packs/rwg/selection.js',
+};
+
+// In a hosted ZIP only dist scripts and the installed pack files are available.
+export async function verifyAlphaCalibration(readPack,readSource){
+  const bytes=await readPack('packs/rwg/spawn-provenance.json');
+  const report=JSON.parse(bytes);
+  assert.ok(report.mismatches===0 && Number.isSafeInteger(report.terrainBlockChecks) && report.terrainBlockChecks>0,
+    'RWG-Alpha requires a successful terrain calibration');
+  const stale=[];
+  function check(input,data){
+    if(!data||sha256(data)!==report.hashes?.[input])stale.push(input);
+  }
+  for(const file of alphaSourceInputs){
+    if(readSource)check(file,await readSource(file));
+    else if(file.startsWith('dist/'))check(file,await readPack(file.slice(5)));
+  }
+  for(const [input,file] of Object.entries(alphaPackInputs))check(input,await readPack(file));
+  if(stale.length)throw Error('Stale RWG-Alpha calibration: '+stale.join(', ')+
+    '. Run tools/calibrate-spawn.mjs and rebuild the runtime, or use a matching runtime.');
+  return sha256(bytes);
+}
+
 export function runtimeHash(entries){
   const names=[...entries.keys()].sort();
   return sha256(JSON.stringify(names.map(name=>[name,sha256(entries.get(name))])));
@@ -90,8 +127,10 @@ async function fromDeployment(dir,current){
   }
   checkedHash(layout.current);
   assert.ok(html.includes('src="./r/'+layout.current+'/app.js"'),'Previous release entry disagrees with its layout');
+  const active=await readRuntime(path.join(dir,'r',layout.current),layout.current);
+  if(layout.current!==current)return {...active,flat:false};
   // Repackaging the same generation preserves its existing predecessor.
-  const ref=layout.current===current?layout.previous:{hash:layout.current,flat:false};
+  const ref=layout.previous;
   if(ref===null)return null;
   return {...await readRuntime(path.join(dir,runtimePrefix(ref)),ref.hash),flat:ref.flat};
 }
@@ -99,20 +138,28 @@ async function fromDeployment(dir,current){
 export async function versionRelease({web,payload,runtime,previousDeploy,root}){
   const {hash:current,entries}=await readRuntime(web);
   const embedded=previousDeploy?null:await optionalJson(path.join(runtime,'retained.json'));
-  let previous=null;
+  let previous=null,retentionSource=null;
   if(previousDeploy){
+    retentionSource='--previous-deploy';
     previous=await fromDeployment(previousDeploy,current);
   }else if(embedded?.current===current){
+    retentionSource='runtime/retained.json';
     const ref=embedded.previous;
     if(ref!==null){
       runtimePrefix(ref);
       previous={...await readRuntime(path.join(runtime,'retained'),ref.hash),flat:ref.flat};
     }
   }else{
-    const lastReport=await optionalJson(path.join(root,'artifacts','release-report.json'));
-    if(lastReport)previous=await fromDeployment(path.resolve(root,lastReport.deploymentDirectory),current);
-    else if(embedded)throw Error('Source runtime changed. Supply --previous-deploy with the outgoing deployment directory.');
+    // Only a confirmed deployment can supply old URLs. Local builds never advance it.
+    const deployed=path.join(root,'artifacts','deployed');
+    const snapshot=lstatSync(deployed,{throwIfNoEntry:false});
+    if(snapshot){
+      assert.ok(snapshot.isDirectory(),'Expected the unpacked deployment in artifacts/deployed');
+      retentionSource='artifacts/deployed';
+      previous=await fromDeployment(deployed,current);
+    }else if(embedded)throw Error('Source runtime changed. Supply --previous-deploy with the outgoing deployment directory.');
   }
+  assert.ok(!previous||previous.flat||previous.hash!==current,'A release cannot retain its own versioned URL');
   const layout={current,previous:previous?{hash:previous.hash,flat:previous.flat}:null};
   const serialized=JSON.stringify(layout,null,2)+'\n';
   await writeRuntime(path.join(web,'r',current),entries);
@@ -129,5 +176,5 @@ export async function versionRelease({web,payload,runtime,previousDeploy,root}){
     assert.ok(entries.has(file),'Missing module in release: '+file);
     return attribute+'="./r/'+current+'/'+file+'"';
   }));
-  return layout;
+  return {layout,retentionSource};
 }

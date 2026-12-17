@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import test from 'node:test';
-import {mkdtemp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
+import {cp,mkdtemp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {verifyGitSource,versionRelease} from '../tools/release-runtime.mjs';
+import {alphaSourceInputs,verifyAlphaCalibration,verifyGitSource,versionRelease} from '../tools/release-runtime.mjs';
 
 // git ls-tree -rz HEAD for the bytes "hello\n" in SHA-1 and SHA-256 repositories.
 const hello='ce013625030ba8dba906f756967f9e9ca394464a';
@@ -25,6 +26,49 @@ test('source verification reports uncommitted, omitted and line-ending changes t
   ].join('\n')});
 });
 
+test('Alpha checks cover public sources, deployed scripts and the installed replay engines',async()=>{
+  const pack=new Map(),sources=new Map(),hashes={};
+  const digest=data=>createHash('sha256').update(data).digest('hex');
+  for(const file of alphaSourceInputs){
+    const data=await readFile(new URL('../'+file,import.meta.url));
+    sources.set(file,data);
+    if(file.startsWith('dist/'))pack.set(file.slice(5),data);
+    hashes[file]=digest(data);
+  }
+  for(const [input,name] of [
+    ['spawn-browser/selection.js','packs/spawn/selection.js'],
+    ['spawn-browser/profile.json','packs/rwg/spawn-profile.json'],
+    ['rwg-terrain-browser/selection.js','packs/rwg/selection.js'],
+  ]){
+    const data=Buffer.from(name);
+    hashes['private-packs/'+input]=digest(data);
+    pack.set(name,data);
+  }
+  const manifest={hashes,terrainBlockChecks:4718592,mismatches:0};
+  const readPack=file=>file==='packs/rwg/spawn-provenance.json'?Buffer.from(JSON.stringify(manifest)):pack.get(file);
+  const verifySource=()=>verifyAlphaCalibration(readPack,file=>sources.get(file));
+  const verifySite=()=>verifyAlphaCalibration(readPack);
+  assert.equal(await verifySource(),await verifySite());
+  for(const key of ['dist/engine/spawn.js','dist/engine/rwg-provider.js']){
+    const expected=hashes[key];
+    hashes[key]=digest('outdated');
+    await assert.rejects(verifySource(),/Stale RWG-Alpha calibration/);
+    delete hashes[key];
+    await assert.rejects(verifySite(),/Stale RWG-Alpha calibration/);
+    hashes[key]=expected;
+  }
+  sources.set('tools/spawn-reference/alpha-2.8.4-terrain.json',Buffer.from('reformatted'));
+  await assert.rejects(verifySource(),/alpha-2.8.4-terrain/);
+  for(const file of ['engine/spawn.js','engine/rwg-provider.js','packs/spawn/selection.js','packs/rwg/selection.js','packs/rwg/spawn-profile.json']){
+    const saved=pack.get(file);
+    pack.set(file,Buffer.from('changed'));
+    await assert.rejects(verifySite(),/Stale RWG-Alpha calibration/);
+    pack.set(file,saved);
+  }
+  manifest.mismatches=1;
+  await assert.rejects(verifySite(),/successful terrain calibration/);
+});
+
 test('rebuild, rotation and rollback preserve the outgoing runtime at its original URLs',async t=>{
   const root=await mkdtemp(path.join(tmpdir(),'release-retention-'));
   t.after(()=>rm(root,{recursive:true,force:true}));
@@ -41,8 +85,8 @@ test('rebuild, rotation and rollback preserve the outgoing runtime at its origin
   async function build(name,revision,previousDeploy,runtime=root){
     const web=await site(name,revision),payload=path.join(root,name+'-source');
     await mkdir(payload);
-    const layout=await versionRelease({web,payload,runtime,previousDeploy,root});
-    return {web,payload,...layout};
+    const {layout,retentionSource}=await versionRelease({web,payload,runtime,previousDeploy,root});
+    return {web,payload,retentionSource,...layout};
   }
   const a=await build('A','first',flat);
   const b=await build('B','second',a.web);
@@ -67,8 +111,26 @@ test('rebuild, rotation and rollback preserve the outgoing runtime at its origin
   await assert.rejects(readFile(path.join(c.web,oldUrl)),{code:'ENOENT'});
   assert.equal((await build('new-site','third')).previous,null);
   await mkdir(path.join(root,'artifacts'));
-  await writeFile(path.join(root,'artifacts/release-report.json'),JSON.stringify({deploymentDirectory:path.relative(root,b.web)}));
-  assert.deepEqual((await build('auto','third')).previous,c.previous);
+  const report=path.join(root,'artifacts/release-report.json'),deployed=path.join(root,'artifacts/deployed');
+  await writeFile(report,JSON.stringify({deploymentDirectory:path.relative(root,flat)}));
+  assert.equal((await build('stale-report','third')).previous,null);
+  await assert.rejects(build('changed-archive','third',undefined,b.payload),/--previous-deploy/);
+  await cp(b.web,deployed,{recursive:true});
+  const auto=await build('auto','third');
+  assert.equal(auto.retentionSource,'artifacts/deployed');
+  assert.deepEqual(auto.previous,c.previous);
+  await writeFile(report,JSON.stringify({deploymentDirectory:path.relative(root,auto.web)}));
+  assert.deepEqual((await build('another-preview','fourth')).previous,c.previous);
+  assert.deepEqual((await build('deployed-rebuild','second')).previous,b.previous);
+  assert.deepEqual((await build('explicit','fourth',a.web)).previous,b.previous);
+  const standalone=await build('standalone','first',undefined,a.payload);
+  assert.equal(standalone.retentionSource,'runtime/retained.json');
+  assert.deepEqual(standalone.previous,a.previous);
+  assert.deepEqual((await build('changed-archive-pinned','third',undefined,b.payload)).previous,c.previous);
+  await writeFile(path.join(deployed,'r',b.current,'app.js'),'modified');
+  await assert.rejects(build('bad-deployment','third'),/runtime contents changed/);
+  await assert.rejects(build('bad-same-deployment','second'),/runtime contents changed/);
+  assert.deepEqual((await build('manual-recovery','fourth',a.web)).previous,b.previous);
   await writeFile(path.join(b.web,'r',b.current,'environment.json'),'{"changed":true}');
   await assert.rejects(build('damaged','third',b.web),/runtime contents changed/);
 });

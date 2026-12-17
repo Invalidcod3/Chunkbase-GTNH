@@ -79,7 +79,7 @@ npm run verify:release
 node tools/build-release.mjs --runtime-dir private-packs/rwg-local-preview
 ```
 
-更新已有站点或回滚时，加入 `--previous-deploy <当前在线部署的解压目录>`，让仍打开的旧标签页可以继续加载自己的模块。[版本保留与回滚](docs/release.md#保留上一版与回滚)
+更新已有站点时，将已确认上线的部署包解压到 `artifacts/deployed/`，或传入 `--previous-deploy <当前在线部署的解压目录>`。本地打包不会改变这个目录。回滚时显式传入当前在线部署，保留旧标签页所需的模块。[版本保留与回滚](docs/release.md#保留上一版与回滚)
 
 完整发布产物位于 `artifacts/`：
 

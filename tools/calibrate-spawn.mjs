@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {alphaSourceInputs} from './release-runtime.mjs';
 import {createRwgProvider} from '../dist/engine/rwg-provider.js';
 import {createSpawnPredictor} from '../dist/engine/spawn.js';
 import {SPAWN_PROVIDERS} from '../dist/engine/navigation.js';
@@ -68,6 +69,9 @@ assert.deepEqual(verified.chests,[{x:-7,y:21,z:-218,retained:true}]);
 const manifest=await json('private-packs/spawn-browser/manifest.json');
 manifest.validation='JVM desktop replay and search matched';manifest.validatedColumns=report.columns;manifest.validatedSearches=report.queries;
 await writeFile(new URL('private-packs/spawn-browser/manifest.json',root),JSON.stringify(manifest,null,2));
-for(const path of ['dist/engine/navigation.js','dist/engine/spawn.js','dist/engine/rwg-provider.js','dist/saved-spawn.js','tools/compile-spawn.py','tools/worldgen-compiler/dungeon-reach.js.inc','tools/spawn-reference/dungeon-point-terrain.js.inc','tools/spawn-reference/SpawnSlice.java','tools/spawn-reference/SpawnMethods.java.fragment','tools/spawn-reference/RwgChunkBiomeReplay.java','tools/spawn-reference/SpawnSearch.java','tools/spawn-reference/DesktopReplayOracle.java','tools/spawn-reference/validation.json','tools/spawn-reference/alpha-2.8.4-terrain.json','private-packs/rwg-terrain-browser/selection.js','private-packs/rwg-terrain-browser/profile.json','private-packs/runtime-session/spawn-runtime-profile.json','private-packs/spawn-browser/selection.js','private-packs/spawn-browser/profile.json','private-packs/spawn-browser/reference.json','private-packs/spawn-browser/cpu-optimization.json'])report.hashes[path]=createHash('sha256').update(await readFile(new URL(path,root))).digest('hex');
+for(const path of [...alphaSourceInputs,'private-packs/rwg-terrain-browser/selection.js','private-packs/rwg-terrain-browser/profile.json',
+  'private-packs/runtime-session/spawn-runtime-profile.json','private-packs/spawn-browser/selection.js','private-packs/spawn-browser/profile.json',
+  'private-packs/spawn-browser/reference.json','private-packs/spawn-browser/cpu-optimization.json'])
+  report.hashes[path]=createHash('sha256').update(await readFile(new URL(path,root))).digest('hex');
 await writeFile(new URL('private-packs/runtime-session/spawn-validation.json',root),JSON.stringify(report,null,2));
 console.log(JSON.stringify({chunks:report.chunks,columns:report.columns,searches:report.queries,mismatches:0}));

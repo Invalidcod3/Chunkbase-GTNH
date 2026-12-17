@@ -190,7 +190,22 @@ class WorkflowTest(unittest.TestCase):
         (runtime/'retained').mkdir()
         (runtime/'retained.json').write_text('{}')
         (runtime/'retained/app.js').write_text('export {}')
+        deployed = source/'artifacts/deployed'
+        deployed.mkdir(parents=True)
+        (deployed/'index.html').write_text('live')
+        (source/'artifacts/release-report.json').write_text('{}')
         work = workflow.prepare(source, self.base/'new-run', dict(mode='release',runtime=str(runtime)))
+        self.assertEqual((work/'artifacts/deployed/index.html').read_text(), 'live')
+        self.assertFalse((work/'artifacts/release-report.json').exists())
+        state = {'workspaceSource': workflow.workspace_hash(work)}
+        (work/'artifacts/deployed/index.html').write_text('modified')
+        with self.assertRaises(workflow.Blocked):
+            workflow.verify_workspace(work,state)
+        other = workflow.prepare(source, self.base/'override', dict(mode='release',runtime=str(runtime),previousDeploy=str(deployed)))
+        self.assertFalse((other/'artifacts/deployed').exists())
+        (deployed/'index.html').unlink()
+        with self.assertRaisesRegex(workflow.Blocked, 'index.html'):
+            workflow.prepare(source, self.base/'bad-deployment', dict(mode='release',runtime=str(runtime)))
         self.assertFalse((work/'private-packs/stale.json').exists())
         self.assertTrue((work/'runtime/packs/registry.json').exists())
         self.assertTrue((work/'runtime/retained.json').exists())
@@ -207,6 +222,12 @@ class WorkflowTest(unittest.TestCase):
         runtime.mkdir()
         (runtime/'pack.js').write_text('before')
         config = dict(mode='release',runtime=str(runtime))
+        deployed = self.work/'artifacts/deployed'
+        deployed.mkdir(parents=True)
+        (deployed/'index.html').write_text('first')
+        original = workflow.identity(config,self.work)
+        (deployed/'index.html').write_text('next')
+        self.assertNotEqual(original,workflow.identity(config,self.work))
         before = workflow.identity(config,self.work)
         (runtime/'pack.js').write_text('after')
         self.assertNotEqual(before,workflow.identity(config,self.work))

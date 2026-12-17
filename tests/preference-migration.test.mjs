@@ -68,10 +68,13 @@ test('native pre-generator views migrate using their original defaults, without 
 test('the public 0.2.1 capture migrates to the rebuilt release without linking unrelated calibrations',()=>{
   const archived='041af20538180b0c6c3d034f0ce57278aa4502d3f773444f0576e8659aa609f7';
   const rebuilt='c0feb8185eada0652d0bbc0bcb2078ad40a2d115c01cbc722c447db23e1e5510';
+  const recalibrated='4c3d7e41d9cdfa9dd6c40ec4d04b9728e19e600c5ee56e4e208463acaf2aba4c';
   const release=id=>({packs:[{...packs[0],environmentId:id},...packs.slice(1)],build:{...build,environmentId:id}});
   const s=storage(),old=release(archived),updated=release(rebuilt);
   writePreferences(s,v1(old.packs.slice(0,-1),{...config,overworldGenerator:'rwg2-smooth'}),saved);
   assert.equal(setup(old).key,setup(updated).key);
+  assert.equal(setup(updated).key,setup(release(recalibrated)).key);
+  assert.deepEqual(setup(release(recalibrated)).read(s,dims),{value:{version:1,...saved},migrated:true});
   assert.deepEqual(setup(updated).read(s,dims),{value:{version:1,...saved},migrated:true});
   assert.equal(setup(release('custom-capture')).read(s,dims),null);
   assert.equal(setup({...updated,build:{...updated.build,type:'private-calibrated'}}).read(s,dims),null);
