@@ -215,7 +215,7 @@ export async function verifyLegacyVein({packed,displays,x,z,stoneTop,hasStone,si
   return {basis:hasStone?'legacyOreTerrain':'legacyOreHeights',options,orderCounts};
 }
 
-export function selectLegacyAsteroid(seed,cx,cz) {
+function rollLegacyAsteroid(seed,cx,cz) {
   // Each product of two Java ints overflows before promotion to long.
   const random = new XstrRandom(seed + BigInt(Math.imul(cx,cx))*91777n
     + BigInt(Math.imul(cz,cz))*137413n + BigInt(Math.imul(cx,cz))*1853n
@@ -227,7 +227,21 @@ export function selectLegacyAsteroid(seed,cx,cz) {
     const x=cx*16+random.nextInt(16), y=50+random.nextInt(150), z=cz*16+random.nextInt(16);
     // The legacy size parameter counts interpolation steps, not diameter.
     // The Y centre varies from y-2 to y, with a half-height below 13.
-    return {id:layer.id,x,y,z,size:200,legacyAsteroid:true,certainty:'POSSIBLE'};
+    return {rock:{id:layer.id,x,y,z,size:200,legacyAsteroid:true,certainty:'POSSIBLE'},random};
   }
   return null;
+}
+
+export function selectLegacyAsteroid(seed,cx,cz) {
+  return rollLegacyAsteroid(seed,cx,cz)?.rock ?? null;
+}
+
+// Both providers verify their own marker first. Keep the RNG and block volume
+// out of viewport results, even when a viewport contains just one marker.
+export async function verifyLegacyAsteroid(seed,marker,context) {
+  const {rock,random}=rollLegacyAsteroid(seed,Math.floor(marker.x/16),Math.floor(marker.z/16));
+  const {replayAsteroid}=await import('./legacy-asteroid.js');
+  const asteroid=await replayAsteroid(rock,random,context);
+  if (!asteroid) return {basis:'legacyAsteroidEmpty',options:[null]};
+  return {basis:'legacyAsteroid',options:[marker],asteroid};
 }

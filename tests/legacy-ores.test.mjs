@@ -191,6 +191,56 @@ test('Alpha End ore and structure layers agree with JVM rolls, including Java in
   assert.deepEqual(await structures.predictStructures(before),prior);
 });
 
+test('2.8.4 End replays match saved natural ore coordinates and material IDs in Y/Z/X order',async()=>{
+  // Audit284 DIM1, all large ores of the mix within 81 x 29 x 81 around (x+8,y-1,z+8).
+  const config={...smooth,oreGenerator:'gt-2.8.4',oreTerrainCheck:false};
+  const structures=createAsteroidProvider(structureProfile,{resourceProfile:asteroidProfile,now:()=>0});
+  for (const [x,z,n,digest] of [
+    [-1107,-1582,2343,'8edeaeea2cea207f177a6a6846b8fbd517a5277035cd13fef0d68590ab62313c'],
+    [-2020,1062,2216,'af40c1f6f1ddea63e25ab7ccc3997407862730eba4ccbeb433e87360da747c83'],
+    [-1870,1078,1496,'36deb26a3c0e59d193e9236b7872d618acff630d6b8757a38e4b394446bac9a1'],
+  ]) {
+    const q={...query('end',config),bounds:{minX:x,minZ:z,maxX:x+1,maxZ:z+1}};
+    const result=await resources.verifyOrePoint(q);
+    assert.equal(result.basis,'legacyAsteroid');
+    assert.deepEqual(result.options,await resources.predictResources(q));
+    const a=result.asteroid,rows=[];
+    let i=0;
+    for(let y=a.minY;y<=a.maxY;y++)for(let z=a.minZ;z<=a.maxZ;z++)for(let x=a.minX;x<=a.maxX;x++) {
+      const code=a.blocks[i++];
+      if(code>=2)rows.push([x,y,z,a.materials[code-2].id].join(' '));
+    }
+    assert.equal(i,a.blocks.length);
+    assert.equal(rows.length,n);
+    assert.equal(hash(rows),digest);
+    if(x===-1107) {
+      assert.deepEqual(a.ores,{minX:-1110,maxX:-1071,minY:84,maxY:107,minZ:-1586,maxZ:-1562});
+      assert.equal(a.peakY,95);
+      assert.deepEqual(a.materials.map(m=>[m.id,m.count]),[[910,1463],[841,453],[6,427]]);
+      const verifyStructure={kind:'END_SCHEELITE_ASTEROID'};
+      const other=await structures.verifyStructurePoint({...q,verifyStructure});
+      assert.deepEqual(other.asteroid,a);
+      assert.equal(other.options[0].kind,verifyStructure.kind);
+      assert.equal(await structures.verifyStructurePoint({...q,verifyStructure,config:smooth}),undefined);
+      assert.equal(await resources.verifyOrePoint({...q,config:smooth}),undefined);
+    }
+  }
+});
+
+test('End replay handles zero XSTR, stale pins, custom tables and cancellation',async()=>{
+  const q={...query('end'),seed:'0',bounds:{minX:0,minZ:0,maxX:1,maxZ:1}};
+  assert.deepEqual(await resources.verifyOrePoint(q),{basis:'legacyAsteroidEmpty',options:[null]});
+  assert.deepEqual(await resources.verifyOrePoint({...q,seed}),{basis:'seed',options:[null]});
+  const custom=structuredClone(asteroidProfile);
+  custom.dimensions[0].materials[0].veins[0].weight++;
+  assert.equal(await createProspectingProvider(profile,ids,{asteroidProfile:custom}).verifyOrePoint(q),undefined);
+  const controller=new AbortController();
+  let t=0;
+  const provider=createProspectingProvider(profile,ids,{asteroidProfile,now:()=>t++,yieldTask:()=>controller.abort()});
+  const bounds={minX:-1107,minZ:-1582,maxX:-1106,maxZ:-1581};
+  await assert.rejects(provider.verifyOrePoint({...q,bounds,seed},{signal:controller.signal}),/CANCELLED/);
+});
+
 test('explicit ore version takes precedence over terrain in both End layers and ordinary veins',async()=>{
   const structures=createAsteroidProvider(structureProfile,{resourceProfile:asteroidProfile,now:()=>0});
   for (const [config,oreGenerator] of [[alpha,'gt-2.8.4'],[smooth,'gt-2.9']]) {

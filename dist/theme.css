@@ -357,3 +357,11 @@ dialog{--border:#c9cec7;--accent:#426846;color:#263128;color-scheme:light}
 .verification-panel [data-copy] svg{width:16px;height:16px}
 .verification-panel li img{width:18px;height:18px;object-fit:contain;image-rendering:pixelated}
 .verification-panel .verification-coordinates{margin-left:auto;font-variant-numeric:tabular-nums;color:#d6deea;text-align:right}
+.verification-panel .asteroid-slice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 10px;font-size:12px;color:#c1c8d5;font-variant-numeric:tabular-nums}
+.asteroid-slice>*{grid-column:1/-1;overflow-wrap:anywhere}
+.asteroid-slice output{color:var(--ink);line-height:1.5}
+.asteroid-slice input[type=range]{margin:0;width:100%;padding:0;height:20px;cursor:pointer;accent-color:#a6bafb}
+.asteroid-slice canvas{grid-column:1;justify-self:center;image-rendering:pixelated;cursor:crosshair}
+.asteroid-legend{grid-column:2;display:grid;gap:4px;color:var(--ink);line-height:1.4}
+.asteroid-legend i{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:2px}
+.asteroid-legend span{float:right;margin-left:4px;color:#c1c8d5}

@@ -49,6 +49,14 @@ try {
     const structures=await client.request('predictStructures',rock);
     assert.deepEqual(ores.map(v=>[v.id,v.y]),legacy?[['asteroid.vein:ore.mix.tungstate',96]]:[]);
     assert.deepEqual(structures.map(v=>[v.kind,v.y]),legacy?[['END_SCHEELITE_ASTEROID',96]]:[]);
+    if (legacy) {
+      const ore=await client.request('predictResources',{...rock,verifyPoint:true});
+      const poi=await client.request('predictStructures',{...rock,mode:'STRUCTURE',verifyStructure:{kind:structures[0].kind}});
+      assert.equal(ore.basis,'legacyAsteroid');
+      assert.deepEqual(poi.asteroid,ore.asteroid);
+      assert.deepEqual(ore.asteroid.materials.map(m=>m.count),[1463,453,427]);
+      assert.equal(ore.asteroid.peakY,95);
+    }
   }
   // Real Alpha terrain and 2.8.4 save observations, including an empty
   // bottom layer and an exhausted neighbour followed by a seed-chunk retry.

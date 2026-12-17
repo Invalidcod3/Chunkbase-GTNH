@@ -3,7 +3,7 @@ import { validateBounds } from './native.js';
 import { validateResources } from './resources.js';
 import {asteroidDimensions,validateAsteroidResources,selectAsteroidResource,createFreshEndClassifier} from './asteroid-resources.js';
 import { oreGenerator, supportsOreTerrain } from './overworld.js';
-import {matchLegacyLayers, matchLegacyAsteroids, selectLegacyVein, selectLegacyAsteroid, verifyLegacyVein} from './legacy-ores.js';
+import {matchLegacyLayers, matchLegacyAsteroids, selectLegacyVein, selectLegacyAsteroid, verifyLegacyVein, verifyLegacyAsteroid} from './legacy-ores.js';
 import { oreHeightLayers } from '../data/overworld-ore-heights.js';
 import { twilightOreLayers } from '../data/twilight-ore-heights.js';
 import { netherOreLayers } from '../data/nether-ore-heights.js';
@@ -165,6 +165,13 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
     validateBounds(q.bounds,1);
     if(signal?.aborted)throw Error('CANCELLED');
     const seed=BigInt(parseSeed(q.seed)), x=q.bounds.minX, z=q.bounds.minZ, id=ids[q.dimension];
+    if (q.dimension==='end' && q.mode==='ORES' && legacyEnd && oreGenerator(q.config)==='gt-2.8.4') {
+      const points=await predictResources(q,{signal});
+      if (!points) return null;
+      const [point]=points;
+      if (point?.legacyAsteroid) return verifyLegacyAsteroid(seed,point,{signal,yieldTask,now});
+      return {basis:'seed',options:[point??null]};
+    }
     if (!supportsOreTerrain(q.dimension,q.config) || q.mode!=='ORES'
         || (x-8)%16 || (z-8)%16) return undefined;
     const legacy=oreGenerator(q.config)==='gt-2.8.4';

@@ -4,7 +4,7 @@ import {long,parseSeed,XstrRandom} from './random.js';
 import {chaosExcludes,freshIslandExcludes,islandInRegion} from './end.js';
 import {predictStructures,validateBounds} from './native.js';
 import {validateAsteroidResources,selectAsteroidResource,createFreshEndClassifier} from './asteroid-resources.js';
-import {matchLegacyAsteroids,selectLegacyAsteroid} from './legacy-ores.js';
+import {matchLegacyAsteroids,selectLegacyAsteroid,verifyLegacyAsteroid} from './legacy-ores.js';
 import {oreGenerator} from './overworld.js';
 
 export {chaosExcludes,freshIslandExcludes};
@@ -53,7 +53,16 @@ export function createAsteroidProvider(input,{resourceProfile,yieldTask=()=>new 
   if(resources&&(!end||end.id!==1))throw new Error('末地小行星资源维度不匹配');
   const profile=end?{...baseProfile,...end.config,...resources.end}:baseProfile;
   const legacyEnd=matchLegacyAsteroids(end,baseProfile);
-  return {apiVersion:1,async predictStructures(q,{signal}={}) {
+  async function verifyStructurePoint(q,{signal}={}) {
+    const kind=q.verifyStructure?.kind;
+    if (q.dimension!=='end' || !legacyEnd || oreGenerator(q.config)!=='gt-2.8.4'
+        || !Object.values(asteroidKinds).includes(kind)) return undefined;
+    validateBounds(q.bounds,1);
+    const point=(await scan(q,{signal})).find(m=>m.kind===kind && m.legacyAsteroid);
+    if (!point) return {basis:'seed',options:[null]};
+    return verifyLegacyAsteroid(BigInt(parseSeed(q.seed)),point,{signal,yieldTask,now});
+  }
+  async function scan(q,{signal}={}) {
     if(q.dimension!=='end')return null;
     const seed=BigInt(parseSeed(q.seed)),b=q.bounds;validateBounds(b);
     if(signal?.aborted)throw new Error('CANCELLED');
@@ -93,5 +102,6 @@ export function createAsteroidProvider(input,{resourceProfile,yieldTask=()=>new 
     }
     if(signal?.aborted)throw new Error('CANCELLED');
     return result;
-  }};
+  }
+  return {apiVersion:1,predictStructures:scan,verifyStructurePoint};
 }
