@@ -298,16 +298,15 @@
       </div>
       <section class="settings-section">
         <label class="setting-row setting-select" for="seed-history"><span data-i18n="seedHistory">种子历史</span><select id="seed-history" disabled></select></label>
-        <label class="setting-row setting-select" for="overworld-generator"><span data-i18n="overworldGenerator">世界生成模式</span><select id="overworld-generator" aria-describedby="generator-detail">
+        <label class="setting-row setting-select" for="overworld-generator"><span data-i18n="overworldGenerator">世界生成模式</span><select id="overworld-generator">
           <option value="rwg2-smooth-291" data-i18n="rwg2Smooth291">RWG2 Smooth（2.9.1+ 修正版）</option>
           <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0）</option>
           <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（经典地形）</option>
         </select></label>
-        <label class="setting-row setting-select" for="ore-generator"><span data-i18n="oreGenerator">矿脉生成算法</span><select id="ore-generator" aria-describedby="generator-detail">
+        <label class="setting-row setting-select" for="ore-generator"><span data-i18n="oreGenerator">矿脉生成算法</span><select id="ore-generator">
           <option value="gt-2.9">GTNH 2.9.0+</option>
           <option value="gt-2.8.4">GTNH 2.8.4</option>
         </select></label>
-        <p id="generator-detail" class="muted" data-i18n="generatorDetail">矿脉和末地小行星按区块生成时的整合包版本预测。即使使用 RWG-Alpha，2.9.0 新生成的区块也应选 2.9.0+。</p>
       </section>
       <section class="settings-section" aria-labelledby="gpu-setting-title">
       <label class="setting-row" for="gpu-rendering"><span id="gpu-setting-title" data-i18n="gpuRendering">GPU 加速</span><output id="gpu-level-label" for="gpu-rendering">0 / 4 · 关闭</output></label>

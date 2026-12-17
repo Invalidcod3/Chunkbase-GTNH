@@ -32,7 +32,6 @@ const english = {
   settings: "Settings",
   overworldGenerator: "World generation mode",
   oreGenerator: "Ore generation",
-  generatorDetail: "For ore veins and End asteroids, choose the pack version that generated the chunks. Choose 2.9.0+ for chunks created in 2.9.0 even with RWG-Alpha.",
   oreTerrainCheck: "Estimate ore veins using terrain (trial)",
   rwg2Smooth291: "RWG2 Smooth (2.9.1+ revised)",
   rwg2Smooth: "RWG2 Smooth (2.9.0)",
