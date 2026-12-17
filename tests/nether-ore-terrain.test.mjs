@@ -60,7 +60,7 @@ test('Nether rerolls keep the selection stream, toggle and seed isolated from ot
   const [a]=await provider.predictResources(q(seed,8280,-20712,{oreTerrainCheck:false}));
   // The native trace reports placement bases 28 and 12 for these two draws.
   assert.deepEqual([a.id,a.minY,a.maxY,a.candidateMinY,a.candidateMaxY],['ore.mix.copper',5,60,27,35]);
-  const [b]=await provider.predictResources(q(seed,8280,-20712,{overworldGenerator:'rwg-alpha'}));
+  const [b]=await provider.predictResources(q(seed,8280,-20712,{overworldGenerator:'rwg2-smooth'}));
   assert.deepEqual([b.id,b.heightRerolls,b.minY,b.maxY,b.candidateMinY,b.candidateMaxY],
     ['ore.mix.beryllium',1,5,30,11,19]);
   const [c]=await provider.predictResources(q('3310148732949477122',-8328,7896));

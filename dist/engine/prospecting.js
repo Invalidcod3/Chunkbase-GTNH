@@ -3,6 +3,7 @@ import { validateBounds } from './native.js';
 import { validateResources } from './resources.js';
 import {asteroidDimensions,validateAsteroidResources,selectAsteroidResource,createFreshEndClassifier} from './asteroid-resources.js';
 import { supportsOreTerrain } from './overworld.js';
+import {matchLegacyLayers, matchLegacyAsteroids, selectLegacyVein, selectLegacyAsteroid} from './legacy-ores.js';
 import { oreHeightLayers } from '../data/overworld-ore-heights.js';
 import { twilightOreLayers } from '../data/twilight-ore-heights.js';
 import { netherOreLayers } from '../data/nether-ore-heights.js';
@@ -147,6 +148,13 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
   const ap=asteroidProfile?validateAsteroidResources(structuredClone(asteroidProfile)):null;
   const asteroidDefs=new Map(ap?.dimensions.map(d=>[d.id,d])||[]);
   const ids = {...dimensionIds}, dimensions = new Map(profile.dimensions.map(d => [d.id,d]));
+  const legacyOres = new Map();
+  for (const key of ['overworld','nether','end','twilight']) {
+    const dim = dimensions.get(ids[key]);
+    if (dim?.oreChance===100)
+      legacyOres.set(key,matchLegacyLayers(key,dim.ores,entry=>profile.ores[entry.display]));
+  }
+  const legacyEnd = matchLegacyAsteroids(asteroidDefs.get(ids.end));
   const placements = {
     overworld: orePlacement(dimensions.get(ids.overworld)?.ores, profile.ores, oreHeightLayers),
     twilight: orePlacement(dimensions.get(ids.twilight)?.ores, profile.ores, twilightOreLayers),
@@ -201,6 +209,9 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
     const asteroid=fluids?null:asteroidDefs.get(id);
     if(!fluids&&asteroidDimensions.has(q.dimension)&&!asteroid)throw new Error('缺少已校准的小行星资源配置，请重新采集并安装资源包');
     if (!entries?.length&&!asteroid) return null;
+    const alpha = !fluids && q.config?.overworldGenerator==='rwg-alpha';
+    const legacy = alpha && legacyOres.get(q.dimension);
+    const legacyAsteroids = alpha && q.dimension==='end' && legacyEnd;
     const isVoid=asteroid?.routing==='end'?createFreshEndClassifier(seed,ap.end,q.config):()=>true;
     const stride = fluids ? 8 : 1, b = q.bounds, result = [];
     const minX = Math.floor(b.minX / (16*stride))*stride, minZ = Math.floor(b.minZ / (16*stride))*stride;
@@ -225,6 +236,14 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
     let canHostOre;
     let deadline = now()+16;
     for (let cz=first(minZ);cz<=endZ;cz+=step) for(let cx=startX;cx<=endX;cx+=step) {
+      // GT5U tried asteroids independently of island routing. The air check
+      // needs actual blocks, so both layers report seed candidates only.
+      const rock = legacyAsteroids && selectLegacyAsteroid(seed,cx,cz);
+      if (rock && rock.x>=b.minX && rock.x<b.maxX && rock.z>=b.minZ && rock.z<b.maxZ) {
+        const display = legacyAsteroids.get(rock.id);
+        result.push({...display,...rock,id:display.id,kind:'ASTEROID_VEIN',source:'PREDICTED',
+          minY:rock.y-15,maxY:rock.y+13});
+      }
       if (fluids) {
         const random = new XstrRandom(seed + BigInt(id)*2n + BigInt(cx>>3) + 8267n*BigInt(cz>>3));
         let roll = random.nextInt(1000), chosen;
@@ -235,11 +254,16 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
         }
         if (chosen?.display) result.push({...chosen.display,kind:'FLUID_FIELD',source:'INITIAL',x:cx*16,z:cz*16,size:128,amounts:fluidAmounts(chosen,random)});
       } else if(asteroid&&isVoid(cx,cz)) {
-        const deposit=selectAsteroidResource(seed,id,cx,cz,asteroid);
+        const deposit=!legacyAsteroids && selectAsteroidResource(seed,id,cx,cz,asteroid);
         if(deposit&&deposit.x>=b.minX&&deposit.x<b.maxX&&deposit.z>=b.minZ&&deposit.z<b.maxZ)
           result.push({...deposit,certainty:asteroid.routing==='end'?'EXACT_FRESH_END':'POSSIBLE'});
-      } else {
-        if (total>0 && (grid || (veinChunk(cx) && veinChunk(cz)))) {
+      } else if ((grid || (veinChunk(cx) && veinChunk(cz))) && !(rock && rock.x===cx*16+8 && rock.z===cz*16+8)) {
+        // One marker per X/Z. Prefer the asteroid at an identical position.
+        if (legacy) {
+          const display = selectLegacyVein(veinSeed(seed,id,cx,cz),legacy);
+          if (display) result.push({...display,kind:'ORE_VEIN',source:'PREDICTED',size:16,
+            x:cx*16+8,z:cz*16+8,certainty:'POSSIBLE'});
+        } else if (total>0) {
           const oreSeed = veinSeed(seed,id,cx,cz);
           if (new XstrRandom(oreSeed).nextInt(100) < d.oreChance) {
             let selection = oreSelectionSeed(oreSeed);

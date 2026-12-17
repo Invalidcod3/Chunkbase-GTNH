@@ -8,7 +8,7 @@ export const defaultOverworldGenerator = 'rwg2-smooth-291';
 
 export function overworldGenerator(config) {
   const value = config && Object.hasOwn(config, 'overworldGenerator') ? config.overworldGenerator : defaultOverworldGenerator;
-  if (!overworldGenerators.includes(value)) throw new Error('无效的主世界生成模式');
+  if (!overworldGenerators.includes(value)) throw new Error('无效的世界生成模式');
   return value;
 }
 
@@ -27,6 +27,8 @@ export function usesMineshaftFastRandom(config) {
 }
 
 export function supportsOreTerrain(dimension, config) {
+  // Placement retries and saved point observations are calibrated for GTNH 2.9 only.
+  if (config?.overworldGenerator === 'rwg-alpha') return false;
   return dimension === 'nether' || dimension === 'twilight'
     || (dimension === 'overworld' && overworldGenerator(config) === 'rwg2-smooth-291');
 }

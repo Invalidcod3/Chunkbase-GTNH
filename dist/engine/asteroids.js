@@ -4,6 +4,7 @@ import {long,parseSeed,XstrRandom} from './random.js';
 import {chaosExcludes,freshIslandExcludes,islandInRegion} from './end.js';
 import {predictStructures,validateBounds} from './native.js';
 import {validateAsteroidResources,selectAsteroidResource,createFreshEndClassifier} from './asteroid-resources.js';
+import {matchLegacyAsteroids,selectLegacyAsteroid} from './legacy-ores.js';
 
 export {chaosExcludes,freshIslandExcludes};
 
@@ -45,11 +46,12 @@ export function selectAsteroid(seed,cx,cz,p) {
   return {kind,x,z:cz*16+random.nextInt(16)};
 }
 export function createAsteroidProvider(input,{resourceProfile,yieldTask=()=>new Promise(r=>setTimeout(r,0)),now=()=>performance.now()}={}) {
-  const legacyProfile=validateAsteroidProfile(structuredClone(input));
+  const baseProfile=validateAsteroidProfile(structuredClone(input));
   const resources=resourceProfile?validateAsteroidResources(structuredClone(resourceProfile)):null;
   const end=resources?.dimensions.find(d=>d.routing==='end');
   if(resources&&(!end||end.id!==1))throw new Error('末地小行星资源维度不匹配');
-  const profile=end?{...legacyProfile,...end.config,...resources.end}:legacyProfile;
+  const profile=end?{...baseProfile,...end.config,...resources.end}:baseProfile;
+  const legacyEnd=matchLegacyAsteroids(end,baseProfile);
   return {apiVersion:1,async predictStructures(q,{signal}={}) {
     if(q.dimension!=='end')return null;
     const seed=BigInt(parseSeed(q.seed)),b=q.bounds;validateBounds(b);
@@ -63,15 +65,29 @@ export function createAsteroidProvider(input,{resourceProfile,yieldTask=()=>new 
     const minX=Math.floor(b.minX/16),maxX=Math.floor((b.maxX-1)/16),minZ=Math.floor(b.minZ/16),maxZ=Math.floor((b.maxZ-1)/16);
     if((maxX-minX+1)*(maxZ-minZ+1)>262144)throw new Error('小行星扫描范围过大，请放大地图');
     const cache=new Map(),lookup=(s,rx,rz)=>{const key=`${rx}:${rz}`;if(!cache.has(key))cache.set(key,islandInRegion(s,rx,rz));return cache.get(key);};
-    const isVoid=end?createFreshEndClassifier(seed,resources.end,q.config):null;
+    const legacy=legacyEnd && q.config?.overworldGenerator==='rwg-alpha';
+    const isVoid=end&&!legacy?createFreshEndClassifier(seed,resources.end,q.config):null;
+    function candidate(cx,cz) {
+      if (legacy) {
+        const rock=selectLegacyAsteroid(seed,cx,cz), kind=asteroidKinds[rock?.id];
+        return kind && {kind,x:rock.x,y:rock.y,z:rock.z,size:rock.size,legacyAsteroid:true,
+          certainty:'POSSIBLE',source:'GregTech 2.8.4'};
+      }
+      let c;
+      if (end) {
+        const deposit=selectAsteroidResource(seed,end.id,cx,cz,end);
+        const kind=deposit?.kind==='ASTEROID_VEIN' && asteroidKinds[deposit.id.slice('asteroid.vein:'.length)];
+        if (kind && !excluded.has(kind) && isVoid(cx,cz)) c={kind,x:deposit.x,y:deposit.y,z:deposit.z,size:deposit.size};
+      } else {
+        c=selectAsteroid(seed,cx,cz,profile);
+        if (c && (chaosExcludes(cx,cz,config)||freshIslandExcludes(seed,cx,cz,lookup))) return null;
+      }
+      return c && {...c,subtype:'GalacticGreg End asteroid',certainty:'EXACT_FRESH_END',source:'GregTech / GalacticGreg'};
+    }
     let deadline=now()+16;
     for(let cz=minZ;cz<=maxZ;cz++)for(let cx=minX;cx<=maxX;cx++) {
-      const deposit=end?selectAsteroidResource(seed,end.id,cx,cz,end):null;
-      const kind=deposit?.kind==='ASTEROID_VEIN'?asteroidKinds[deposit.id.slice('asteroid.vein:'.length)]:null;
-      const c=end?(kind?{kind,x:deposit.x,y:deposit.y,z:deposit.z,size:deposit.size}:null):selectAsteroid(seed,cx,cz,profile);
-      if(c&&!excluded.has(c.kind)&&c.x>=b.minX&&c.x<b.maxX&&c.z>=b.minZ&&c.z<b.maxZ
-          &&(isVoid?isVoid(cx,cz):!chaosExcludes(cx,cz,config)&&!freshIslandExcludes(seed,cx,cz,lookup)))
-        result.push({...c,subtype:'GalacticGreg End asteroid',certainty:'EXACT_FRESH_END',source:'GregTech / GalacticGreg'});
+      const c=candidate(cx,cz);
+      if(c&&!excluded.has(c.kind)&&c.x>=b.minX&&c.x<b.maxX&&c.z>=b.minZ&&c.z<b.maxZ) result.push(c);
       if(now()>=deadline){await yieldTask();if(signal?.aborted)throw new Error('CANCELLED');deadline=now()+16;}
     }
     if(signal?.aborted)throw new Error('CANCELLED');

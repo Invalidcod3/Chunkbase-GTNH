@@ -132,7 +132,7 @@ test('modern Overworld height trial replays GT draws and follows the selected se
  const first=['3310148732949477122',1080,-1128];
  assert.equal((await predict(...first,{oreTerrainCheck:false})).id,'ore.mix.lignite');
  assert.equal((await predict(...first,{overworldGenerator:'rwg2-smooth'})).id,'ore.mix.lignite');
- assert.equal((await predict(...first,{overworldGenerator:'rwg-alpha'})).id,'ore.mix.lignite');
+ assert.equal((await predict(...first,{overworldGenerator:'rwg-alpha'})).id,'ore.mix.gold');
  const revised=await predict(...first);
  assert.equal(revised.id,'ore.mix.gold');assert.equal(revised.heightRerolls,1);
  const next=await predict('-768280173594230661',13272,-20280);

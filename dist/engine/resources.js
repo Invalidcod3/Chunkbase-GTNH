@@ -13,7 +13,8 @@ export function validateResources(value, mode) {
       const asteroid=['ASTEROID_SMALL','ASTEROID_VEIN'].includes(d.kind);
       if(d.source!=='PREDICTED' || !Number.isInteger(d.minY) || !Number.isInteger(d.maxY) || d.minY<0 || d.maxY>255 || d.minY>d.maxY
         || (asteroid ? !Number.isInteger(d.y)||d.y<0||d.y>254||!Number.isInteger(d.size)||d.size<2||d.size>254||d.size%2
-          ||d.minY!==Math.max(0,d.y-d.size-1)||d.maxY!==Math.min(254,d.y+d.size)
+          ||(d.legacyAsteroid ? d.kind!=='ASTEROID_VEIN'||d.size!==200||d.y<50||d.y>=200||d.minY!==d.y-15||d.maxY!==d.y+13
+            : d.minY!==Math.max(0,d.y-d.size-1)||d.maxY!==Math.min(254,d.y+d.size))
           ||!d.id.startsWith(d.kind==='ASTEROID_SMALL'?'asteroid.small:':'asteroid.vein:')
           : d.kind!=='ORE_VEIN'||d.size!==16||(d.x-8)%16||(d.z-8)%16))
         throw new Error('无效矿脉预测');

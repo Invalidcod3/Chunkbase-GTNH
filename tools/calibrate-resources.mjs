@@ -75,7 +75,7 @@ report.dimensions=[...dimensions].sort((a,b)=>a-b);
 assert.ok(report.cases>=100&&report.ores>0&&report.fluidFields>0,'Insufficient coverage');
 report.hashes={'private-packs/runtime-session/resource-profile.json':hash(baseBytes),
   'private-packs/runtime-session/resource-reference.json':hash(referenceBytes)};
-for(const name of ['private-packs/runtime-session/resource-capture-receipt.json','dist/engine/prospecting.js','dist/engine/random.js','dist/engine/resources.js'])
+for(const name of ['private-packs/runtime-session/resource-capture-receipt.json','dist/engine/prospecting.js','dist/engine/legacy-ores.js','dist/engine/random.js','dist/engine/resources.js'])
   report.hashes[name]=hash(await readFile(new URL('../'+name,import.meta.url)));
 if (previewBytes) {
   await writeFile(new URL('resource-preview-profile.json',root),previewBytes);

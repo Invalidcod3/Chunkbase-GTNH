@@ -215,11 +215,18 @@ async function checkComputePreferences() {
 }
 
 async function checkGeneratorRoundTrip() {
+  for (const id of ['overworld-generator','notice-overworld-generator','update-overworld-generator']) {
+    if (byId(id).labels[0].querySelector('span').textContent!=='World generation mode')
+      throw Error('Outdated generator label on '+id);
+  }
   for (const generator of ['rwg-alpha','rwg2-smooth-291','rwg-alpha','rwg2-smooth']) {
     await rescan('Overworld capabilities for '+generator, () => change('overworld-generator',generator));
     const row = Array.from(byId('capability-table').querySelectorAll('tr')).find(tr=>tr.cells[0].textContent==='Overworld');
     const capabilities = Array.from(row.cells,cell=>cell.textContent).join('|');
     const smooth = generator !== 'rwg-alpha';
+    if (byId('ore-terrain-setting').hidden !== (generator!=='rwg2-smooth-291')
+        || byId('notice-overworld-generator').value!==generator || byId('update-overworld-generator').value!==generator)
+      throw Error('Stale ore terrain control or generator selection for '+generator);
     const spawners = byId('kind-filters').querySelector('[data-kind="VANILLA_SPAWNER_DUNGEON"]');
     if (capabilities !== ['Overworld',smooth?'Available':'—','Partial','Pack installed'].join('|')
         || Boolean(spawners) !== smooth || byId('spawn').disabled !== (generator!=='rwg2-smooth-291'))

@@ -30,7 +30,8 @@ const english = {
   dimension: "Dimension",
   export: "Export",
   settings: "Settings",
-  overworldGenerator: "Overworld generation",
+  overworldGenerator: "World generation mode",
+  generatorDetail: "RWG-Alpha uses 2.8.4 rules for veins in the Overworld, Nether, Twilight Forest and End, and for End asteroids. These are seed candidates only.",
   oreTerrainCheck: "Estimate ore veins using terrain (trial)",
   rwg2Smooth291: "RWG2 Smooth (2.9.1+ revised)",
   rwg2Smooth: "RWG2 Smooth (2.9.0)",
@@ -66,7 +67,7 @@ const english = {
   limit: "Maximum waypoints",
   waypointY: "JourneyMap waypoint height",
   exportFoot:
-    "Markers are scanned in batches and stop at the limit; the view may not be fully scanned. Results are sorted by coordinates. Asteroids use their predicted centre Y; recorded spawn uses its saved Y. Other markers use the supplied height.",
+    "Scanning stops at the marker limit and may miss part of the view. Results are sorted by coordinates. Asteroids use their predicted Y, measured at the generation start for legacy End asteroids. Recorded spawn uses its saved Y. Other markers use the supplied height.",
   aboutTitle: "Sources and support",
   disclaimer:
     "Unofficial seed preview. Predictions may differ from generated worlds. Mod names and assets belong to their respective owners.",
@@ -90,8 +91,7 @@ const english = {
   updateV030Screening: "Improved the initial screening for some structures. Eldritch altar predictions now filter out sites over water or without ground support.",
   updateV030Gpu: "Reverted GPU scheduling changes that reduced performance. Existing GPU acceleration remains available, and future releases will address the scheduling issues.",
   updateV030Architecture: "Reorganized parts of the underlying code to simplify maintenance and future development.",
-  updateV022Intro: "ChunkbaseNH v0.2.2 is here with major changes to world generation. You can switch your Overworld generator below:",
-  updateGeneratorLabel: "Overworld generation:",
+  updateV022Intro: "ChunkbaseNH v0.2.2 is here with major changes to world generation. You can switch the world generation mode below.",
   updateChangesTitle: "What's changed:",
   updateV022Worldgen: "Added support for world generation in GTNH 2.9.1.",
   updateV021Intro: "ChunkbaseNH v0.2.1 is here with the following new features:",

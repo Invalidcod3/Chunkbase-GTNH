@@ -499,7 +499,10 @@ function showDetail(marker, point) {
   if (marker) {
     if(marker.kind==='WORLD_SPAWN'&&Number.isInteger(marker.y))lines.push(`Y: ${marker.y}`);
     if(['RWG2_NETHER_PORTAL','RWG2_TWILIGHT_PORTAL','RWG2_UNLIT_TWILIGHT_PORTAL','RWG2_LAVA_CAVE_GAME','RWG2_RIVER_CHAMBER_GAME'].includes(markerTypeKey(marker))&&Number.isInteger(marker.y))lines.push(`Y: ${marker.y}`);
-    if(marker.kind?.startsWith('END_')&&marker.kind.endsWith('_ASTEROID')&&Number.isInteger(marker.y))lines.push(`Y: ${marker.y} · ${language==='zh'?'直径':'Diameter'}: ${marker.size}`);
+    const asteroidHeight = marker.legacyAsteroid
+      ? (language==='zh'?`起始高度 Y ${marker.y} · 未核实空气方块`:`Start Y ${marker.y} · air block not verified`)
+      : `${language==='zh'?'中心高度':'Centre Y'}: ${marker.y} · ${language==='zh'?'直径':'Diameter'}: ${marker.size}`;
+    if(marker.kind?.startsWith('END_')&&marker.kind.endsWith('_ASTEROID')&&Number.isInteger(marker.y))lines.push(asteroidHeight);
     if(marker.kind==='ORE_VEIN'){
       const heightLabel=marker.configuredHeight ? (language==='zh'?'配置高度 Y':'Configured Y') : 'Y';
       lines.push(`${heightLabel}: ${marker.minY}–${marker.maxY}`,localizeResourceText(marker.materials,language));
@@ -515,7 +518,7 @@ function showDetail(marker, point) {
     }
     if(['ASTEROID_SMALL','ASTEROID_VEIN'].includes(marker.kind))lines.push(
       language==='zh'?(marker.kind==='ASTEROID_SMALL'?'小行星小型矿':'小行星混合矿'):(marker.kind==='ASTEROID_SMALL'?'Small asteroid ore':'Asteroid vein'),
-      `${language==='zh'?'中心高度':'Centre Y'}: ${marker.y} · ${language==='zh'?'直径':'Diameter'}: ${marker.size}`,
+      asteroidHeight,
       `${language==='zh'?'生成范围（保守估计）':'Generator envelope'}: Y ${marker.minY}–${marker.maxY}`,localizeResourceText(marker.materials,language));
     if(marker.amounts){const i=Math.floor((point.x-marker.x)/16)*8+Math.floor((point.z-marker.z)/16);lines.push(`${marker.amounts[i]} L/Op · ${language==='zh'?'初始产量':'initial production'}`);}
     const rwg2Subtype={RWG2_LAVA_CAVE:['熔岩洞室','Lava chamber'],RWG2_RIVER_CHAMBER:['河流交汇洞室','River junction chamber'],RWG2_STANDARD:['普通地牢','Normal dungeon']}[marker.subtype];

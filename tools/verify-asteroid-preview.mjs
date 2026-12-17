@@ -28,5 +28,25 @@ try {
     }
     counts[dimension]={deposits:values.length,asteroids:asteroids.length,options:options.length};
   }
-  console.log(JSON.stringify({installedWorker:true,counts,mismatches:0}));
+  // One installed worker, without reloading the pack between versions.
+  for (const mode of ['rwg2-smooth-291','rwg-alpha','rwg2-smooth','rwg-alpha','rwg2-smooth-291']) {
+    const alpha=mode==='rwg-alpha';
+    const point=(dimension,x,z)=>({dimension,mode:'ORES',seed:'3310148732949477122',
+      config:{...config,overworldGenerator:mode,oreTerrainCheck:false},
+      bounds:{minX:x,minZ:z,maxX:x+1,maxZ:z+1}});
+    const mine=point('overworld',24,24);
+    const [ore]=await client.request('predictResources',mine);
+    assert.equal(ore.id,alpha?'ore.mix.copper':'ore.mix.lignite');
+    if(alpha) {
+      const check=await client.request('predictResources',{...mine,verifyPoint:true});
+      assert.equal(check.basis,'seed');
+      assert.equal(check.options[0].id,ore.id);
+    }
+    const rock=point('end',-1107,-1582);
+    const ores=await client.request('predictResources',rock);
+    const structures=await client.request('predictStructures',rock);
+    assert.deepEqual(ores.map(v=>[v.id,v.y]),alpha?[['asteroid.vein:ore.mix.tungstate',96]]:[]);
+    assert.deepEqual(structures.map(v=>[v.kind,v.y]),alpha?[['END_SCHEELITE_ASTEROID',96]]:[]);
+  }
+  console.log(JSON.stringify({installedWorker:true,counts,modeSwitches:4,mismatches:0}));
 } finally {client.close();await thread.terminate();}

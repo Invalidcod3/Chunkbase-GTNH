@@ -107,10 +107,11 @@ for(const [name,summary] of Object.entries(report.archives)){
       allowed.filter(Boolean).map(dir=>['/'+dir+'*.js','! Cache-Control','Cache-Control: public, max-age=31536000, immutable']));
 
     for(const id of ['overworld-generator','notice-overworld-generator','update-overworld-generator']){
-      const options=html.match(new RegExp(`<select id="${id}">([\\s\\S]*?)</select>`))?.[1];
+      const options=html.match(new RegExp(`<select id="${id}"[^>]*>([\\s\\S]*?)</select>`))?.[1];
       assert.ok(options,`Missing generator selector: ${id}`);
       assert.match(options,/<option value="rwg2-smooth-291"[^>]*>RWG2 Smooth（2\.9\.1\+ 修正版）<\/option>/);
       assert.match(options,/<option value="rwg2-smooth"[^>]*>RWG2 Smooth（2\.9\.0）<\/option>/);
+      assert.match(options,/<option value="rwg-alpha"[^>]*>RWG-Alpha（2\.3\.0~2\.8\.4）<\/option>/);
     }
     assert.equal(new Set([...dimensions.filter(d=>d.map).map(d=>d.key),...registry.packs.flatMap(p=>p.dimensions.filter(d=>d.capabilities.includes('biomes')).map(d=>d.key))]).size,42);
     assert.ok(files.get('index.html').toString().includes('https://github.com/Invalidcod3/Chunkbase-GTNH'));

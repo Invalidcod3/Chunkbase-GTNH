@@ -44,7 +44,7 @@ test('calibrated Twilight ores keep NEI dimension ranges with either toggle and 
   const first=await lookup(query(x,z,{oreTerrainCheck:false}),{getBiomeProvider:()=>assert.fail('disabled')});
   assert.deepEqual([first.id,first.minY,first.maxY],['ore.mix.salts',25,45]);
   assert.ok(resourceMatches(first,{minY:25,maxY:25}));
-  const corrected=await lookup(query(x,z,{overworldGenerator:'rwg-alpha'}),ctx);
+  const corrected=await lookup(query(x,z,{overworldGenerator:'rwg2-smooth'}),ctx);
   assert.deepEqual([corrected.id,corrected.heightRerolls,corrected.minY,corrected.maxY],['ore.mix.magnetite',1,20,32]);
   assert.deepEqual(await lookup(query(x,z),{getBiomeProvider:()=>null}),first);
 

@@ -15,7 +15,7 @@ const pack=(id,generators,capabilities=['biomes','structures'])=>({id,apiVersion
 test('Smooth is the default and config/preferences preserve explicit Alpha and signed long seeds',()=>{
   assert.equal(defaults.overworldGenerator,'rwg2-smooth-291');
   assert.equal(validateConfig({schemaVersion:2}).overworldGenerator,'rwg2-smooth-291');
-  for(const bad of ['RWG2','auto','',null,3])assert.throws(()=>validateConfig({schemaVersion:2,overworldGenerator:bad}),/主世界/);
+  for(const bad of ['RWG2','auto','',null,3])assert.throws(()=>validateConfig({schemaVersion:2,overworldGenerator:bad}),/世界生成模式/);
   const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
   const state={seed:'9007199254740993',dimension:'overworld',markerMode:'STRUCTURE',x:-512,z:1024,level:0,filtered:[],
     resourceFilter:{id:'',text:'',minimum:0,minY:0,maxY:255},flags:{showBiomes:true,showStructures:true,grid:true,inertia:true,smooth:false},
