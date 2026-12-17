@@ -177,7 +177,7 @@
           <option value="" disabled hidden selected data-i18n="loadingGenerator">正在读取设置…</option>
           <option value="rwg2-smooth-291" data-i18n="rwg2Smooth291">RWG2 Smooth（2.9.1+ 修正版）</option>
           <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0）</option>
-          <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（2.3.0~2.8.4）</option>
+          <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（经典地形）</option>
         </select></label>
       </section>
       <p data-i18n="noticeIntro">本工具通过部分重放种子的生成算法来预测点位。完整重放地图的生成步骤需要更复杂的运算，会明显增加等待时间。为兼顾预测速度与使用体验，工具省略了部分依赖实际方块环境的检查，因此坐标可能与游戏中的结果不同。</p>
@@ -283,7 +283,7 @@
         <option value="" disabled hidden selected data-i18n="loadingGenerator">正在读取设置…</option>
         <option value="rwg2-smooth-291" data-i18n="rwg2Smooth291">RWG2 Smooth（2.9.1+ 修正版）</option>
         <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0）</option>
-        <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（2.3.0~2.8.4）</option>
+        <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（经典地形）</option>
       </select></label>
       <form method="dialog" class="notice-actions"><button value="close" data-i18n="noticeContinue">知道了，进入地图</button></form>
     </dialog>
@@ -301,9 +301,13 @@
         <label class="setting-row setting-select" for="overworld-generator"><span data-i18n="overworldGenerator">世界生成模式</span><select id="overworld-generator" aria-describedby="generator-detail">
           <option value="rwg2-smooth-291" data-i18n="rwg2Smooth291">RWG2 Smooth（2.9.1+ 修正版）</option>
           <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0）</option>
-          <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（2.3.0~2.8.4）</option>
+          <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（经典地形）</option>
         </select></label>
-        <p id="generator-detail" class="muted" data-i18n="generatorDetail">RWG-Alpha 按 2.8.4 预测主世界、下界、暮色森林和末地的矿脉及末地小行星，仅显示种子候选。</p>
+        <label class="setting-row setting-select" for="ore-generator"><span data-i18n="oreGenerator">矿脉生成算法</span><select id="ore-generator" aria-describedby="generator-detail">
+          <option value="gt-2.9">GTNH 2.9.0+</option>
+          <option value="gt-2.8.4">GTNH 2.8.4</option>
+        </select></label>
+        <p id="generator-detail" class="muted" data-i18n="generatorDetail">矿脉和末地小行星按区块生成时的整合包版本预测。即使使用 RWG-Alpha，2.9.0 新生成的区块也应选 2.9.0+。</p>
       </section>
       <section class="settings-section" aria-labelledby="gpu-setting-title">
       <label class="setting-row" for="gpu-rendering"><span id="gpu-setting-title" data-i18n="gpuRendering">GPU 加速</span><output id="gpu-level-label" for="gpu-rendering">0 / 4 · 关闭</output></label>

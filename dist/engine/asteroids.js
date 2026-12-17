@@ -5,6 +5,7 @@ import {chaosExcludes,freshIslandExcludes,islandInRegion} from './end.js';
 import {predictStructures,validateBounds} from './native.js';
 import {validateAsteroidResources,selectAsteroidResource,createFreshEndClassifier} from './asteroid-resources.js';
 import {matchLegacyAsteroids,selectLegacyAsteroid} from './legacy-ores.js';
+import {oreGenerator} from './overworld.js';
 
 export {chaosExcludes,freshIslandExcludes};
 
@@ -65,7 +66,7 @@ export function createAsteroidProvider(input,{resourceProfile,yieldTask=()=>new 
     const minX=Math.floor(b.minX/16),maxX=Math.floor((b.maxX-1)/16),minZ=Math.floor(b.minZ/16),maxZ=Math.floor((b.maxZ-1)/16);
     if((maxX-minX+1)*(maxZ-minZ+1)>262144)throw new Error('小行星扫描范围过大，请放大地图');
     const cache=new Map(),lookup=(s,rx,rz)=>{const key=`${rx}:${rz}`;if(!cache.has(key))cache.set(key,islandInRegion(s,rx,rz));return cache.get(key);};
-    const legacy=legacyEnd && q.config?.overworldGenerator==='rwg-alpha';
+    const legacy=legacyEnd && oreGenerator(q.config)==='gt-2.8.4';
     const isVoid=end&&!legacy?createFreshEndClassifier(seed,resources.end,q.config):null;
     function candidate(cx,cz) {
       if (legacy) {

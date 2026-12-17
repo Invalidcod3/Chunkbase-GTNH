@@ -5,6 +5,16 @@ const generatorCapabilities = new Map([
 ]);
 export const overworldGenerators = [...generatorCapabilities.keys()];
 export const defaultOverworldGenerator = 'rwg2-smooth-291';
+export const oreGenerators = ['gt-2.9','gt-2.8.4'];
+
+export function oreGenerator(config) {
+  // Only pre-selector configurations need the old inference. The UI stores an
+  // explicit choice so a subsequent terrain change never switches ore versions.
+  if (!config || !Object.hasOwn(config,'oreGenerator'))
+    return config?.overworldGenerator==='rwg-alpha' ? 'gt-2.8.4' : 'gt-2.9';
+  if (!oreGenerators.includes(config.oreGenerator)) throw new Error('无效的矿脉生成算法');
+  return config.oreGenerator;
+}
 
 export function overworldGenerator(config) {
   const value = config && Object.hasOwn(config, 'overworldGenerator') ? config.overworldGenerator : defaultOverworldGenerator;
@@ -28,7 +38,7 @@ export function usesMineshaftFastRandom(config) {
 
 export function supportsOreTerrain(dimension, config) {
   // Placement retries and saved point observations are calibrated for GTNH 2.9 only.
-  if (config?.overworldGenerator === 'rwg-alpha') return false;
+  if (oreGenerator(config)==='gt-2.8.4') return false;
   return dimension === 'nether' || dimension === 'twilight'
     || (dimension === 'overworld' && overworldGenerator(config) === 'rwg2-smooth-291');
 }

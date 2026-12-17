@@ -221,6 +221,7 @@ async function checkGeneratorRoundTrip() {
   }
   for (const generator of ['rwg-alpha','rwg2-smooth-291','rwg-alpha','rwg2-smooth']) {
     await rescan('Overworld capabilities for '+generator, () => change('overworld-generator',generator));
+    if (byId('ore-generator').value!=='gt-2.9') throw Error('Terrain selection changed the ore version');
     const row = Array.from(byId('capability-table').querySelectorAll('tr')).find(tr=>tr.cells[0].textContent==='Overworld');
     const capabilities = Array.from(row.cells,cell=>cell.textContent).join('|');
     const smooth = generator !== 'rwg-alpha';
@@ -232,6 +233,14 @@ async function checkGeneratorRoundTrip() {
         || Boolean(spawners) !== smooth || byId('spawn').disabled !== (generator!=='rwg2-smooth-291'))
       throw Error('Incorrect map, structures, resources or spawn for '+generator+': '+capabilities);
   }
+  await rescan('legacy ores',()=>change('ore-generator','gt-2.8.4'));
+  await rescan('smooth terrain with legacy ores',()=>change('overworld-generator','rwg2-smooth-291'));
+  if (byId('ore-generator').value!=='gt-2.8.4' || !byId('ore-terrain-setting').hidden)
+    throw Error('Legacy ores exposed 2.9 terrain retries');
+  await rescan('modern ores',()=>change('ore-generator','gt-2.9'));
+  if (byId('overworld-generator').value!=='rwg2-smooth-291' || byId('ore-terrain-setting').hidden)
+    throw Error('Ore selection changed terrain or failed to restore its setting');
+  await rescan('restore terrain',()=>change('overworld-generator','rwg2-smooth'));
 }
 
 async function checkRegistryRecovery() {
@@ -330,6 +339,7 @@ async function checkHistoryAndDiskTiles() {
   submit(seed);
   await until('uncached history world',()=>finished() && byId('seed').value===seed);
   await until('first history tile draw',()=>byId('map-canvas').getContext('2d').getImageData(30,30,1,1).data[0]===18);
+  change('ore-generator','gt-2.8.4');
   await sleep(400);
   const before = await sampleCount();
   if (!before) throw Error('Cold world did not sample its tiles');
@@ -337,11 +347,13 @@ async function checkHistoryAndDiskTiles() {
   const previous = frame.contentDocument;
   app.location.reload();
   await until('exact tiles on refresh',()=>frame.contentDocument!==previous && byId('seed')?.value===seed && finished());
+  if (byId('ore-generator').value!=='gt-2.8.4') throw Error('Reload lost the independent ore algorithm');
   if (await sampleCount()!==before) throw Error('Warm refresh recomputed completed tiles');
   const pixel = byId('map-canvas').getContext('2d').getImageData(30,30,1,1).data;
   if (pixel.join(',')!=='18,52,86,255') throw Error('Restored tile lost palette identity');
   submit('-17');
   change('dimension','moon');
+  change('ore-generator','gt-2.9');
   byId('zoom-in').click();
   byId('map-canvas').dispatchEvent(new app.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
   byId('settings-open').click();
@@ -367,6 +379,7 @@ async function checkHistoryAndDiskTiles() {
   await until('restored historic world',()=>byId('seed').value===seed && byId('dimension').value==='fixture_planet'
     && byId('goto-x').value===x && byId('goto-z').value===z && byId('scale').style.width===scale && finished());
   if (await sampleCount()!==before) throw Error('History selection lost cached world tiles');
+  if (byId('ore-generator').value!=='gt-2.8.4') throw Error('History lost the previous ore version');
 
   const toggleCacheInUpdate = () => {
     byId('about-open').click();

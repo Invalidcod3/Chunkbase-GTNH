@@ -217,7 +217,7 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
         (asteroid_output/'provenance.json').write_text(json.dumps(asteroid_report,indent=2),'utf-8')
         packs.append({'id':'local-asteroids-calibrated','apiVersion':1,'browserExecutable':True,'entry':'./asteroids/provider.js',
             'dimensions':[{'key':'end','capabilities':['structures'],'structureKinds':['END_NAQUADAH_ASTEROID','END_SCHEELITE_ASTEROID','END_PLATINUM_ASTEROID'],
-            'note':'硅岩、白钨矿和铂小行星随世界生成模式切换。RWG-Alpha 按 2.8.4 预测候选，RWG2 按全新末地避开岛屿。'}]})
+            'note':'硅岩、白钨矿和铂小行星随矿脉生成算法切换。2.8.4 独立抽取，2.9.0+ 按全新末地避开岛屿。'}]})
     elif asteroid_output.exists():
         expected=ROOT.resolve()/'private-packs/rwg-local-preview/packs/asteroids'
         if asteroid_output.is_symlink() or asteroid_output.resolve()!=expected:raise ValueError('Unexpected asteroid output path')
@@ -258,8 +258,8 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
             if asteroid_def:
                 if 'ORES' not in capabilities[-1]['resourceModes']:capabilities[-1]['resourceModes'].append('ORES')
                 if asteroid_def['routing']=='end':
-                    capabilities[-1].update(note='RWG-Alpha 按 2.8.4 单独抽取小行星，未核实起始点是否为空气。RWG2 按全新末地的岛屿与虚空分流。',
-                        noteEn='RWG-Alpha uses independent 2.8.4 asteroid rolls without checking for air. RWG2 uses island and void regions in a fresh End.')
+                    capabilities[-1].update(note='2.8.4 矿脉算法单独抽取小行星，未核实起始点是否为空气。2.9.0+ 按全新末地的岛屿与虚空分流。',
+                        noteEn='The 2.8.4 ore algorithm rolls asteroids independently without checking for air. 2.9.0+ uses island and void regions in a fresh End.')
         environment['dimensionIds']=dimension_ids
         (out/'environment.json').write_text(json.dumps(environment,ensure_ascii=False,indent=2),'utf-8')
         installed_resources=out/'packs/resources';installed_resources.mkdir(parents=True,exist_ok=True)
@@ -326,7 +326,7 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
     if resources:notice+='\n本地资源包已接入当前环境的 41 个资源维度。GregTech / GalacticGreg 决定矿脉与地下流体，Visual Prospecting 提供显示名称、颜色和图标。已通过 41 维度的实例预测对照；所有结果仅为种子候选或初始产量，不包含存档当前余量。未配置流体的维度明确显示无配置。\n'
     if space:notice+='\n固定群系扩展：其余 24 个维度按当前星体配置和实际群系管理器关联 7 种注册群系，保留原始名称；1,536 个最终层实机像素匹配。多个星球共用 Space 时颜色一致，维度名独立显示。完整包共有 42 个群系底图。小行星带空心小行星及三类废弃基地位置已与原 Worker 校准；基地仅为兼容逻辑起点，当前整合包并无对应生成器。出生点可在设置中读取用户选择的 level.dat 文件快照；已接入独立的完整地表方块与洞穴后纯种子重放，按当前环境出生规则估算；存档记录优先，第三方事件和后续修改仍可能造成差异。\n'
     if surface:notice+='\nRoguelike 地牢、Thaumcraft 灵气节点和邪术祭坛已按当前实例初始化设置接入，并通过实际 Worker 样本校准。节点／祭坛需要勾选图层后扫描，默认关闭以减少密集地形计算。树木等会消耗不确定随机数的区块沿用原 Worker 规则省略。\n'
-    if asteroids:notice+='\nRWG2 模式按 GalacticGreg 的权重和全新末地避让范围预测小行星。RWG-Alpha 模式按 GTNH 2.8.4 的全局矿层表和每区块 1/300 的概率独立预测，未核实起始点是否为空气。\n'
+    if asteroids:notice+='\n末地小行星随矿脉生成算法切换。2.9.0+ 按 GalacticGreg 的权重和全新末地避让范围预测。2.8.4 按全局矿层表和每区块 1/300 的概率独立预测，未核实起始点是否为空气。\n'
     if twilight:notice+='\n暮色底图使用当前实例实际加载的 GenLayer 生成链，包含 Hodgepodge 优化；特征定位来自原 Worker。群系命名空间为本工具声明的旧群系别名。原版魔法地图图标来自旧项目，计算字节码只装入私有预览。\n'
     if dungeons:notice+='\n主世界刷怪笼候选已接入原 Worker 的洞穴、地表高度、地下湖泊及周边结构筛选，位置包含 Y 高度。真实生成还受湖泊和其他模组事件影响，结果仍为候选；勾选图层后才进行密集计算。\n'
     (out/'NOTICE.md').write_text(notice,'utf-8')

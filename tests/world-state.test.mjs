@@ -63,6 +63,30 @@ test('generator changes discard old tiles/spawn, preserve coordinates and seed, 
   assert.equal(s.commits,1);assert.equal(s.savedPreferences,1);
 });
 
+test('ore and terrain versions change independently and preserve the biome map on an ore-only switch',()=>{
+  const {state:s,elements:e}=setup('0');
+  let options;
+  s.view.setWorld=(_seed,_dim,o)=>{options=o;};
+  e['overworld-generator'].value='rwg-alpha';e['overworld-generator'].onchange();
+  assert.equal(s.config.oreGenerator,'gt-2.9');
+  s.savedSpawn={seed:'0',x:1,z:2};
+  const revision=s.regionWorldRevision;
+  e['ore-generator'].value='gt-2.8.4';e['ore-generator'].onchange();
+  assert.equal(s.config.overworldGenerator,'rwg-alpha');
+  assert.equal(s.config.oreGenerator,'gt-2.8.4');
+  assert.ok(s.regionWorldRevision>revision);
+  assert.equal(options.preserveBiomes,true);
+  assert.equal(s.savedSpawn.x,1);
+  e['notice-overworld-generator'].value='rwg2-smooth-291';e['notice-overworld-generator'].onchange();
+  assert.equal(e['ore-generator'].value,'gt-2.8.4');
+  e.seed.value='invalid';e['ore-generator'].value='gt-2.9';e['ore-generator'].onchange();
+  assert.equal(e['ore-generator'].value,'gt-2.8.4');
+  assert.equal(s.savedPreferences,3);
+  assert.equal(validateConfig({schemaVersion:2,overworldGenerator:'rwg-alpha'}).oreGenerator,'gt-2.8.4');
+  for(const oreGenerator of [null,'invalid',3])
+    assert.throws(()=>validateConfig({schemaVersion:2,oreGenerator}),/矿脉生成算法/);
+});
+
 test('notice, update and settings selectors commit and roll back together',()=>{
   const ids=['overworld-generator','notice-overworld-generator','update-overworld-generator'];
   for(const id of ids){

@@ -1,5 +1,5 @@
 import {validateConfig} from './engine/config.js';
-import {supportsOreTerrain} from './engine/overworld.js';
+import {oreGenerator,supportsOreTerrain} from './engine/overworld.js';
 import {parseSeed} from './engine/random.js';
 
 const generatorSelects = ['overworld-generator', 'notice-overworld-generator', 'update-overworld-generator'];
@@ -7,6 +7,7 @@ const generatorSelects = ['overworld-generator', 'notice-overworld-generator', '
 export function createWorldControls({$, view, getWorld, commitWorld, clearSavedSpawn, renderWorld, savePreferences, toast, validateWorldConfig = validateConfig}) {
   function syncOverworldControls({config, dimension} = getWorld()) {
     for (const id of generatorSelects) $(id).value = config.overworldGenerator;
+    $('ore-generator').value = oreGenerator(config);
     $('ore-terrain-check').checked = config.oreTerrainCheck !== false;
     $('ore-terrain-setting').hidden = !supportsOreTerrain(dimension, config);
   }
@@ -32,7 +33,7 @@ export function createWorldControls({$, view, getWorld, commitWorld, clearSavedS
     }
     const dimension = next.dimension ?? current.dimension;
     const config = next.config ?? current.config;
-    const preserveBiomes = !next.reload && seed === current.seed && dimension === current.dimension && !next.config;
+    const preserveBiomes = !next.reload && seed === current.seed && dimension === current.dimension && (!next.config || next.oreOnly===true);
     const worldRevision = current.worldRevision + 1;
     const regionWorldRevision = preserveBiomes && next.markerMode !== undefined ? current.regionWorldRevision : worldRevision;
     const world = {seed, dimension, config, worldRevision, regionWorldRevision};
@@ -89,6 +90,10 @@ export function createWorldControls({$, view, getWorld, commitWorld, clearSavedS
 
   // The startup notices own these selectors until the environment and preferences are ready.
   function bindGeneratorSelectors() {
+    $('ore-generator').onchange = () => {
+      const config = {...getWorld().config, oreGenerator:$('ore-generator').value};
+      if (loadWorld({config,oreOnly:true})) savePreferences();
+    };
     for (const id of generatorSelects) $(id).onchange = () => {
       const config = {...getWorld().config, overworldGenerator:$(id).value};
       if (loadWorld({config})) savePreferences();

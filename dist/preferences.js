@@ -10,6 +10,7 @@ const standardReleaseCaptures=[
   'c0feb8185eada0652d0bbc0bcb2078ad40a2d115c01cbc722c447db23e1e5510',
   '4c3d7e41d9cdfa9dd6c40ec4d04b9728e19e600c5ee56e4e208463acaf2aba4c',
   '0278c1bda9d45bb7884798ec7fe0bdcc0772d03b01ba02b807bc286a7153fd31',
+  '87a0d3b6b3242bb24387868d9848860a46dd01ad07ed166bd08fbbcd840331c1',
 ];
 
 // Fetch the two parts of the installation identity together. A 404 can mean an
@@ -64,16 +65,18 @@ export function viewPreferenceStore({directory,build,packs,config,previousGenera
   // Without a build identity a custom deployment can only be matched exactly.
   const scope=environmentId?[build.type,captures[0]]:native?['native']:['custom',registry,config];
   const key='amidst-view-v2:'+JSON.stringify([directory,...scope]);
-  const aliases=[exact];
+  const {oreGenerator,...preOreConfig}=config;
+  const aliases=[exact,legacyKey(registry,preOreConfig)];
+  if (!environmentId && !native) aliases.unshift('amidst-view-v2:'+JSON.stringify([directory,'custom',registry,preOreConfig]));
   const previous=registry.filter(([id])=>id!=='rwg2-smooth-2.0.9');
-  const olderConfig={...config,overworldGenerator:previousGenerator??'rwg2-smooth'};
+  const olderConfig={...preOreConfig,overworldGenerator:previousGenerator??'rwg2-smooth'};
   if(previous.length!==registry.length)aliases.push(legacyKey(previous,olderConfig));
   for(const capture of captures.filter(id=>id!==environmentId)){
     const archived=list=>list.map(([id,v])=>[id,v===environmentId?capture:v]);
-    aliases.push(legacyKey(archived(registry),config),legacyKey(archived(previous),olderConfig));
+    aliases.push(legacyKey(archived(registry),preOreConfig),legacyKey(archived(previous),olderConfig));
   }
   if(native && previous.every(([id])=>id==='rwg2-smooth-2.0.6')) {
-    const {overworldGenerator,...alphaDefaults}=config;
+    const {overworldGenerator,...alphaDefaults}=preOreConfig;
     aliases.push(legacyKey([],alphaDefaults));
   }
   const entries=new Map(registry);
@@ -97,11 +100,11 @@ export function viewPreferenceStore({directory,build,packs,config,previousGenera
     const read=entry=>readPreferences(storage,entry,dimensions,config,validateWorldConfig);
     const current=read(key);
     // v0.3.1 saved built-in defaults under the public installation key on a
-    // failed fetch. Compare normalized configs, allowing the two settings that
-    // are editable in the map. Never infer missing switches for a custom world.
+    // failed fetch. Compare normalized configs allowing for editable settings.
+    // Never infer missing switches for a custom world.
     if(standard && current && !current.importedConfig && !current.config.modStructures && config.modStructures) {
       const {oreTerrainCheck,...saved}=current.config;
-      const fallback=validateWorldConfig({...defaults,overworldGenerator:saved.overworldGenerator});
+      const fallback=validateWorldConfig({...defaults,overworldGenerator:saved.overworldGenerator,oreGenerator:saved.oreGenerator});
       if(JSON.stringify(saved)===JSON.stringify(fallback)) {
         current.config={...config,...current.config};
         return {value:current,migrated:true};

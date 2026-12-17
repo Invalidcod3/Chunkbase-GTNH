@@ -29,15 +29,17 @@ try {
     counts[dimension]={deposits:values.length,asteroids:asteroids.length,options:options.length};
   }
   // One installed worker, without reloading the pack between versions.
-  for (const mode of ['rwg2-smooth-291','rwg-alpha','rwg2-smooth','rwg-alpha','rwg2-smooth-291']) {
-    const alpha=mode==='rwg-alpha';
+  const combinations=[['rwg2-smooth-291','gt-2.9'],['rwg-alpha','gt-2.9'],['rwg-alpha','gt-2.8.4'],
+    ['rwg2-smooth','gt-2.8.4'],['rwg2-smooth-291','gt-2.8.4'],['rwg2-smooth','gt-2.9']];
+  for (const [mode,oreGenerator] of combinations) {
+    const legacy=oreGenerator==='gt-2.8.4';
     const point=(dimension,x,z)=>({dimension,mode:'ORES',seed:'3310148732949477122',
-      config:{...config,overworldGenerator:mode,oreTerrainCheck:false},
+      config:{...config,overworldGenerator:mode,oreGenerator,oreTerrainCheck:false},
       bounds:{minX:x,minZ:z,maxX:x+1,maxZ:z+1}});
     const mine=point('overworld',24,24);
     const [ore]=await client.request('predictResources',mine);
-    assert.equal(ore.id,alpha?'ore.mix.copper':'ore.mix.lignite');
-    if(alpha) {
+    assert.equal(ore.id,legacy?'ore.mix.copper':'ore.mix.lignite');
+    if(legacy) {
       const check=await client.request('predictResources',{...mine,verifyPoint:true});
       assert.equal(check.basis,'seed');
       assert.equal(check.options[0].id,ore.id);
@@ -45,8 +47,8 @@ try {
     const rock=point('end',-1107,-1582);
     const ores=await client.request('predictResources',rock);
     const structures=await client.request('predictStructures',rock);
-    assert.deepEqual(ores.map(v=>[v.id,v.y]),alpha?[['asteroid.vein:ore.mix.tungstate',96]]:[]);
-    assert.deepEqual(structures.map(v=>[v.kind,v.y]),alpha?[['END_SCHEELITE_ASTEROID',96]]:[]);
+    assert.deepEqual(ores.map(v=>[v.id,v.y]),legacy?[['asteroid.vein:ore.mix.tungstate',96]]:[]);
+    assert.deepEqual(structures.map(v=>[v.kind,v.y]),legacy?[['END_SCHEELITE_ASTEROID',96]]:[]);
   }
-  console.log(JSON.stringify({installedWorker:true,counts,modeSwitches:4,mismatches:0}));
+  console.log(JSON.stringify({installedWorker:true,counts,combinations:combinations.length,mismatches:0}));
 } finally {client.close();await thread.terminate();}

@@ -28,7 +28,7 @@ import {createViewportScan} from './viewport-scan.js';
 import {createWorldControls} from './world-controls.js';
 import { defaults, validateConfig } from "./engine/config.js";
 import { readRegistry, registerPackBiomes } from "./engine/packs.js";
-import {supportsOreTerrain, usesBoundedBiomeRefinement} from './engine/overworld.js';
+import {oreGenerator, supportsOreTerrain, usesBoundedBiomeRefinement} from './engine/overworld.js';
 import {withPackDimensions, withOverworldGenerator} from './page-dimensions.js';
 import { ComputePool } from "./engine/compute-pool.js";
 import {bindComputeControls} from './compute-controls.js';
@@ -146,7 +146,7 @@ const view = new MapView($("map-canvas"), {
 });
 // Keep the worker and UI loading, but never sample the constructor's placeholder world.
 view.setSuspended(true);
-const pendingControls=['seed-form','dimension-menu','layer-menu','map-canvas','goto-form','filter-panel','ore-terrain-setting','config-file','config-download'];
+const pendingControls=['seed-form','dimension-menu','layer-menu','map-canvas','goto-form','filter-panel','ore-generator','ore-terrain-setting','config-file','config-download'];
 for(const id of pendingControls)$(id).inert=true;
 view.verification=createVerificationPanel($('verification-panel'),view,{
   request,copy:copyMapText,getWorld:()=>({seed,dimension,config}),getLanguage:()=>language,markerName,markerIcon,
@@ -283,7 +283,7 @@ const {loadWorld, bindGeneratorSelectors, syncOverworldControls} = createWorldCo
     const leaveTerrain = world.dimension !== dimension || (dimension === 'overworld'
       && world.config.overworldGenerator !== config.overworldGenerator);
     if (preferencesReady && preferencesKey && (world.seed!==seed || world.dimension!==dimension ||
-        world.config.overworldGenerator!==config.overworldGenerator)) {
+        world.config.overworldGenerator!==config.overworldGenerator || world.config.oreGenerator!==config.oreGenerator)) {
       try { rememberView(localStorage,preferencesKey,currentPreferences()); } catch {}
     }
     if (world.config.overworldGenerator !== config.overworldGenerator)
@@ -318,7 +318,9 @@ function refreshHistory() {
     ...historyOptions.map((item,index)=>{
       const name = dimensions.find(d=>d.key===item.dimension)[language];
       const mode = [...$('overworld-generator').options].find(o=>o.value===item.generator)?.text || item.generator;
-      return new Option(item.seed+' · '+name+' · '+mode+' · ('+Math.round(item.x)+', '+Math.round(item.z)+')',String(index));
+      const ores = item.oreGenerator ?? oreGenerator({overworldGenerator:item.generator});
+      const version = [...$('ore-generator').options].find(o=>o.value===ores)?.text || ores;
+      return new Option(item.seed+' · '+name+' · '+mode+' · '+version+' · ('+Math.round(item.x)+', '+Math.round(item.z)+')',String(index));
     }));
   select.disabled = !historyOptions.length;
 }
@@ -327,7 +329,8 @@ $('seed-history').onchange = () => {
   const select = $('seed-history'), item = select.value!=='' && historyOptions[Number(select.value)];
   if (!item) return;
   $('seed').value = item.seed;
-  if (loadWorld({dimension:item.dimension,config:{...config,overworldGenerator:item.generator},position:item})) {
+  const ores = item.oreGenerator ?? oreGenerator({overworldGenerator:item.generator});
+  if (loadWorld({dimension:item.dimension,config:{...config,overworldGenerator:item.generator,oreGenerator:ores},position:item})) {
     persistPreferences();
     $('settings-dialog').close();
   }

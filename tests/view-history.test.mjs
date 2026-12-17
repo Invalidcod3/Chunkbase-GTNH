@@ -24,6 +24,14 @@ test('seed history preserves exact views independently by seed, dimension, gener
   assert.deepEqual(recentViews(s,'b').map(i=>i.x),[42]);
 });
 
+test('explicit ore versions keep mixed-version worlds distinct without duplicating an older Alpha entry',()=>{
+  const s=storage();
+  rememberView(s,'a',view);
+  for(const oreGenerator of ['gt-2.8.4','gt-2.9'])
+    rememberView(s,'a',{...view,config:{...view.config,oreGenerator}});
+  assert.deepEqual(recentViews(s,'a').map(r=>r.oreGenerator),['gt-2.9','gt-2.8.4']);
+});
+
 test('the most recent twelve views survive invalid records and eviction',()=>{
   const s = storage();
   rememberView(s,'a',{...view,seed:'9223372036854775808'});

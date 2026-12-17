@@ -1,15 +1,22 @@
 import {parseSeed} from './engine/random.js';
-import {overworldGenerators} from './engine/overworld.js';
+import {overworldGenerators,oreGenerator,oreGenerators} from './engine/overworld.js';
 import {MAP_CENTER_LIMIT,MAX_ZOOM_LEVEL,MIN_ZOOM_LEVEL} from './map-viewport.js';
 
 const limit = 12;
 const prefix = scope => 'amidst-history-v1:'+JSON.stringify(scope)+':';
-const identity = entry => JSON.stringify([entry.seed,entry.dimension,entry.generator]);
+function identity(entry) {
+  const key=[entry.seed,entry.dimension,entry.generator];
+  // Keep old history keys valid and avoid duplicating an existing view.
+  if (entry.oreGenerator && entry.oreGenerator!==oreGenerator({overworldGenerator:entry.generator}))
+    key.push(entry.oreGenerator);
+  return JSON.stringify(key);
+}
 
 function valid(entry) {
   try {
     return typeof entry?.seed==='string' && entry.seed.length<=20 && parseSeed(entry.seed)===entry.seed
       && typeof entry.dimension==='string' && /^[a-z][a-z0-9_]{0,63}$/.test(entry.dimension) && overworldGenerators.includes(entry.generator)
+      && (entry.oreGenerator===undefined || oreGenerators.includes(entry.oreGenerator))
       && [entry.x,entry.z].every(n=>Number.isFinite(n) && Math.abs(n)<=MAP_CENTER_LIMIT)
       && Number.isFinite(entry.level) && entry.level>=MIN_ZOOM_LEVEL && entry.level<=MAX_ZOOM_LEVEL
       && Number.isFinite(entry.time);
@@ -35,6 +42,7 @@ export function recentViews(storage,scope) {
 
 export function rememberView(storage,scope,{seed,dimension,x,z,level,config}) {
   const entry = {seed,dimension,x,z,level,generator:config.overworldGenerator,time:Date.now()};
+  if (config.oreGenerator!==undefined) entry.oreGenerator=config.oreGenerator;
   if (!valid(entry)) return;
   const start = prefix(scope);
   const previous = recentViews(storage,scope);

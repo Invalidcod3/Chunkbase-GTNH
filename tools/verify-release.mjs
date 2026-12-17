@@ -111,8 +111,11 @@ for(const [name,summary] of Object.entries(report.archives)){
       assert.ok(options,`Missing generator selector: ${id}`);
       assert.match(options,/<option value="rwg2-smooth-291"[^>]*>RWG2 Smooth（2\.9\.1\+ 修正版）<\/option>/);
       assert.match(options,/<option value="rwg2-smooth"[^>]*>RWG2 Smooth（2\.9\.0）<\/option>/);
-      assert.match(options,/<option value="rwg-alpha"[^>]*>RWG-Alpha（2\.3\.0~2\.8\.4）<\/option>/);
+      assert.match(options,/<option value="rwg-alpha"[^>]*>RWG-Alpha（经典地形）<\/option>/);
     }
+    const ores=html.match(/<select id="ore-generator"[^>]*>([\s\S]*?)<\/select>/)?.[1];
+    assert.ok(ores,'Missing ore generator selector');
+    assert.deepEqual([...ores.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]),['gt-2.9','gt-2.8.4']);
     assert.equal(new Set([...dimensions.filter(d=>d.map).map(d=>d.key),...registry.packs.flatMap(p=>p.dimensions.filter(d=>d.capabilities.includes('biomes')).map(d=>d.key))]).size,42);
     assert.ok(files.get('index.html').toString().includes('https://github.com/Invalidcod3/Chunkbase-GTNH'));
     for(const file of files.keys())assert.ok(!/^tools\/|^tests\/|^docs\/|^Start\.cmd$|^start-local\.mjs$/.test(file),file);

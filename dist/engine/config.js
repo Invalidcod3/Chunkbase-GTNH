@@ -1,10 +1,11 @@
 import { dimensions, legacyDisplayKeys } from "./catalog.js";
 import { assertResourceKey } from "./biome-registry.js";
 import { validateModConfig } from "./mod-structures.js";
-import { defaultOverworldGenerator, overworldGenerator } from './overworld.js';
+import { defaultOverworldGenerator, overworldGenerator, oreGenerator } from './overworld.js';
 export const defaults = {
   schemaVersion: 2,
   overworldGenerator: defaultOverworldGenerator,
+  oreGenerator: oreGenerator(),
   chaosEnabled: true,
   chaosSeparation: 10000,
   moonVillagesEnabled: true,
@@ -17,6 +18,7 @@ export function validateConfig(value, knownDimensions = dimensions) {
     throw new Error("不支持的环境配置版本");
   const output = structuredClone(defaults);
   output.overworldGenerator = overworldGenerator(value);
+  output.oreGenerator = oreGenerator(value);
   if ("modStructures" in value) output.modStructures = validateModConfig(value.modStructures);
   for (const key of [
     "chaosEnabled",

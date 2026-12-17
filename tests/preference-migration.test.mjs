@@ -59,7 +59,7 @@ test('legacy discovery requires an identifiable environment and an unambiguous v
 
 test('native pre-generator views migrate using their original defaults, without claiming calibrated histories',()=>{
   const s=storage(),native={schemaVersion:1,type:'native-static'};
-  const {overworldGenerator,...old}=config;
+  const {overworldGenerator,oreGenerator,...old}=config;
   writePreferences(s,v1([],old),saved);
   assert.equal(setup({packs:packs.slice(1),build:native}).read(s,dims).value.seed,saved.seed);
   assert.equal(setup().read(s,dims),null);

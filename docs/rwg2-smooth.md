@@ -1,27 +1,36 @@
 # 世界生成模式
 
-按区块生成时的版本选择设置页的“世界生成模式”。
+在设置里按实际地形选择“世界生成模式”，另按区块生成时的整合包版本选择“矿脉生成算法”。升级过的世界可能同时有多个版本的区块。
 
 - **RWG2 Smooth（2.9.1+ 修正版）** 对应 RWG2 2.0.9 的 `RWG2_CONTINENTS`，新用户默认选择此项。
 - **RWG2 Smooth（2.9.0）** 对应 RWG2 2.0.6，沿用已保存的旧版选择、种子及视图。升级过的世界可以按区块生成时的版本切换。
-- **RWG-Alpha（2.3.0~2.8.4）** 使用原版 Alpha 地形，矿脉和末地小行星以 2.8.4 为基准。更早版本的矿表和旧存档的网格类型可能不同。
+- **RWG-Alpha（经典地形）** 适用于使用旧版 RWG 的区块。2.9.0 同时安装了 RWG-Alpha 1.5.3 和 RWG2 2.0.6。网页 Alpha 地形基线仍是 1.5.0。
 
 切换保留种子、坐标、缩放和当前维度，取消旧计算，清空旧底图及标记，再按所选模式加载。选择随本地偏好保存。配置键沿用 `overworldGenerator`，缺省使用 Smooth。模式属于世界配置，与随机数种子分开。流体、其他星体和小行星带的计算继续使用已安装的资源配置。
 
-使用须知、更新日志和设置页的三个下拉框保持同步。打开说明不会改变已保存的生成模式。
+使用须知、更新日志和设置页的三个地形下拉框保持同步。单独切换矿脉算法会保留当前底图和存档出生点，并刷新标记和核查结果。种子历史区分不同的地形与矿脉组合。
+
+| 区块来源 | 世界生成模式 | 矿脉生成算法 |
+| --- | --- | --- |
+| 2.8.4 经典地形 | RWG-Alpha | GTNH 2.8.4 |
+| 2.9.0 经典地形 | RWG-Alpha | GTNH 2.9.0+ |
+| 2.9.0 大陆地形 | RWG2 Smooth（2.9.0） | GTNH 2.9.0+ |
+| 2.9.1 及之后的修正版大陆地形 | RWG2 Smooth（2.9.1+） | GTNH 2.9.0+ |
+
+`oreGenerator` 可设为 `gt-2.9` 或 `gt-2.8.4`，影响主世界、下界、暮色森林、末地的普通矿脉以及末地小行星。首次使用默认选 2.9.0+。旧偏好缺少此字段时，Alpha 先恢复为 2.8.4，其余地形恢复为 2.9.0+。之后两项互不改写。2.9.0+ 的按地形估算适用于下界、暮色森林及修正版大陆主世界。更早版本的矿表和旧存档的网格类型可能不同。
 
 ## 2.8.4 矿脉与末地小行星
 
 [官方 2.8.4 清单](https://github.com/GTNewHorizons/DreamAssemblerXXL/blob/master/releases/manifests/2.8.4.json) 指向 GT5U 5.09.51.482。完整包中，主世界 21 种矿脉和末地小行星 13 种混合矿的单项权重与新版一致，但旧版按 [OreMixes 注册顺序](https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.51.482/src/main/java/gregtech/api/enums/OreMixes.java) 从 79 个矿层的全局总权重 3568 中抽取。浏览器按矿种 ID 匹配显示信息。矿种或权重不同的自定义表保留原有选择器。
 
-- [普通矿脉](https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.51.482/src/main/java/gregtech/common/GTWorldgenerator.java#L300-L411)先抽填充率，再沿用同一个 XSTR。权重扣至零即命中，维度不符时重抽，最多 [64 次](https://github.com/GTNewHorizons/GT-New-Horizons-Modpack/blob/2.8.4/config/GregTech/GregTech.cfg)。主世界、下界、暮色森林及末地显示首个合格候选和旧版配置高度。末地普通矿脉仍以全新末地的岛屿范围近似可生成区域。Alpha 的点位复查按种子复算，不应用 2.9 的地形重试和存档观察值。
+- [普通矿脉](https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.51.482/src/main/java/gregtech/common/GTWorldgenerator.java#L300-L411)先抽填充率，再沿用同一个 XSTR。权重扣至零即命中，维度不符时重抽，最多 [64 次](https://github.com/GTNewHorizons/GT-New-Horizons-Modpack/blob/2.8.4/config/GregTech/GregTech.cfg)。主世界、下界、暮色森林及末地显示首个合格候选和旧版配置高度。末地普通矿脉仍以全新末地的岛屿范围近似可生成区域。2.8.4 的点位复查按种子复算，不应用 2.9 的地形重试和存档观察值。
 - [末地小行星](https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.51.482/src/main/java/gregtech/common/GTWorldgenerator.java#L566-L649)按[默认配置](https://github.com/GTNewHorizons/GT-New-Horizons-Modpack/blob/2.8.4/config/GregTech/WorldGeneration.cfg)每区块独立做一次 1/300 判定。权重命中后沿列表继续找允许生成小行星的矿层，走到表尾才重抽。资源层显示全部矿种，结构层只显示硅岩、白钨矿和铂。坐标取生成起点，Y 为 50 至 199。参数 200 是生成步数。未检查起点是否为空气，也未模拟逐块放置。
 
 ### 回归样本
 
 在 JVM 上用上述版本的 OreMixes、OreMixBuilder、XSTR 和生成器抽选代码，按维度是否允许模拟首次放置，跳过世界方块读写。对种子 `0`、`3310148732949477122`、`-768280173594230661` 及有符号 64 位两端值，分别扫描以区块 (0, 0) 和 (100000, -100000) 为中心的 256 × 256 区域。四维度共 292,420 次普通矿脉抽选和 655,360 次小行星判定与网页选择器一致，其中小行星候选 2,209 个。这些数据只验证算法，未统计存档命中率。
 
-`node --test tests/legacy-ores.test.mjs` 核对固定样本哈希和跨版本切换。完整校准包可运行 `node tools/verify-asteroid-preview.mjs`，在同一个 Worker 中反复切换模式。使用种子 `3310148732949477122`，关闭按地形估算，主世界 (24, 24) 在 Smooth 下为褐煤矿脉，在 Alpha 下为铜矿脉。Alpha 末地 (-1107, 96, -1582) 在结构层和资源层均有白钨矿小行星候选。
+`node --test tests/legacy-ores.test.mjs` 核对固定样本哈希和跨版本切换。完整校准包可运行 `node tools/verify-asteroid-preview.mjs`，在同一个 Worker 中遍历六种组合。使用种子 `3310148732949477122`，关闭按地形估算，主世界 (24, 24) 在 2.9.0+ 矿脉算法下为褐煤矿脉，在 2.8.4 下为铜矿脉。2.8.4 末地 (-1107, 96, -1582) 在结构层和资源层均有白钨矿小行星候选。另见 [2.8.4 存档实测](ore-generation-2.8.4.md)。
 
 ## 固定输入与实现
 

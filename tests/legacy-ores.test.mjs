@@ -83,6 +83,20 @@ test('Alpha End ore and structure layers agree with JVM rolls, including Java in
   assert.deepEqual(await structures.predictStructures(before),prior);
 });
 
+test('explicit ore version takes precedence over terrain in both End layers and ordinary veins',async()=>{
+  const structures=createAsteroidProvider(structureProfile,{resourceProfile:asteroidProfile,now:()=>0});
+  for (const [config,oreGenerator] of [[alpha,'gt-2.8.4'],[smooth,'gt-2.9']]) {
+    const mixed={...config,oreGenerator,overworldGenerator:config===alpha?'rwg2-smooth-291':'rwg-alpha'};
+    for (const dimension of ['overworld','nether','twilight','end']) {
+      const sub=c=>({...query(dimension,c),bounds:{minX:-1250,minZ:-1650,maxX:-950,maxZ:-1300}});
+      assert.deepEqual(await resources.predictResources(sub(mixed)),await resources.predictResources(sub(config)));
+      if(dimension==='end')
+        assert.deepEqual(await structures.predictStructures(sub(mixed)),await structures.predictStructures(sub(config)));
+      else assert.equal(supportsOreTerrain(dimension,mixed),oreGenerator==='gt-2.9' && dimension!=='overworld');
+    }
+  }
+});
+
 test('custom ore weights remain authoritative under Alpha',async()=>{
   const custom=structuredClone(profile);
   const entries=custom.dimensions.find(d=>d.id===0).ores;
