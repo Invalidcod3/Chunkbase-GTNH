@@ -240,8 +240,8 @@ export function selectLegacyAsteroid(seed,cx,cz) {
 // out of viewport results, even when a viewport contains just one marker.
 export async function verifyLegacyAsteroid(seed,marker,context) {
   const {rock,random}=rollLegacyAsteroid(seed,Math.floor(marker.x/16),Math.floor(marker.z/16));
-  const {replayAsteroid}=await import('./legacy-asteroid.js');
-  const asteroid=await replayAsteroid(rock,random,context);
+  const {replayLegacyAsteroid}=await import('./asteroid-blocks.js');
+  const asteroid=await replayLegacyAsteroid(rock,random,context);
   if (!asteroid) return {basis:'legacyAsteroidEmpty',options:[null]};
   return {basis:'legacyAsteroid',options:[marker],asteroid};
 }

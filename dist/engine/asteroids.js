@@ -3,7 +3,7 @@
 import {long,parseSeed,XstrRandom} from './random.js';
 import {chaosExcludes,freshIslandExcludes,islandInRegion} from './end.js';
 import {predictStructures,validateBounds} from './native.js';
-import {validateAsteroidResources,selectAsteroidResource,createFreshEndClassifier} from './asteroid-resources.js';
+import {validateAsteroidResources,selectGeneratedEndAsteroid,createFreshEndClassifier,supportsEndReplay,verifyEndAsteroid} from './asteroid-resources.js';
 import {matchLegacyAsteroids,selectLegacyAsteroid,verifyLegacyAsteroid} from './legacy-ores.js';
 import {oreGenerator} from './overworld.js';
 
@@ -55,12 +55,16 @@ export function createAsteroidProvider(input,{resourceProfile,yieldTask=()=>new 
   const legacyEnd=matchLegacyAsteroids(end,baseProfile);
   async function verifyStructurePoint(q,{signal}={}) {
     const kind=q.verifyStructure?.kind;
-    if (q.dimension!=='end' || !legacyEnd || oreGenerator(q.config)!=='gt-2.8.4'
-        || !Object.values(asteroidKinds).includes(kind)) return undefined;
+    const id=Object.keys(asteroidKinds).find(id=>asteroidKinds[id]===kind);
+    if (q.dimension!=='end' || !legacyEnd || !id) return undefined;
+    const legacy=oreGenerator(q.config)==='gt-2.8.4';
+    if (!legacy && !supportsEndReplay(end,legacyEnd)) return undefined;
     validateBounds(q.bounds,1);
-    const point=(await scan(q,{signal})).find(m=>m.kind===kind && m.legacyAsteroid);
-    if (!point) return {basis:'seed',options:[null]};
-    return verifyLegacyAsteroid(BigInt(parseSeed(q.seed)),point,{signal,yieldTask,now});
+    const point=(await scan(q,{signal})).find(m=>m.kind===kind);
+    if (!point) return legacy ? {basis:'seed',options:[null]} : undefined;
+    const seed=BigInt(parseSeed(q.seed));
+    return legacy ? verifyLegacyAsteroid(seed,point,{signal,yieldTask,now})
+      : verifyEndAsteroid(seed,point,id,{signal,yieldTask,now});
   }
   async function scan(q,{signal}={}) {
     if(q.dimension!=='end')return null;
@@ -85,7 +89,7 @@ export function createAsteroidProvider(input,{resourceProfile,yieldTask=()=>new 
       }
       let c;
       if (end) {
-        const deposit=selectAsteroidResource(seed,end.id,cx,cz,end);
+        const deposit=selectGeneratedEndAsteroid(seed,cx,cz,end);
         const kind=deposit?.kind==='ASTEROID_VEIN' && asteroidKinds[deposit.id.slice('asteroid.vein:'.length)];
         if (kind && !excluded.has(kind) && isVoid(cx,cz)) c={kind,x:deposit.x,y:deposit.y,z:deposit.z,size:deposit.size};
       } else {

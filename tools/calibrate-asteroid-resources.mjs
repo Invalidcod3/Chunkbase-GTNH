@@ -20,7 +20,7 @@ assert.ok(report.samples>=10000&&report.byKind.ASTEROID_VEIN>0);
 report.smallOreConfigured=profile.dimensions.some(d=>d.materials.some(m=>m.small.some(e=>e.weight>0)));
 if(report.smallOreConfigured)assert.ok(report.byKind.ASTEROID_SMALL>0);
 assert.equal(Object.keys(report.byDimension).length,profile.dimensions.length);
-for(const file of ['dist/engine/asteroid-resources.js','dist/engine/asteroids.js','dist/engine/legacy-ores.js','dist/engine/overworld.js','dist/engine/prospecting.js','dist/engine/resources.js','dist/engine/random.js',base+'asteroid-resource-receipt.json'])
+for(const file of ['dist/engine/asteroid-resources.js','dist/engine/asteroids.js','dist/engine/asteroid-blocks.js','dist/engine/legacy-ores.js','dist/engine/overworld.js','dist/engine/prospecting.js','dist/engine/resources.js','dist/engine/random.js',base+'asteroid-resource-receipt.json'])
   report.hashes[file]=createHash('sha256').update(await readFile(new URL(file,root))).digest('hex');
 await writeFile(new URL(base+'asteroid-resource-validation.json',root),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify({...report,hashes:undefined}));

@@ -76,6 +76,7 @@ test('the public 0.2.1 capture migrates to the rebuilt release without linking u
   assert.equal(setup(updated).key,setup(release(recalibrated)).key);
   assert.equal(setup(updated).key,setup(release('f544f3007a17d8d1e0e25de6a90cb4800511f3bf5f884305ccd1e5609e5ef5fe')).key);
   assert.equal(setup(updated).key,setup(release('21c7dbc073ae721455c32397eb296dc003cfdef3485a4f105799ecc815707782')).key);
+  assert.equal(setup(updated).key,setup(release('8f4b9dae96d48f15d4627002da0794db6e5e972b241827b1713030e2326fe49a')).key);
   assert.deepEqual(setup(release(recalibrated)).read(s,dims),{value:{version:1,...saved},migrated:true});
   assert.deepEqual(setup(updated).read(s,dims),{value:{version:1,...saved},migrated:true});
   assert.equal(setup(release('custom-capture')).read(s,dims),null);

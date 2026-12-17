@@ -19,6 +19,8 @@
 
 `oreGenerator` 可设为 `gt-2.9` 或 `gt-2.8.4`，影响主世界、下界、暮色森林、末地的普通矿脉以及末地小行星。首次使用默认选 2.9.0+。旧偏好缺少此字段时，Alpha 先恢复为 2.8.4，其余地形恢复为 2.9.0+。之后两项互不改写。2.9.0+ 的按地形估算适用于下界、暮色森林及修正版大陆主世界。更早版本的矿表和旧存档的网格类型可能不同。
 
+2.9.0+ 的末地小行星可在矿脉和兴趣点图层右键核查，分别查看大矿石和小矿石的高度、数量与切片。详见[末地小行星实测](asteroids.md)。
+
 ## 2.8.4 矿脉与末地小行星
 
 [官方 2.8.4 清单](https://github.com/GTNewHorizons/DreamAssemblerXXL/blob/master/releases/manifests/2.8.4.json) 指向 GT5U 5.09.51.482。完整包中，主世界 21 种矿脉和末地小行星 13 种混合矿的单项权重与新版一致，但旧版按 [OreMixes 注册顺序](https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.51.482/src/main/java/gregtech/api/enums/OreMixes.java) 从 79 个矿层的全局总权重 3568 中抽取。浏览器按矿种 ID 匹配显示信息。矿种或权重不同的自定义表保留原有选择器。

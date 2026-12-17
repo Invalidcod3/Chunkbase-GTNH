@@ -7,6 +7,7 @@ import {twilightOreLayers} from '../dist/data/twilight-ore-heights.js';
 import {createProspectingProvider} from '../dist/engine/prospecting.js';
 import {validateResources} from '../dist/engine/resources.js';
 import {createAsteroidProvider,asteroidKinds} from '../dist/engine/asteroids.js';
+import {selectAsteroidResource} from '../dist/engine/asteroid-resources.js';
 import {supportsOreTerrain} from '../dist/engine/overworld.js';
 import {createRwgProvider} from '../dist/engine/rwg-provider.js';
 
@@ -239,6 +240,48 @@ test('End replay handles zero XSTR, stale pins, custom tables and cancellation',
   const provider=createProspectingProvider(profile,ids,{asteroidProfile,now:()=>t++,yieldTask:()=>controller.abort()});
   const bounds={minX:-1107,minZ:-1582,maxX:-1106,maxZ:-1581};
   await assert.rejects(provider.verifyOrePoint({...q,bounds,seed},{signal:controller.signal}),/CANCELLED/);
+});
+
+test('2.9 End rejects the probability endpoint in both map layers while preserving the desktop oracle',async()=>{
+  const q={...query('end',smooth),bounds:{minX:-1695,minZ:1867,maxX:-1694,maxZ:1868}};
+  const desktop=selectAsteroidResource(BigInt(seed),1,-1695>>4,1867>>4,asteroidProfile.dimensions[0]);
+  assert.equal(desktop.id,'asteroid.vein:ore.mix.platinum');
+  const structures=createAsteroidProvider(structureProfile,{resourceProfile:asteroidProfile});
+  assert.deepEqual(await resources.predictResources(q),[]);
+  assert.deepEqual(await structures.predictStructures(q),[]);
+});
+
+test('2.9 replays calibrated End ores and small ores from the Audit290 save in Y/Z/X order',async()=>{
+  const pack=structuredClone(asteroidProfile);
+  pack.dimensions[0].materials.push(structuredClone(pack.dimensions[0].materials[0]));
+  const api=createProspectingProvider(profile,ids,{asteroidProfile:pack,now:()=>0});
+  const poi=createAsteroidProvider(structureProfile,{resourceProfile:pack,now:()=>0});
+  const config={overworldGenerator:'rwg-alpha',oreGenerator:'gt-2.9',oreTerrainCheck:false};
+  for (const [x,z,peak,large,small] of [
+    [-2036,1037,82,'54c5c71f53d0b8b20587c767c4af4f8759afb9481fe45907d4daa108419c862b',
+      'f953b09b0bb9f0066d5ed2d4803d9f3a9e8eb0567694197a02bd94ceab61e268'],
+    [-1093,1399,71,'8df3c2d0304346244abfab2f5e3ede0a9c7b6b7022d2e2133102d2739f202ce4',
+      'd00fbff5128b21518255df58cdf6286183d8aade9831bd9fdf76a33352284767'],
+    [1982,-1938,79,'b004c470ee52b2f1c2a85ea62f3ef68bb3bd2f6ba115c8b7476ea530ab007856',
+      '825d2e18623c330937de3eb9c3d9ce89a9f5cf3c15546cff0c956c16ee0cbdd5'],
+  ]) {
+    const q={...query('end',config),bounds:{minX:x,minZ:z,maxX:x+1,maxZ:z+1}};
+    const check=await api.verifyOrePoint(q);
+    assert.equal(check.basis,'endAsteroid');
+    assert.deepEqual(check.options,await api.predictResources(q));
+    const a=check.asteroid,rows=[[],[]],n=a.materials.length;
+    assert.equal(a.peakY,peak);
+    let i=0;
+    for(let y=a.minY;y<=a.maxY;y++)for(let z=a.minZ;z<=a.maxZ;z++)for(let x=a.minX;x<=a.maxX;x++) {
+      const slot=a.blocks[i++]-2;
+      if(slot>=0)rows[Math.floor(slot/n)].push([x,y,z,a.materials[slot%n].id].join(' '));
+    }
+    assert.deepEqual(rows.map(hash),[large,small]);
+    assert.deepEqual([a,a.small].map(g=>g.materials.reduce((s,m)=>s+m.count,0)),rows.map(r=>r.length));
+    const kind=asteroidKinds[check.options[0].id.split(':')[1]];
+    if(kind)assert.deepEqual((await poi.verifyStructurePoint({...q,verifyStructure:{kind}})).asteroid,a);
+    assert.equal(await resources.verifyOrePoint(q),undefined); // Incomplete stone registry.
+  }
 });
 
 test('explicit ore version takes precedence over terrain in both End layers and ordinary veins',async()=>{

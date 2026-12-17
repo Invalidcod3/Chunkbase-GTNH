@@ -13,6 +13,7 @@ const standardReleaseCaptures=[
   '87a0d3b6b3242bb24387868d9848860a46dd01ad07ed166bd08fbbcd840331c1',
   'f544f3007a17d8d1e0e25de6a90cb4800511f3bf5f884305ccd1e5609e5ef5fe',
   '21c7dbc073ae721455c32397eb296dc003cfdef3485a4f105799ecc815707782',
+  '8f4b9dae96d48f15d4627002da0794db6e5e972b241827b1713030e2326fe49a',
 ];
 
 // Fetch the two parts of the installation identity together. A 404 can mean an

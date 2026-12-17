@@ -1,7 +1,8 @@
 import { XstrRandom, long, parseSeed } from './random.js';
 import { validateBounds } from './native.js';
 import { validateResources } from './resources.js';
-import {asteroidDimensions,validateAsteroidResources,selectAsteroidResource,createFreshEndClassifier} from './asteroid-resources.js';
+import {asteroidDimensions,validateAsteroidResources,selectAsteroidResource,selectGeneratedEndAsteroid,
+  createFreshEndClassifier,supportsEndReplay,verifyEndAsteroid} from './asteroid-resources.js';
 import { oreGenerator, supportsOreTerrain } from './overworld.js';
 import {matchLegacyLayers, matchLegacyAsteroids, selectLegacyVein, selectLegacyAsteroid, verifyLegacyVein, verifyLegacyAsteroid} from './legacy-ores.js';
 import { oreHeightLayers } from '../data/overworld-ore-heights.js';
@@ -165,11 +166,14 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
     validateBounds(q.bounds,1);
     if(signal?.aborted)throw Error('CANCELLED');
     const seed=BigInt(parseSeed(q.seed)), x=q.bounds.minX, z=q.bounds.minZ, id=ids[q.dimension];
-    if (q.dimension==='end' && q.mode==='ORES' && legacyEnd && oreGenerator(q.config)==='gt-2.8.4') {
+    if (q.dimension==='end' && q.mode==='ORES' && legacyEnd &&
+        (oreGenerator(q.config)==='gt-2.8.4' || supportsEndReplay(asteroidDefs.get(id),legacyEnd))) {
       const points=await predictResources(q,{signal});
       if (!points) return null;
       const [point]=points;
       if (point?.legacyAsteroid) return verifyLegacyAsteroid(seed,point,{signal,yieldTask,now});
+      if (point?.kind==='ASTEROID_VEIN')
+        return verifyEndAsteroid(seed,point,point.id.slice('asteroid.vein:'.length),{signal,yieldTask,now});
       return {basis:'seed',options:[point??null]};
     }
     if (!supportsOreTerrain(q.dimension,q.config) || q.mode!=='ORES'
@@ -300,7 +304,9 @@ export function createProspectingProvider(input, dimensionIds, { asteroidProfile
         }
         if (chosen?.display) result.push({...chosen.display,kind:'FLUID_FIELD',source:'INITIAL',x:cx*16,z:cz*16,size:128,amounts:fluidAmounts(chosen,random)});
       } else if(asteroid&&isVoid(cx,cz)) {
-        const deposit=!legacyAsteroids && selectAsteroidResource(seed,id,cx,cz,asteroid);
+        const deposit=!legacyAsteroids && (q.dimension==='end'
+          ? selectGeneratedEndAsteroid(seed,cx,cz,asteroid)
+          : selectAsteroidResource(seed,id,cx,cz,asteroid));
         if(deposit&&deposit.x>=b.minX&&deposit.x<b.maxX&&deposit.z>=b.minZ&&deposit.z<b.maxZ)
           result.push({...deposit,certainty:asteroid.routing==='end'?'EXACT_FRESH_END':'POSSIBLE'});
       } else if ((grid || (veinChunk(cx) && veinChunk(cz))) && !(rock && rock.x===cx*16+8 && rock.z===cz*16+8)) {

@@ -6,6 +6,7 @@ const descriptions={
   seed:['按当前种子复算','Seed prediction'],
   legacyAsteroid:['按 2.8.4 虚空环境重放。起点被占用时不会生成，附近矿脉可能改变分布。','2.8.4 replay in empty space. A blocked start prevents generation. Nearby veins may change the result.'],
   legacyAsteroidEmpty:['按 2.8.4 重放后没有放置方块。','The 2.8.4 replay placed no blocks.'],
+  endAsteroid:['按 2.9.0+ 末地虚空重放。已有方块和相邻星体可能占用部分位置。','2.9.0+ End void replay. Terrain or other asteroids may occupy some positions.'],
   legacyOreTerrain:['结合岩层和洞穴模拟 25 种生成顺序。首项假设西北角先生成，其余按出现次数排序。','Checked rock and caves for 25 possible starting chunks. The first result assumes a northwest start. Others follow in order of frequency.'],
   legacyOreHeights:['缺少方块数据，仅按高度模拟 25 种生成顺序。首项假设西北角先生成，其余按出现次数排序。','Block data unavailable. Estimated 25 starting chunks by height. The first result assumes a northwest start. Others follow in order of frequency.'],
   oreFirstDraw:['当前主世界地形无法核查，仅列出首次抽选。','Overworld terrain verification is unavailable. Showing the first ore draw only.'],
@@ -33,7 +34,7 @@ const descriptions={
 };
 
 function asteroidSlice(rock,zh) {
-  const {minX,maxX,minY,maxY,minZ,maxZ,ores,blocks,materials,peakY}=rock;
+  const {minX,maxX,minY,maxY,minZ,maxZ,blocks,materials}=rock;
   const width=maxX-minX+1, depth=maxZ-minZ+1;
   const item=document.createElement('li');
   item.className='asteroid-slice';
@@ -41,14 +42,27 @@ function asteroidSlice(rock,zh) {
     const element=document.createElement(tag);
     element.textContent=text; item.append(element); return element;
   };
-  const total=materials.reduce((n,m)=>n+m.count,0);
+  const total=group=>group.materials.reduce((n,m)=>n+m.count,0);
   const range=r=>'X '+r.minX+'…'+r.maxX+'  Y '+r.minY+'…'+r.maxY+'  Z '+r.minZ+'…'+r.maxZ;
   label((zh?'星体范围':'Body')+' · '+range(rock));
-  if (!ores) { label(zh?'未放置矿石':'No ore placed'); return item; }
-  label((zh?'含矿范围':'Ore')+' · '+range(ores));
+  if (!rock.ores && !rock.small?.ores) { label(zh?'未放置矿石':'No ore placed'); return item; }
+  let selected=rock.ores ? rock : rock.small;
+  const choices=[];
+  if (rock.small) {
+    const buttons=label('');
+    buttons.className='asteroid-types';
+    for (const [group,name] of [[rock,zh?'大矿石':'Large ore'],[rock.small,zh?'小矿石':'Small ore']]) {
+      const button=document.createElement('button');
+      button.type='button';button.textContent=name+' · '+total(group);
+      button.disabled=!group.ores;
+      button.onclick=()=>{selected=group;slider.value=group.peakY;draw();};
+      buttons.append(button);choices.push([button,group]);
+    }
+  }
+  const extent=label('');
   const readout=label('','output');
   const slider=label('','input');
-  slider.type='range';slider.min=minY;slider.max=maxY;slider.value=peakY;
+  slider.type='range';slider.min=minY;slider.max=maxY;slider.value=selected.peakY;
   slider.setAttribute('aria-label',zh?'小行星切片高度':'Asteroid slice height');
   const canvas=label('','canvas');
   canvas.width=width;canvas.height=depth;
@@ -56,7 +70,7 @@ function asteroidSlice(rock,zh) {
   canvas.setAttribute('aria-label',zh?'俯视切片，上北右东':'Top view, north up and east right');
   const ctx=canvas.getContext('2d');
   const colours=['#101520','#495267','#ffcb65','#57dfcb','#ff819a','#b399ff'];
-  const names=[zh?'空气':'Air',zh?'末地石':'End stone',
+  const names=[zh?'空气':'Air',rock.small?(zh?'非矿石':'Non-ore'):(zh?'末地石':'End stone'),
     ...materials.map(m=>localizeResourceText(m.name,zh?'zh':'en'))];
   const legend=label('');
   legend.className='asteroid-legend';
@@ -68,22 +82,29 @@ function asteroidSlice(rock,zh) {
   const hint=zh?'上北右东 · 指向方块查看坐标':'North up · Point to inspect a block';
   const index=(x,z)=>((Number(slider.value)-minY)*depth+z)*width+x;
   function draw() {
+    for (const [button,group] of choices) button.setAttribute('aria-pressed',String(group===selected));
+    extent.textContent=(zh?'含矿范围':'Ore')+' · '+range(selected.ores);
+    const first=selected===rock?2:2+materials.length;
     const layer=materials.map(()=>0);
     for (let z=0;z<depth;z++) for (let x=0;x<width;x++) {
-      const code=blocks[index(x,z)];
-      ctx.fillStyle=colours[code];ctx.fillRect(x,z,1,1);
-      if (code>=2) layer[code-2]++;
+      const code=blocks[index(x,z)],slot=code-first;
+      const visible=slot>=0 && slot<materials.length;
+      ctx.fillStyle=colours[visible?slot+2:Math.min(code,1)];ctx.fillRect(x,z,1,1);
+      if (visible) layer[slot]++;
     }
-    counts.forEach((el,i)=>{el.textContent=layer[i]+' / '+materials[i].count;});
-    readout.textContent='Y '+slider.value+' · '+(zh?'本层 / 总矿石 ':'Layer / total ')+layer.reduce((n,v)=>n+v,0)+' / '+total
-      +' · '+(zh?'最多 Y ':'Peak Y ')+peakY;
+    counts.forEach((el,i)=>{el.textContent=layer[i]+' / '+selected.materials[i].count;});
+    readout.textContent='Y '+slider.value+' · '+(zh?'本层 / 总矿石 ':'Layer / total ')+layer.reduce((n,v)=>n+v,0)+' / '+total(selected)
+      +' · '+(zh?'最多 Y ':'Peak Y ')+selected.peakY;
     cursor.textContent=hint;
   }
   function inspect(e) {
     const r=canvas.getBoundingClientRect();
     const x=Math.floor((e.clientX-r.left)*width/r.width), z=Math.floor((e.clientY-r.top)*depth/r.height);
-    if (x>=0 && z>=0 && x<width && z<depth)
-      cursor.textContent=names[blocks[index(x,z)]]+' · '+[minX+x,slider.value,minZ+z].join(', ');
+    if (x>=0 && z>=0 && x<width && z<depth) {
+      const code=blocks[index(x,z)],small=code>=2+materials.length;
+      const suffix=!rock.small || code<2?'':small?(zh?'（小）':' (small)'):(zh?'（大）':' (large)');
+      cursor.textContent=names[small?code-materials.length:code]+suffix+' · '+[minX+x,slider.value,minZ+z].join(', ');
+    }
   }
   canvas.onpointermove=canvas.onpointerdown=inspect;
   slider.oninput=draw;draw();

@@ -56,6 +56,16 @@ try {
       assert.deepEqual(poi.asteroid,ore.asteroid);
       assert.deepEqual(ore.asteroid.materials.map(m=>m.count),[1463,453,427]);
       assert.equal(ore.asteroid.peakY,95);
+    } else {
+      const site=point('end',-2036,1037);
+      const check=await client.request('predictResources',{...site,verifyPoint:true});
+      const poi=await client.request('predictStructures',{...site,mode:'STRUCTURE',verifyStructure:{kind:'END_NAQUADAH_ASTEROID'}});
+      assert.equal(check.basis,'endAsteroid');
+      assert.deepEqual(poi.asteroid,check.asteroid);
+      assert.equal(check.asteroid.peakY,82);
+      const rejected=point('end',-1695,1867);
+      assert.deepEqual(await client.request('predictResources',rejected),[]);
+      assert.deepEqual(await client.request('predictStructures',rejected),[]);
     }
   }
   // Real Alpha terrain and 2.8.4 save observations, including an empty
