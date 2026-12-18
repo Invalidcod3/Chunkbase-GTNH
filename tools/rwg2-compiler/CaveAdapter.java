@@ -81,11 +81,11 @@ public final class CaveAdapter {
         node.instructions.insertBefore(code.get(anchor), hook);
     }
 
-    public static void main(String[] args) throws Exception {
+    private static Remapper rwg2Mappings(String directory) throws Exception {
         Map<String,String> names=new HashMap<>();
         for(String file:new String[]{"fields.csv","methods.csv"})
-            for(String line:Files.readAllLines(Paths.get(args[2],file))){String[] p=line.split(",",3);if(p.length>1)names.put(p[0],p[1]);}
-        Remapper mapper=new Remapper(){
+            for(String line:Files.readAllLines(Paths.get(directory,file))){String[] p=line.split(",",3);if(p.length>1)names.put(p[0],p[1]);}
+        return new Remapper(){
             public String mapMethodName(String owner,String name,String desc){return names.getOrDefault(name,name);}
             public String mapFieldName(String owner,String name,String desc){return names.getOrDefault(name,name);}
             public String map(String type){
@@ -94,19 +94,34 @@ public final class CaveAdapter {
                 return type;
             }
         };
+    }
+
+    public static void main(String[] args) throws Exception {
+        // Alpha already has its own block types, math helpers and SRG names.
+        Remapper mapper = args[2].equals("--reach-only") ? null : rwg2Mappings(args[2]);
+        boolean observed = false;
         try(JarFile input=new JarFile(args[0]);JarOutputStream output=new JarOutputStream(Files.newOutputStream(Paths.get(args[1])))){
             for(JarEntry entry:Collections.list(input.entries()))if(entry.getName().endsWith(".class")){
+                if (mapper == null && !entry.getName().equals(CAVES + ".class")) {
+                    output.putNextEntry(new JarEntry(entry.getName()));
+                    try (var bytes = input.getInputStream(entry)) { bytes.transferTo(output); }
+                    output.closeEntry();
+                    continue;
+                }
                 ClassReader reader=new ClassReader(input.getInputStream(entry));
                 ClassWriter writer=new ClassWriter(ClassWriter.COMPUTE_MAXS);
-                ClassRemapper remapper=new ClassRemapper(writer,mapper);
+                ClassVisitor target = mapper == null ? writer : new ClassRemapper(writer,mapper);
                 if (reader.getClassName().equals(CAVES)) {
                     ClassNode cave=new ClassNode();
                     reader.accept(cave,0);
                     addReachObserver(cave);
-                    cave.accept(remapper);
-                } else reader.accept(remapper,0);
-                output.putNextEntry(new JarEntry(mapper.map(reader.getClassName())+".class"));output.write(writer.toByteArray());output.closeEntry();
+                    observed = true;
+                    cave.accept(target);
+                } else reader.accept(target,0);
+                String name = mapper == null ? entry.getName() : mapper.map(reader.getClassName()) + ".class";
+                output.putNextEntry(new JarEntry(name));output.write(writer.toByteArray());output.closeEntry();
             }
+            if (!observed) throw new IllegalStateException("Pinned cave walker class missing");
         }
     }
 }

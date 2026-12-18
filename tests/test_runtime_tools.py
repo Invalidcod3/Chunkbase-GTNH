@@ -2,6 +2,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
@@ -16,6 +17,31 @@ def module(name):
 
 
 class RuntimeToolsTest(unittest.TestCase):
+    def test_alpha_build_rejects_missing_or_inactive_dungeon_sampling(self):
+        compiler = module('compile-spawn')
+        run = compiler.run
+        engine_source = '''
+            export function configureSeed() {}
+            export function structureBlocks() { return new Uint8Array(65536); }
+            export function surfaceBlocks() {}
+        '''
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            compiler, 'run', side_effect=lambda args: run(args, capture_output=True, text=True)
+        ):
+            engine = Path(directory)/'selection.mjs'
+            for sampler, message in [
+                ('', 'Missing compiled Alpha export: dungeonPointChunk'),
+                ('()=>255', 'Missing Alpha cave reach'),
+                ('()=>undefined', 'Invalid direct Alpha material'),
+                ('(x,y)=>y===63 ? undefined : -1', 'Invalid direct Alpha material'),
+            ]:
+                with self.subTest(sampler=sampler):
+                    export = f'export const dungeonPointChunk=()=>({{sample:{sampler}}});' if sampler else ''
+                    engine.write_text(engine_source + export, 'utf-8')
+                    with self.assertRaises(subprocess.CalledProcessError) as failure:
+                        compiler.verify_dungeon_exports(engine, air_id=1, generate_caves=True)
+                    self.assertIn(message, failure.exception.stderr)
+
     def test_preview_installs_the_exact_calibrated_resource_profile(self):
         builder = module('build-rwg-preview')
         with tempfile.TemporaryDirectory() as directory, patch.object(builder, 'ROOT', Path(directory)):

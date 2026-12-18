@@ -57,8 +57,13 @@ test('Alpha checks cover public sources, deployed scripts and the installed repl
     await assert.rejects(verifySite(),/Stale RWG-Alpha calibration/);
     hashes[key]=expected;
   }
-  sources.set('tools/spawn-reference/alpha-2.8.4-terrain.json',Buffer.from('reformatted'));
-  await assert.rejects(verifySource(),/alpha-2.8.4-terrain/);
+  for(const file of ['tools/spawn-reference/alpha-2.8.4-terrain.json','tools/rwg2-compiler/CaveAdapter.java',
+    'tools/rwg2-compiler/src/amidst/web/DungeonReach.java','tools/spawn-reference/SpawnMethods.java.fragment']){
+    const saved=sources.get(file);
+    sources.set(file,Buffer.from('reformatted'));
+    await assert.rejects(verifySource(),error=>error.message.includes(file));
+    sources.set(file,saved);
+  }
   for(const file of ['engine/spawn.js','engine/rwg-provider.js','packs/spawn/selection.js','packs/rwg/selection.js','packs/rwg/spawn-profile.json']){
     const saved=pack.get(file);
     pack.set(file,Buffer.from('changed'));

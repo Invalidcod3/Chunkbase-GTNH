@@ -17,8 +17,8 @@ assert.deepEqual(reference.chunks.map(r=>[r.seed,...r.chunk,r.surfaceHash,r.unde
 const report={scope:'Copied desktop RwgChunkBiomeReplay and SpawnSearch on JVM, original captured surface/map/cave instructions, compared with browser seed-only prediction; excludes saved-world/population accuracy',status:'ESTIMATED',chunks:0,columns:0,queries:0,mismatches:0,searches:[],hashes:{}};
 let seed;
 // Compare every material the point sampler exposes with the JVM-checked full chunk.
-// Use a distinct byte per block ID to catch substitutions within a material class.
-const identityPalette=Uint8Array.from(spawnProfile.blocks,(name,i)=>name==='minecraft:air'?1:i+2);
+// Distinct high bytes catch both substitutions and signed Java byte conversions.
+const identityPalette=Uint8Array.from(spawnProfile.blocks,(name,i)=>name==='minecraft:air'?1:255-i);
 assert.ok(spawnProfile.blocks.length<254);
 report.dungeonDirectCells=0;
 report.dungeonDeferredCells=0;
@@ -39,6 +39,7 @@ for(const r of reference.chunks){
    }
    engine.surfaceBlocks(cx+1,cz);
    assert.deepEqual(reader.complete(),full);
+   assert.deepEqual(engine.dungeonPointChunk(cx,cz,identityPalette).complete(),full);
   }
  }
  report.chunks++;report.columns+=256;

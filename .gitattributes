@@ -13,5 +13,3 @@ tests/fixtures/rwg2-structures-reference.json -text whitespace=cr-at-eol
 tests/fixtures/rwg2-209-reference.json -text whitespace=cr-at-eol
 tests/fixtures/rwg2-209-structures-reference.json -text whitespace=cr-at-eol
 tools/spawn-reference/alpha-2.8.4-terrain.json -text whitespace=cr-at-eol
-# The final separator is part of the calibrated Alpha source fragment.
-tools/worldgen-compiler/dungeon-reach.js.inc -text whitespace=-blank-at-eof
