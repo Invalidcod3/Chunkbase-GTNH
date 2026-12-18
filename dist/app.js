@@ -25,14 +25,13 @@ import {
 } from "./engine/catalog.js";
 import {download} from './export.js';
 import {createViewportScan} from './viewport-scan.js';
-import {createWorldControls} from './world-controls.js';
+import {bindSpawnControls,createWorldControls} from './world-controls.js';
 import { defaults, validateConfig } from "./engine/config.js";
 import { readRegistry, registerPackBiomes } from "./engine/packs.js";
 import {oreGenerator, supportsOreTerrain, usesBoundedBiomeRefinement} from './engine/overworld.js';
 import {withPackDimensions, withOverworldGenerator} from './page-dimensions.js';
 import { ComputePool } from "./engine/compute-pool.js";
 import {bindComputeControls} from './compute-controls.js';
-import {readSavedSpawn,matchingSavedSpawn} from './saved-spawn.js';
 import {requestMapData} from './map-request.js';
 import {bindMapExports} from './map-exports.js';
 import {readInstallationSettings,recoverRegistryView,viewPreferenceStore,writePreferences} from './preferences.js';
@@ -109,11 +108,11 @@ const viewportScan = createViewportScan({
   },
   onBatch:showViewportBatch, onComplete:finishViewportScan, onError:showViewportError,
 });
-let savedSpawn=null,spawnImportRevision=0;
+let spawnControls;
 function request(action, query, options) {
   if(!preferencesReady && action!=='retryPacks')return Promise.reject(Error('CANCELLED'));
   return requestMapData(action, query, options, {
-    config, view, savedSpawn, workerClient, regionWorldRevision, structureRegions, resourceRegions,
+    config, view, savedSpawn:spawnControls?.record, workerClient, regionWorldRevision, structureRegions, resourceRegions,
   });
 }
 const view = new MapView($("map-canvas"), {
@@ -259,7 +258,7 @@ function worldText() {
   $("kind-filters").hidden=view.markerMode !== "STRUCTURE";
   $("show-structures").disabled=view.markerMode !== "STRUCTURE";
   resourceStatus();
-  $('spawn').disabled=dimension!=='overworld'||!d.spawn&&!matchingSavedSpawn(savedSpawn,{seed,dimension});
+  spawnControls?.sync();
   themeUI?.sync();
 }
 function resourceStatus(available) {
@@ -283,10 +282,7 @@ function getWorld() {
 }
 const {loadWorld, bindGeneratorSelectors, syncOverworldControls} = createWorldControls({
   $, view, getWorld, toast, savePreferences, validateWorldConfig,
-  clearSavedSpawn() {
-    spawnImportRevision++;
-    savedSpawn = null;
-  },
+  clearSavedSpawn:()=>spawnControls?.forget(),
   commitWorld(world,next) {
     const leaveTerrain = world.dimension !== dimension || (dimension === 'overworld'
       && world.config.overworldGenerator !== config.overworldGenerator);
@@ -624,32 +620,6 @@ for (const [id, key] of [
 $("zoom-in").onclick = () => view.zoom(-1);
 $("zoom-out").onclick = () => view.zoom(1);
 $("home").onclick = () => view.goto(0, 0);
-$('spawn').onclick=async()=>{
-  const revision=worldRevision;$('spawn').disabled=true;
-  try{const point=await request('predictSpawn',{seed,dimension},{priority:1});if(revision===worldRevision){
-    if(!Number.isInteger(point?.x)||!Number.isInteger(point?.z))return toast(language==='zh'?'当前函数包缺少出生点地表重放；请在设置中读取 level.dat。':'Spawn surface replay is unavailable. Read level.dat in Settings.');
-    view.goto(point.x,point.z);view.selected=point;showDetail(point);
-  }}
-  catch(error){if(error.message!=='CANCELLED')toast(error.message);}finally{$('spawn').disabled=dimension!=='overworld'||!dimensions.find(d=>d.key===dimension)?.spawn&&!matchingSavedSpawn(savedSpawn,{seed,dimension});}
-};
-$('load-saved-spawn').onclick=()=>$('saved-spawn-file').click();
-$('saved-spawn-file').onchange=async()=>{
-  const file=$('saved-spawn-file').files[0];if(!file)return;
-  const token=++spawnImportRevision,revision=worldRevision;
-  try{
-    const record=await readSavedSpawn(file);if(token!==spawnImportRevision||revision!==worldRevision)return;
-    view.verification?.reset();
-    savedSpawn=record;$('seed').value=record.seed;loadWorld({dimension:'overworld'});renderCapabilities();
-    $('clear-saved-spawn').hidden=false;view.goto(record.x,record.z);view.selected={...record};showDetail(view.selected);
-    toast(language==='zh'?'已读取存档世界出生点（当前文件快照）':'Loaded recorded world spawn (file snapshot)');
-  }catch(error){toast(error.message);}finally{$('saved-spawn-file').value='';}
-};
-$('clear-saved-spawn').onclick=()=>{
-  view.verification?.reset();
-  spawnImportRevision++;savedSpawn=null;$('clear-saved-spawn').hidden=true;
-  // Invalidate in-flight markers and exports so no snapshot survives replacement.
-  $('seed').value=seed.toString();loadWorld();renderCapabilities();
-};
 $("retry-map").onclick = async () => {
   if(!preferencesReady)return;
   $("retry-map").disabled=true;
@@ -810,6 +780,10 @@ function installWorld(packs,installed,beforeRetry) {
   return restored;
 }
 const restoredView=installWorld(descriptors,config);
+spawnControls=bindSpawnControls({
+  $,view,getWorld,loadWorld,request,showDetail,toast,
+  canPredict:()=>dimensions.find(d=>d.key==='overworld')?.spawn,
+});
 $('ore-terrain-check').addEventListener('change', () => {
   view.verification?.reset();
   config = {...config, oreTerrainCheck: $('ore-terrain-check').checked};

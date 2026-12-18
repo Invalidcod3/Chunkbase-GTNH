@@ -1,6 +1,7 @@
 import {validateConfig} from './engine/config.js';
 import {oreGenerator,supportsOreTerrain} from './engine/overworld.js';
 import {parseSeed} from './engine/random.js';
+import {matchingSavedSpawn,readSavedSpawn} from './saved-spawn.js';
 
 const generatorSelects = ['overworld-generator', 'notice-overworld-generator', 'update-overworld-generator'];
 
@@ -100,4 +101,79 @@ export function createWorldControls({$, view, getWorld, commitWorld, clearSavedS
     };
   }
   return {loadWorld, bindGeneratorSelectors, syncOverworldControls};
+}
+
+// A recorded spawn belongs to the selected save. Neither a late file read nor
+// a delayed terrain prediction may navigate a newer world or replace its UI.
+export function bindSpawnControls({$,view,getWorld,canPredict,loadWorld,request,showDetail,toast}) {
+  let record=null, importRevision=0, predicting;
+  const button=$('spawn'), input=$('saved-spawn-file'), clear=$('clear-saved-spawn');
+
+  function sync() {
+    const world=getWorld();
+    button.disabled=world.dimension!=='overworld' || predicting===world.worldRevision ||
+      (!canPredict() && !matchingSavedSpawn(record,world));
+    clear.hidden=!record;
+  }
+  function forget() {
+    importRevision++;
+    record=null;
+    clear.hidden=true;
+  }
+  function navigate(point) {
+    view.goto(point.x,point.z);
+    view.selected=point;
+    showDetail(point);
+  }
+  button.onclick=async()=>{
+    const {seed,dimension,worldRevision}=getWorld();
+    if (button.disabled) return;
+    predicting=worldRevision;
+    sync();
+    try {
+      const point=await request('predictSpawn',{seed,dimension},{priority:1});
+      if (worldRevision!==getWorld().worldRevision) return;
+      if (!Number.isInteger(point?.x) || !Number.isInteger(point?.z)) {
+        toast('当前函数包缺少出生点地表重放。','Spawn surface replay is unavailable.');
+        return;
+      }
+      navigate(point);
+    } catch (error) {
+      if (worldRevision===getWorld().worldRevision && error.message!=='CANCELLED') toast(error.message);
+    } finally {
+      if (predicting===worldRevision) predicting=undefined;
+      sync();
+    }
+  };
+  $('load-saved-spawn').onclick=()=>input.click();
+  input.onchange=async()=>{
+    const file=input.files[0];
+    if (!file) return;
+    input.value='';
+    const token=++importRevision, revision=getWorld().worldRevision;
+    const current=()=>token===importRevision && revision===getWorld().worldRevision;
+    let point;
+    try {
+      point=await readSavedSpawn(file);
+    } catch (error) {
+      if (current()) toast(error.message);
+      return;
+    }
+    if (!current()) return;
+    view.verification?.reset();
+    record=point;
+    $('seed').value=point.seed;
+    loadWorld({dimension:'overworld'});
+    navigate({...point});
+    toast('已读取存档世界出生点（当前文件快照）','Loaded recorded world spawn (file snapshot)');
+  };
+  clear.onclick=()=>{
+    view.verification?.reset();
+    forget();
+    // Retire active scans and exports even if the seed was unchanged.
+    $('seed').value=getWorld().seed;
+    loadWorld();
+  };
+  sync();
+  return {sync,forget,get record(){return record;}};
 }
