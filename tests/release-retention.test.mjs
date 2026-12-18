@@ -49,7 +49,8 @@ test('Alpha checks cover public sources, deployed scripts and the installed repl
   const verifySource=()=>verifyAlphaCalibration(readPack,file=>sources.get(file));
   const verifySite=()=>verifyAlphaCalibration(readPack);
   assert.equal(await verifySource(),await verifySite());
-  for(const key of ['dist/engine/spawn.js','dist/engine/rwg-provider.js']){
+  for(const key of ['dist/engine/spawn.js','dist/engine/rwg-provider.js',
+    'dist/engine/dungeon/alpha.js','dist/engine/dungeon/population.js']){
     const expected=hashes[key];
     hashes[key]=digest('outdated');
     await assert.rejects(verifySource(),/Stale RWG-Alpha calibration/);
@@ -64,7 +65,8 @@ test('Alpha checks cover public sources, deployed scripts and the installed repl
     await assert.rejects(verifySource(),error=>error.message.includes(file));
     sources.set(file,saved);
   }
-  for(const file of ['engine/spawn.js','engine/rwg-provider.js','packs/spawn/selection.js','packs/rwg/selection.js','packs/rwg/spawn-profile.json']){
+  for(const file of ['engine/spawn.js','engine/rwg-provider.js','engine/dungeon/alpha.js','engine/dungeon/population.js',
+    'packs/spawn/selection.js','packs/rwg/selection.js','packs/rwg/spawn-profile.json']){
     const saved=pack.get(file);
     pack.set(file,Buffer.from('changed'));
     await assert.rejects(verifySite(),/Stale RWG-Alpha calibration/);

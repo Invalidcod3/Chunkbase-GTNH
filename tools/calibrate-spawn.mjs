@@ -67,6 +67,10 @@ const verified=await verifyMapPoint((_action,q,opts)=>alpha.verifyStructurePoint
 assert.equal(verified.basis,'dungeonWater');
 assert.deepEqual(verified.options.map(({x,y,z})=>[x,y,z]),[[-5,21,-220]]);
 assert.deepEqual(verified.chests,[{x:-7,y:21,z:-218,retained:true}]);
+// A desktop candidate whose source enters NH_GeodePopulator before the eight attempts.
+const mountain=await verifyMapPoint((_action,q,opts)=>alpha.verifyStructurePoint(q,opts),
+  {seed:'-17',dimension:'overworld'},{...point,x:1458,z:-959,subtype:'59'},'STRUCTURE');
+assert.deepEqual(mountain,{basis:'dungeonNoRoom',options:[null]});
 const manifest=await json('private-packs/spawn-browser/manifest.json');
 manifest.validation='JVM desktop replay and search matched';manifest.validatedColumns=report.columns;manifest.validatedSearches=report.queries;
 await writeFile(new URL('private-packs/spawn-browser/manifest.json',root),JSON.stringify(manifest,null,2));

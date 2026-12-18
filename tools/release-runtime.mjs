@@ -50,6 +50,7 @@ const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 // The calibrator and release checks must agree on the complete public input set.
 export const alphaSourceInputs=[
   'dist/engine/navigation.js','dist/engine/spawn.js','dist/engine/rwg-provider.js','dist/saved-spawn.js',
+  'dist/engine/dungeon/alpha.js','dist/engine/dungeon/population.js',
   'tools/compile-spawn.py','tools/calibrate-spawn.mjs','tools/spawn-reference/SpawnSlice.java',
   'tools/rwg2-compiler/CaveAdapter.java','tools/rwg2-compiler/src/amidst/web/DungeonReach.java',
   'tools/spawn-reference/SpawnMethods.java.fragment','tools/spawn-reference/RwgChunkBiomeReplay.java',

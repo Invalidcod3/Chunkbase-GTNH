@@ -3,7 +3,27 @@ import assert from 'node:assert/strict';
 import {createDungeonPredictor,packDungeonCandidateMask,dungeonCandidateMaterialAt} from '../dist/engine/dungeons.js';
 import {createDungeonNeighbours,dungeonExclusionMask} from '../dist/engine/dungeon-neighbours.js';
 import {JavaRandom} from '../dist/engine/random.js';
+import {verifyAlphaDungeon} from '../dist/engine/dungeon/alpha.js';
 const profile={undergroundLakes:false,undergroundLavaLakes:false},q={seed:'0',dimension:'overworld',bounds:{minX:-20,minZ:-20,maxX:20,maxZ:20}};
+
+test('Alpha mountain geodes carve an opening and draw ore rolls only on replaced stone',()=>{
+  const canyon=new Uint16Array(256).fill(49);
+  const engine={finalChunk:()=>canyon,rawHeight:()=>180};
+  const blocks=new Uint16Array(65536),stone=new Uint16Array(65536);
+  const terrain={structureBlocks:(cx,cz)=>cx===0&&cz===0?blocks:stone};
+  const profile={blocks:['minecraft:stone','minecraft:air','minecraft:grass'],generateCaves:true};
+  const query={seed:'4686',bounds:{minX:8,minZ:8,maxX:24,maxZ:24}};
+  const verify=()=>verifyAlphaDungeon(engine,terrain,profile,query);
+  // The only opening is the hollow at (8,18,8). A solid shell draws 258 doubles.
+  assert.deepEqual(verify().options.map(({x,y,z})=>[x,y,z]),[[15,17,14]]);
+  assert.deepEqual(blocks,stone,'geode writes stay local to this population');
+  const outerShell=(13*16+8)*256+18;
+  blocks[outerShell]=1;
+  assert.equal(verify().basis,'dungeonNoRoom','air on the ore shell skips one draw');
+  blocks[outerShell]=2;
+  assert.equal(verify().basis,'dungeonUnresolved','unverified block IDs keep the conservative result');
+  assert.equal(verifyAlphaDungeon(engine,{},profile,query).basis,'dungeonUnresolved');
+});
 
 test('packed candidate masks preserve every queried cell and own their 8448 bytes',()=>{
   const raw=Uint8Array.from({length:65536},(_,i)=>

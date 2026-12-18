@@ -10,9 +10,9 @@ function chunkRandom({seed, cx, cz}) {
   return new JavaRandom(BigInt.asIntN(64, BigInt(cx) * a + BigInt(cz) * b) ^ BigInt(seed));
 }
 
-// Forge population order, traced on GTNH 2.9.1. A successful Railcraft roll can read or
-// change the world. Leave those chunks unresolved until that path is replayed.
-export function replayPre(frame, biomeAt, isOceanAt) {
+// Forge population order. Keep a successful roll unresolved unless the provider
+// can replay its terrain changes and the draws before lake and dungeon generation.
+export function replayPre(frame, biomeAt, isOceanAt, mountainGeode) {
   const random = chunkRandom(frame);
   const x = frame.cx * 16 + 8, z = frame.cz * 16 + 8;
   const center = biomeAt(x, z);
@@ -23,7 +23,11 @@ export function replayPre(frame, biomeAt, isOceanAt) {
   if (tags.includes('WATER') && !/river/i.test(center.name) && !isOceanAt(x, z)
     && random.nextDouble() <= 0.3) return null;
   if (tags.includes('FOREST') && !tags.includes('SNOWY') && random.nextDouble() <= 0.025) return null;
-  if (tags.includes('MOUNTAIN') && random.nextDouble() <= 0.3) return null;
+  if (tags.includes('MOUNTAIN') && random.nextDouble() <= 0.3) {
+    const terrain = mountainGeode?.(random, frame);
+    if (!terrain) return null;
+    frame.cell = terrain;
+  }
   if (tags.includes('FOREST') && tags.includes('SNOWY') && random.nextDouble() <= 0.03) return null;
 
   const oil = biomeAt(x + random.nextInt(16), z + random.nextInt(16));
@@ -64,10 +68,10 @@ export function createDungeonPopulation(engine, seed, mineAt, readChunk=(cx,cz)=
     return biomes.get(chunk[(z&15)*16+(x&15)]);
   }
   return function population(cx,cz,replay=replayLakes,onPlaced) {
-    const frame={seed,cx,cz};
-    const random=replayPre(frame,biomeAt,engine.dungeonRawOcean);
+    const frame={seed,cx,cz,cell};
+    const random=replayPre(frame,biomeAt,engine.dungeonRawOcean,engine.dungeonMountainGeode);
     if (!random) return null;
-    const terrain=replayMine(mineAt?.(cx,cz),random,cell,cx,cz);
+    const terrain=replayMine(mineAt?.(cx,cz),random,frame.cell,cx,cz);
     if (!terrain) return null;
     const fluidAt=engine.dungeonLakeFluid ?? ((x,z)=>mayConvertWater(engine,cx*16+8,cz*16+8,x,z) ? null : WATER);
     return replay(random,terrain,frame,fluidAt,onPlaced);
