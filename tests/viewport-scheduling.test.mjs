@@ -36,6 +36,33 @@ test('dense scans coalesce intermediate paints while small scans and both endpoi
   }
 });
 
+test('resource scans coalesce redraws without changing an already published batch',async()=>{
+  const bounds={minX:-2048,minZ:-1024,maxX:3072,maxZ:1024};
+  for(const mode of ['FLUID','ORES']){
+    const frames=[];
+    let result;
+    const scan=testViewportScan({
+      now:()=>0,
+      async request(_action,q){
+        const {minX:x,minZ:z}=q.bounds;
+        const point=mode==='FLUID'
+          ? {x,z,kind:'FLUID_FIELD',amounts:Array(64).fill(5)}
+          : {x:x+8,z:z+8,kind:'ORE_VEIN',minY:0,maxY:80};
+        return q.includeTerrainStatus ? {items:[point],terrainFallback:x<0?'ore-table':undefined} : [point];
+      },
+      onBatch:(items,progress)=>frames.push({items,progress}),
+      onComplete:r=>{result=r;},
+    });
+    await scan.refresh({...structureQuery(bounds),mode},{resourceFilter:{minimum:1}});
+    assert.deepEqual(frames.map(f=>f.progress.scanned),[1,10]);
+    assert.deepEqual(frames.map(f=>f.items.length),[1,10]);
+    assert.equal(result.items.length,10);
+    assert.equal(frames[0].items[0],result.items[0]);
+    assert.deepEqual(frames[1].items,result.items);
+    assert.equal(frames[1].progress.terrainFallback,mode==='FLUID'?undefined:'ore-table');
+  }
+});
+
 test('a distant capped scan retains the centre through preview, terrain updates and completion',async()=>{
   const bounds={minX:-30720,minZ:-17280,maxX:30720,maxZ:17280};
   const marker={kind:'STRONGHOLD',x:-8,z:-8}, phases=[];

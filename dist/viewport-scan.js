@@ -32,6 +32,16 @@ export function createViewportScan({request, holdRefinement, dungeonConcurrency=
       viewportStructure: action === 'predictStructures',
       viewportResource: action === 'predictResources',
     });
+    let nextUpdate = 0;
+    function shouldPublish(progress) {
+      return progress.scanned === 1 || progress.scanned === progress.total || progress.truncated || now() >= nextUpdate;
+    }
+    function publish(items, progress) {
+      onBatch(items, progress, query.mode);
+      // Drawing a dense view can take longer than a frame. Leave time for
+      // worker replies between paints, up to 250 ms at the marker limit.
+      nextUpdate = now() + Math.max(16, 250 * items.length / markerLimit);
+    }
     let landmarks, completedDungeons = [];
     onBusy(true);
     try {
@@ -41,7 +51,11 @@ export function createViewportScan({request, holdRefinement, dungeonConcurrency=
         result = await collectResourceView(requestRegion, {...query, includeTerrainStatus:query.mode === 'ORES'}, {
           centreFirst:true, isCancelled,
           select:items => items.filter(matches),
-          onBatch:(items, progress) => onBatch(items, progress, query.mode),
+          onBatch(items,progress) {
+            // The collector keeps appending between paints. Keep the shown
+            // list, count and hit targets at the same published batch.
+            if (shouldPublish(progress)) publish(items.slice(),progress);
+          },
         });
       } else {
         const overworld = query.dimension === 'overworld';
@@ -50,16 +64,6 @@ export function createViewportScan({request, holdRefinement, dungeonConcurrency=
         const staged = usesStagedStructureScan(query.dimension, overworldGenerator);
         const near = staged && step < 8;
         const collect = staged ? collectStagedStructureView : collectStructureView;
-        let nextUpdate = 0;
-        function shouldPublish(progress) {
-          return progress.scanned === 1 || progress.scanned === progress.total || progress.truncated || now() >= nextUpdate;
-        }
-        function publish(items, progress) {
-          onBatch(items, progress, query.mode);
-          // Drawing a dense view can take longer than a frame. Leave time for
-          // worker replies between paints, up to 250 ms at the marker limit.
-          nextUpdate = now() + Math.max(16, 250 * items.length / markerLimit);
-        }
         result = await collect(requestRegion, standard, {
           signal, isCancelled, concurrency:4, centreFirst:true, limit:markerLimit,
           shouldPublish, onBatch:publish,

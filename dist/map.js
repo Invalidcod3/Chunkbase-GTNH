@@ -1,6 +1,7 @@
 import { biomeRegistry, kinds, markerTypeKey } from "./engine/catalog.js";
 import { createResourceMatcher } from "./engine/resources.js";
 import { drawResources, hitResource } from "./resource-view.js";
+import { FluidFrame } from "./fluid-frame.js";
 import { clipBiomeQuery } from "./engine/biome-query.js";
 import { drawCoordinateGrid } from "./map-grid.js";
 import {MapViewport} from './map-viewport.js';
@@ -16,6 +17,7 @@ function structureImage(images, marker) {
 
 export class MapView extends MapViewport {
   #showBiomes = true;
+  #fluidFrame = new FluidFrame();
   #tileStore;
   get tileStore() { return this.#tileStore; }
   set tileStore(store) {
@@ -156,7 +158,7 @@ export class MapView extends MapViewport {
     canvas.addEventListener("pointerup", release);
     canvas.addEventListener("pointercancel", e=>release(e,true));
     canvas.addEventListener("lostpointercapture", e=>release(e,true));
-    canvas.addEventListener('contextlost',()=>{this.contextLost=true;});
+    canvas.addEventListener('contextlost',()=>{this.contextLost=true;this.#fluidFrame.clear();});
     canvas.addEventListener('contextrestored',()=>{this.contextLost=false;this.resize();});
     canvas.addEventListener("contextmenu", (e) => {
       e.preventDefault();
@@ -228,6 +230,7 @@ export class MapView extends MapViewport {
     this.pointers.clear();this.lastFrame=0;
     if(this.suspended) {
       cancelAnimationFrame(this.frameId);clearTimeout(this.viewTimer);
+      this.#fluidFrame.clear();
       // Keep exact samples and warm CPU engine caches, release display storage.
       this.releaseTileSurfaces();
       this.resumeGpu=!!this.gpuRenderer?.active;
@@ -252,6 +255,7 @@ export class MapView extends MapViewport {
     this.changed();
   }
   setWorld(seed, dimension, {preserveBiomes = false} = {}) {
+    this.#fluidFrame.clear();
     const retain = preserveBiomes && seed === this.seed && dimension === this.dimension;
     this.seed = seed;
     this.dimension = dimension;
@@ -476,6 +480,7 @@ export class MapView extends MapViewport {
             partial = {data,tx,tz,step,query:clipped.query,preview:true};
             this.tiles.set(key,partial);
           }
+          partial.sampleRevision = (partial.sampleRevision || 0) + 1;
           if (partial.image) addDirtyRegion(partial.imageDirty ??= [],region);
           this.gpuRenderer?.markDirty(partial,region);
           this.dirty = true;
@@ -559,13 +564,20 @@ export class MapView extends MapViewport {
     }
     this.frameId=requestAnimationFrame((t) => this.frame(t));
   }
-  draw() {
-    const c = this.ctx;
+  drawBackground(c) {
     c.fillStyle = (this.showBiomes && this.backgroundColor) || "#17131f";
     c.fillRect(0, 0, this.width, this.height);
     c.imageSmoothingEnabled = this.smooth;
     if (this.showBiomes) this.drawBiomes(c);
-    if(this.markerMode !== "STRUCTURE") drawResources(this,c);
+  }
+  draw() {
+    const c = this.ctx;
+    if(this.markerMode === "FLUID") this.#fluidFrame.draw(this);
+    else {
+      this.#fluidFrame.clear();
+      this.drawBackground(c);
+      if(this.markerMode !== "STRUCTURE") drawResources(this,c);
+    }
     if(this.grid) drawCoordinateGrid(this,c);
     const origin = this.screen(0, 0);
     c.strokeStyle = "#ffffff60";

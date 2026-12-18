@@ -1,18 +1,19 @@
 // Geometry, opacity and zoom thresholds follow the reference ProspectingOverlay.
 import {depositIcon} from './resource-icons.js';
 import {resourceName} from './resource-names.js';
-export function drawResources(view,c) {
-  const deposits=view.visibleResources(),scale=view.scale;
+export function drawResources(view,c,deposits=view.visibleResources(),start=0) {
+  const scale=view.scale;
   c.save();c.imageSmoothingEnabled=false;
-  if(view.markerMode==='FLUID'){c.fillStyle='rgba(0,0,0,0.529)';c.fillRect(0,0,view.width,view.height);}
-  if(view.markerMode==='FLUID' && 16*scale>=6){
+  if(!start && view.markerMode==='FLUID'){c.fillStyle='rgba(0,0,0,0.529)';c.fillRect(0,0,view.width,view.height);}
+  if(!start && view.markerMode==='FLUID' && 16*scale>=6){
     const b=view.bounds();c.lineWidth=1;c.strokeStyle='#ebf1fa5f';c.beginPath();
     for(let x=Math.floor(b.minX/16)*16;x<=b.maxX;x+=16){const p=view.screen(x,0);c.moveTo(p.x,0);c.lineTo(p.x,view.height);}
     for(let z=Math.floor(b.minZ/16)*16;z<=b.maxZ;z+=16){const p=view.screen(0,z);c.moveTo(0,p.y);c.lineTo(view.width,p.y);}
     c.stroke();
   }
   const label=(text,x,y)=>{c.font='12px sans-serif';c.lineWidth=3;c.strokeStyle='#17191e';c.strokeText(text,x,y);c.fillStyle='#f0f0f0';c.fillText(text,x,y);};
-  for(const d of deposits){
+  for(let i=start;i<deposits.length;i++){
+    const d=deposits[i];
     const p=view.screen(d.x,d.z);
     if(!d.amounts){
       const size=Math.max(10,Math.min(32,24*scale));
@@ -28,8 +29,15 @@ export function drawResources(view,c) {
       // rounding and outlines. Labels and selection boxes can extend farther.
       if(field<120 && view.selected!==d && (p.x+field < -2 || p.y+field < -2 ||
           p.x > view.width+2 || p.y > view.height+2))continue;
-      const threshold=view.resourceFilter.minimum,values=d.amounts.filter(a=>a>=threshold),min=Math.min(...values),max=Math.max(...d.amounts);
-      if(!values.length)continue;
+      const threshold=view.resourceFilter.minimum;
+      let min=Infinity,max=0;
+      if(cell>=8 || threshold>0){
+        for(const amount of d.amounts)if(amount>=threshold){
+          if(amount<min)min=amount;
+          if(amount>max)max=amount;
+        }
+        if(min===Infinity)continue;
+      }
       if(threshold===0){c.fillStyle=d.color+'38';c.fillRect(p.x,p.y,field,field);}
       if(cell>=8 || threshold>0)for(let x=0;x<8;x++)for(let z=0;z<8;z++){
         const amount=d.amounts[x*8+z];if(amount<threshold)continue;
@@ -47,7 +55,9 @@ export function drawResources(view,c) {
   c.restore();
 }
 export function hitResource(view,point){
-  for(const d of view.visibleResources().slice().reverse()){
+  const deposits=view.visibleResources();
+  for(let index=deposits.length-1;index>=0;index--){
+    const d=deposits[index];
     if(d.amounts){if(point.x>=d.x&&point.x<d.x+128&&point.z>=d.z&&point.z<d.z+128){
       const i=Math.floor((point.x-d.x)/16)*8+Math.floor((point.z-d.z)/16);
       if(d.amounts[i]>=view.resourceFilter.minimum)return d;

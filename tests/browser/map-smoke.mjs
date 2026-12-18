@@ -691,6 +691,8 @@ async function run() {
   await checkHistoryAndDiskTiles();
   await checkTileStorageBoundaries();
   await checkStartupRecovery(until);
+  const {checkFluidPixels}=await import('./fluid-frame.mjs');
+  checkFluidPixels();
 }
 
 try {
