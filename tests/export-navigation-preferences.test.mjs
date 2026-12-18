@@ -96,6 +96,9 @@ test('preferences round-trip long seed strings and isolate environments; invalid
   const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
   const p={seed:'9223372036854775807',dimension:'end',markerMode:'ORES',x:-100,z:200,level:3,filtered:['VILLAGE'],resourceFilter:{id:'iron',text:'',minimum:0,minY:10,maxY:100},flags:{showBiomes:true,showStructures:true,grid:true,inertia:false,smooth:false},config:{schemaVersion:2}};
   assert.equal(writePreferences(storage,'a',p),true);assert.equal(readPreferences(storage,'a',['end']).seed,p.seed);assert.equal(readPreferences(storage,'b',['end']),null);
-  for(const bad of [{...p,level:100},{...p,seed:9223372036854775807},{...p,dimension:'missing'},{...p,resourceFilter:{...p.resourceFilter,minY:200}}]){writePreferences(storage,'a',bad);assert.equal(readPreferences(storage,'a',['end']),null);}
+  for(const bad of [{...p,level:100},{...p,seed:Number(p.seed)},{...p,dimension:'missing'},{...p,resourceFilter:{...p.resourceFilter,minY:200}}]){
+    writePreferences(storage,'a',bad);
+    assert.equal(readPreferences(storage,'a',['end']),null);
+  }
   assert.equal(writePreferences({setItem(){throw new Error('quota');}},'a',p),false);
 });

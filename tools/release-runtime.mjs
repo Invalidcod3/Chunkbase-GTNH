@@ -5,9 +5,9 @@ import {createHash} from 'node:crypto';
 import {lstatSync} from 'node:fs';
 import {mkdir,readFile,readdir,unlink,writeFile} from 'node:fs/promises';
 import path from 'node:path';
+import layout from './source-layout.json' with {type:'json'};
 
-export const sourceDirectories=['dist','docs','tests','tools'];
-export const sourceFiles=['README.md','LICENSE','.gitignore','.gitattributes','package.json','reference-lock.json'];
+export const {directories:sourceDirectories,files:sourceFiles}=layout;
 
 // Compare the archive itself with committed blobs. Git status can hide EOL conversions.
 export function verifyGitSource(files,tree){

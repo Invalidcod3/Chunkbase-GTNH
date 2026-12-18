@@ -73,7 +73,13 @@ export function createRwg2GpuSampler(engine,gpu,{now=()=>performance.now()}={}) 
   const check=signal=>{if(signal?.aborted)throw new Error('CANCELLED');};
   const prepare=async(q,{signal}={})=>{
     check(signal);
-    if(revision!==gpu.generation){revision=gpu.generation;disabled=false;smallPackets=0;calibrated=false;stats.state='idle';}
+    if(revision!==gpu.generation){
+      revision=gpu.generation;
+      disabled=false;
+      smallPackets=0;
+      calibrated=false;
+      stats.state='idle';
+    }
     if(gpu.level!==4||disabled||q.preview||q.step<8||q.step>32||q.step%8||q.width*q.height<128||q.width*q.height>256)return;
     if(!['ready','active'].includes(gpu.state)){void gpu.ready();return;}
     try {
@@ -106,7 +112,7 @@ export function createRwg2GpuSampler(engine,gpu,{now=()=>performance.now()}={}) 
       stats.accepted++;stats.state='active';calibrated=true;
       // CPU reference timing is conservative: it omits packet construction too.
       if(cpuMs!==undefined&&gpuMs>=cpuMs*.9){disabled=true;stats.state='cpu-faster';}
-    } catch(error) {
+    } catch {
       engine.cancelGpuBlend();check(signal);disabled=true;stats.state='fallback';
     }
   };

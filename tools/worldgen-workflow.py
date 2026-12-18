@@ -21,8 +21,9 @@ from rwg2_dependencies import DEFAULT_CACHE, MAPPING_FILES, MAVEN_DIR, Rwg2Compi
 from worldgen_steps import STAGES, SESSION, steps
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_DIRS = ('dist', 'tools', 'tests', 'docs')
-SOURCE_FILES = ('package.json', 'README.md', 'LICENSE', '.gitignore', '.gitattributes', 'reference-lock.json')
+SOURCE_LAYOUT = json.loads((ROOT/'tools/source-layout.json').read_text(encoding='utf-8'))
+SOURCE_DIRS = tuple(SOURCE_LAYOUT['directories'])
+SOURCE_FILES = tuple(SOURCE_LAYOUT['files'])
 DEPLOYED = 'artifacts/deployed'
 PATH_KEYS = ('instance', 'runtime', 'previousDeploy', 'compilerCache', 'referenceSource', 'rwg2Sources', 'rwg2Jar', 'mappings', 'coverageTargets', 'extraTargets')
 SUPPORTED_ENVIRONMENT = 'GTNH 2.9.0-beta-3'

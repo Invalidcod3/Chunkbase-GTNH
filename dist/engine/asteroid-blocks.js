@@ -1,5 +1,3 @@
-import {XstrRandom} from './random.js';
-
 // GTNH 2.8.4 and 2.9.0–2.9.2 use the same End ore mixes. Registration slots
 // are primary, secondary, between and sporadic. Repeated IDs share one colour.
 const mixes={

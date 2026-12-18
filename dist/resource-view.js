@@ -11,7 +11,14 @@ export function drawResources(view,c,deposits=view.visibleResources(),start=0) {
     for(let z=Math.floor(b.minZ/16)*16;z<=b.maxZ;z+=16){const p=view.screen(0,z);c.moveTo(0,p.y);c.lineTo(view.width,p.y);}
     c.stroke();
   }
-  const label=(text,x,y)=>{c.font='12px sans-serif';c.lineWidth=3;c.strokeStyle='#17191e';c.strokeText(text,x,y);c.fillStyle='#f0f0f0';c.fillText(text,x,y);};
+  const label=(text,x,y)=>{
+    c.font='12px sans-serif';
+    c.lineWidth=3;
+    c.strokeStyle='#17191e';
+    c.strokeText(text,x,y);
+    c.fillStyle='#f0f0f0';
+    c.fillText(text,x,y);
+  };
   for(let i=start;i<deposits.length;i++){
     const d=deposits[i];
     const p=view.screen(d.x,d.z);
@@ -19,7 +26,13 @@ export function drawResources(view,c,deposits=view.visibleResources(),start=0) {
       const size=Math.max(10,Math.min(32,24*scale));
       const source=depositIcon(view.dimension,d);
       let image=source ? view.resourceImages.get(source) : null;
-      if(source && !image){image=new Image();image.onload=()=>view.dirty=true;image.src=source;view.resourceImages.set(source,image);if(view.resourceImages.size>512)view.resourceImages.delete(view.resourceImages.keys().next().value);}
+      if(source && !image){
+        image=new Image();
+        image.onload=()=>view.dirty=true;
+        image.src=source;
+        view.resourceImages.set(source,image);
+        if(view.resourceImages.size>512)view.resourceImages.delete(view.resourceImages.keys().next().value);
+      }
       if(image?.complete && image.naturalWidth){const height=size*image.naturalHeight/image.naturalWidth;c.drawImage(image,p.x-size/2,p.y-height/2,size,height);}
       else {c.fillStyle=d.color;c.fillRect(p.x-size/2,p.y-size/2,size,size);}
       if(48*scale>=95){c.textAlign='center';label(resourceName(d,view.language),p.x,p.y+size/2+15);c.textAlign='left';}

@@ -94,7 +94,11 @@ function thaumcraftCandidates(seed,biome,t) {
     if(random.nextInt(60)===3){const x=cx*16+random.nextInt(16),z=cz*16+random.nextInt(16);if(biome(x,z).silverwood)return false;}
     if(random.nextInt(25)===7){const x=cx*16+random.nextInt(16),z=cz*16+random.nextInt(16);if(biome(x,z).greatwood>random.nextFloat())return false;}
     const x=cx*16+random.nextInt(16),z=cz*16+random.nextInt(16);
-    if(biome(x,z).hotSand&&random.nextInt(30)===0)for(let i=0;i<18;i++){random.nextInt(8);random.nextInt(8);random.nextInt(4);random.nextInt(4);random.nextInt(8);random.nextInt(8);}
+    if(biome(x,z).hotSand&&random.nextInt(30)===0)for(let i=0;i<18;i++){
+      random.nextInt(8);random.nextInt(8);
+      random.nextInt(4);random.nextInt(4);
+      random.nextInt(8);random.nextInt(8);
+    }
     return true;
   }
   function temple(cx,cz) {

@@ -78,7 +78,13 @@ export function createDungeonPredictor(engine,input,height,{
     const check=()=>{if(signal?.aborted)throw new Error('CANCELLED');};check();
     if(q.excludedKinds?.includes('VANILLA_SPAWNER_DUNGEON'))return [];
     const seed=parseSeed(q.seed);
-    if(seed!==currentSeed){currentSeed=undefined;cache.clear();completed.clear();engine.configure(seed);currentSeed=seed;}
+    if(seed!==currentSeed){
+      currentSeed=undefined;
+      cache.clear();
+      completed.clear();
+      engine.configure(seed);
+      currentSeed=seed;
+    }
     const b=q.bounds,base=new JavaRandom(seed),a=base.nextLong()/2n*2n+1n,c=base.nextLong()/2n*2n+1n;
     const result=[];let deadline=now()+16;
     const minX=Math.floor((b.minX-23)/16),maxX=Math.floor((b.maxX-9)/16),minZ=Math.floor((b.minZ-23)/16),maxZ=Math.floor((b.maxZ-9)/16);

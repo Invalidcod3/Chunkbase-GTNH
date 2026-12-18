@@ -1,0 +1,13 @@
+{
+  "directories": ["dist", "docs", "tests", "tools"],
+  "files": [
+    "README.md",
+    "LICENSE",
+    ".gitignore",
+    ".gitattributes",
+    ".editorconfig",
+    "eslint.config.mjs",
+    "package.json",
+    "reference-lock.json"
+  ]
+}

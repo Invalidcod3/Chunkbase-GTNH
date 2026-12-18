@@ -61,7 +61,13 @@ export class GpuBiomeRenderer {
       const gl=this.canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true,powerPreference:['on','aggressive','maximum'].includes(mode)?'high-performance':'default'});
       if(!gl){this.release();this.status('unavailable');return;}
       this.gl=gl;
-      this.lost=e=>{e.preventDefault();this.active=false;this.textures.clear();this.textureBytes=0;this.status('lost');};
+      this.lost=e=>{
+        e.preventDefault();
+        this.active=false;
+        this.textures.clear();
+        this.textureBytes=0;
+        this.status('lost');
+      };
       this.restored=()=>{if(this.mode!=='off')this.setMode(this.mode);};
       this.canvas.addEventListener('webglcontextlost',this.lost);
       this.canvas.addEventListener('webglcontextrestored',this.restored);
@@ -189,6 +195,12 @@ export class GpuBiomeRenderer {
       for(const s of this.shaders||[])this.gl.deleteShader(s);
       this.gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
-    this.gl=null;this.canvas=null;this.program=null;this.paletteTexture=null;this.shaders=[];this.textures.clear();this.textureBytes=0;
+    this.gl=null;
+    this.canvas=null;
+    this.program=null;
+    this.paletteTexture=null;
+    this.shaders=[];
+    this.textures.clear();
+    this.textureBytes=0;
   }
 }

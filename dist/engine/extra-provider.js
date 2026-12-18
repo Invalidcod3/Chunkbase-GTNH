@@ -21,8 +21,21 @@ export function createExtraProvider(engine,input,keys,{registry=biomeRegistry,yi
     if(q.config?.dimensionIds?.[q.dimension]!==undefined&&q.config.dimensionIds[q.dimension]!==d.id)throw new Error('维度 ID 与已校准函数包不匹配');
     return {d,seed:parseSeed(q.seed)};
   }
-  function configure(graph,seed){const key=graph+':'+seed;if(key!==layerKey){layerKey=undefined;engine.configure(graph,seed);layerKey=key;}}
-  function raster(x,z,w,h){w=Math.ceil(w/4)*4;h=Math.ceil(h/4)*4;const a=engine.biomes(x,z,w,h,false);if(a?.length!==w*h)throw new Error('扩展底图返回不完整');return {a,w};}
+  function configure(graph,seed){
+    const key=graph+':'+seed;
+    if(key!==layerKey){
+      layerKey=undefined;
+      engine.configure(graph,seed);
+      layerKey=key;
+    }
+  }
+  function raster(x,z,w,h){
+    w=Math.ceil(w/4)*4;
+    h=Math.ceil(h/4)*4;
+    const a=engine.biomes(x,z,w,h,false);
+    if(a?.length!==w*h)throw new Error('扩展底图返回不完整');
+    return {a,w};
+  }
   const index=id=>{const b=registry.get(palette[id]);if(!b)throw new Error('扩展底图返回未登记群系：'+id);return b.index;};
   return {apiVersion:1,releaseCaches:rasters.clear,async sampleBiomes(q,{signal}={}){
     check(signal);const {d,seed}=context(q);
@@ -78,7 +91,13 @@ export function createExtraProvider(engine,input,keys,{registry=biomeRegistry,yi
           const id=biomes.a[(cx-start)*16];if([0,24,7,10,11].includes(id))continue;
           const random=new XstrRandom(seed);
           if(cx%4===0||cz%4===0){const a=random.nextLong()/2n*2n+1n,c=random.nextLong()/2n*2n+1n;random.setSeed(long(BigInt(cx)*a+BigInt(cz)*c)^BigInt(seed));}
-          if(id!==2&&id!==17){random.nextInt(16);const y=random.nextInt(256);random.nextInt(16);const lake=random.nextInt(8);if((lake===0||lake===4)&&y>4)continue;}
+          if(id!==2&&id!==17){
+            random.nextInt(16);
+            const y=random.nextInt(256);
+            random.nextInt(16);
+            const lake=random.nextInt(8);
+            if((lake===0||lake===4)&&y>4)continue;
+          }
           if(random.nextInt(profile.rossRuinChance)!==0)continue;
           const x=cx*16+random.nextInt(16)+3;random.nextInt(256);const z=cz*16+random.nextInt(16)+3,key=x+':'+z;
           if(x>=b.minX&&x<b.maxX&&z>=b.minZ&&z<b.maxZ&&!seen.has(key)){seen.add(key);result.push({kind:'ROSS_128B_RUIN',subtype:'Terrain-dependent ruin attempt',x,z,source:'BartWorks',certainty:'POSSIBLE'});}
