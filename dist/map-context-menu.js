@@ -90,7 +90,13 @@ export function createMapContextMenu(menu, view, {copy, reload, verify, getLangu
   document.addEventListener('focusin', dismissOutside);
   window.addEventListener('resize', () => close());
   window.addEventListener('blur', () => close());
-  return {open,close,updateBiome(name,color) {
+  return {open,close,refreshMarkerIcon(icon) {
+    if (!current?.target.kind) return;
+    const src = icon(current.target);
+    if (!src) return;
+    setHeading(title.textContent,src);
+    position(current.clientX,current.clientY);
+  },updateBiome(name,color) {
     if (!current) return;
     setHeading(name, null, color);
     position(current.clientX,current.clientY);

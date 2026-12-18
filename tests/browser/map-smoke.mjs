@@ -1,5 +1,6 @@
 import {checkStartupNotices} from './startup-notices.mjs';
 import {checkStartupRecovery} from './startup-recovery.mjs';
+import {checkPlantCatalog,checkMineralCatalog} from './optional-catalogs.mjs';
 
 async function checkRasterBudgets(){
   for(const auxiliary of [false,true]){
@@ -597,6 +598,7 @@ async function run() {
   for (const dialog of frame.contentDocument.querySelectorAll('dialog[open]')) dialog.close();
   app.addEventListener('error', event => errors.push(event.message));
   app.addEventListener('unhandledrejection', event => errors.push(String(event.reason)));
+  await checkPlantCatalog(app,byId,until);
   const row = rows().find(row => count(row)>0);
   const expected = count(row), kind = row.dataset.kind;
   const currentRow = () => rows().find(r => r.dataset.kind === kind);
@@ -632,6 +634,7 @@ async function run() {
   const terrainReleases=async()=>Number(await (await fetch('/terrain-releases',{cache:'no-store'})).text());
   const beforeLayers=await terrainReleases();
   await rescan('ore layer', () => change('marker-mode','ORES'));
+  await checkMineralCatalog(byId,until);
   if (!byId('resource-status').textContent.includes('主世界地形包')) throw new Error('Missing Overworld ore terrain notice');
   byId('language').click();
   if (!byId('resource-status').textContent.includes('Overworld terrain heights')) throw new Error('Missing English Overworld ore terrain notice');

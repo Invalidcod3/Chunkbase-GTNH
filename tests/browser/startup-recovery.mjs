@@ -148,9 +148,16 @@ export async function checkStartupRecovery(until) {
       throw Error('The fallback repair rewrote an imported environment');
     custom.frame.remove();
 
+    const previous=saved();
+    localStorage.setItem(key,JSON.stringify({...previous,dimension:'overworld',markerMode:'ORES'}));
+    const oreView=await open(null);
+    await until('resource textures on a saved ore layer',()=>oreView.el('marker-mode').value==='ORES' &&
+      oreView.el('resource-filters').querySelector('img')?.naturalWidth===32);
+    oreView.frame.remove();
+    localStorage.setItem(key,JSON.stringify(previous));
+
     // A registry outage starts with a native view. A display edit there must
     // not replace the user's world or the settings from an imported file.
-    const previous=saved();
     previous.config.dimensionIds.fixture_planet=123;
     Object.assign(previous,{dimension:'fixture_planet',x:-318,z:734,level:-4,markerMode:'ORES'});
     previous.resourceFilter.excludedIds=['saved-ore'];

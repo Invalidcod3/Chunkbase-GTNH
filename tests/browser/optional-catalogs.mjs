@@ -1,0 +1,41 @@
+export async function checkPlantCatalog(app,el,until) {
+  const input=el('biome-search'),list=el('biome-suggestions'),status=el('biome-search-status');
+  const event=type=>input.dispatchEvent(new app.Event(type,{bubbles:true}));
+  const type=text=>{input.value=text;event('input');};
+  const key=key=>input.dispatchEvent(new app.KeyboardEvent('keydown',{key,cancelable:true}));
+  const rows=()=>[...el('biome-filters').children].filter(row=>!row.hidden);
+  const catalogs=()=>app.performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname)
+    .filter(name=>/vegetation-catalog|assets\/(vegetation|resources)\/catalog/.test(name));
+  if(catalogs().length || !rows().length)throw Error('Startup loaded optional catalogs or lost the biome list');
+  event('focus');type('bamboo');
+  await until('vegetation failure notice',()=>!status.hidden && status.textContent.includes('加载失败'));
+  if(rows().length!==1 || rows()[0].dataset.key!=='fixture:bamboo')throw Error('Biome-only fallback failed');
+  event('blur');event('focus');type('cherry');key('ArrowDown');key('Enter');
+  // A new search invalidates a queued selection. Resolve the latest query
+  // with the current language, including keys pressed before the reply.
+  type('ic2 rubber');
+  el('language').click();
+  key('ArrowUp');key('Enter');
+  await fetch('/release-plants',{method:'POST'});
+  await until('queued English plant search',()=>input.value==='Rubber tree' && list.hidden &&
+    status.textContent.includes('IndustrialCraft 2') && el('biome-highlight').checked);
+  if(rows().length!==1 || rows()[0].dataset.key!=='fixture:bamboo' || !rows()[0].querySelector('input').checked)
+    throw Error('Wrong candidate biomes after catalog recovery');
+  el('language').click();
+  if(input.value!=='橡胶树')throw Error('The selected plant did not follow the language');
+  type('橡胶树');
+  await until('plant icon',()=>list.querySelector('img')?.naturalWidth>0);
+  type('');event('blur');el('biomes-none').click();el('biome-highlight').click();
+  if(!list.hidden || !status.hidden || catalogs().filter(n=>n.endsWith('vegetation-catalog.js')).length!==2)
+    throw Error('Repeated vegetation request or stale popup');
+}
+
+export async function checkMineralCatalog(el,until) {
+  const row=el('resource-filters').querySelector('[data-id="ore.mix.iron"]');
+  if(!row || row.querySelector('img'))throw Error('Missing temporary resource symbol');
+  const checkbox=row.querySelector('input');
+  await fetch('/release-minerals',{method:'POST'});
+  await until('ore icon',()=>row.querySelector('img')?.naturalWidth===32);
+  if(!checkbox.isConnected || checkbox!==row.querySelector('input') || !checkbox.checked)
+    throw Error('Loading resource icons changed the current checkboxes');
+}

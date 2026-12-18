@@ -466,6 +466,15 @@ function markerIcon(marker) {
   const asset = assetNames[markerTypeKey(marker)] || assetNames[marker.subtype] || assetNames[marker.kind];
   return depositIcon(dimension,marker) || (asset ? `./assets/${asset}.png` : null);
 }
+function showDetailIcon(marker) {
+  const src = marker && markerIcon(marker);
+  $('detail-icon').hidden = !src;
+  if (src) $('detail-icon').src = src;
+}
+function refreshResourceIcons() {
+  if (!$('detail').hidden && view.selected) showDetailIcon(view.selected);
+  mapMenu.refreshMarkerIcon(markerIcon);
+}
 function openMapMenu(clientX, clientY) {
   const rect = view.canvas.getBoundingClientRect();
   const point = view.world(clientX-rect.left, clientY-rect.top);
@@ -489,9 +498,7 @@ function showDetail(marker, point) {
   selectedPoint = marker || { x: Math.floor(point.x), z: Math.floor(point.z) };
   if(marker?.amounts)selectedPoint={x:Math.floor(point.x/16)*16+8,z:Math.floor(point.z/16)*16+8};
   $("detail").hidden = false;
-  const detailImage = marker && markerIcon(marker);
-  $('detail-icon').hidden=!detailImage;
-  if(detailImage)$('detail-icon').src=detailImage;
+  showDetailIcon(marker);
   $("detail-title").textContent = marker
     ? markerName(marker)
     : language === "zh"
@@ -800,7 +807,8 @@ bindGeneratorSelectors();
 syncOverworldControls();
 for(const id of pendingControls)$(id).inert=false;
 $('seed').value=seed;$('marker-mode').value=view.markerMode;$('chaos').checked=config.chaosEnabled;$('chaos-separation').value=config.chaosSeparation;
-themeUI=createThemeUI({view,getState:()=>({dimensions,dimension,language,overworldGenerator:config.overworldGenerator}),onResourceChange:resourceFilterChanged,onBiomeChange:savePreferences,toast});
+themeUI=createThemeUI({view,getState:()=>({dimensions,dimension,language,overworldGenerator:config.overworldGenerator}),
+  onResourceChange:resourceFilterChanged,onResourceIcons:refreshResourceIcons,onBiomeChange:savePreferences,toast});
 applyLanguage();
 view.setWorld(seed, dimension);
 view.setSuspended(false);

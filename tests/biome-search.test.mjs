@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createBiomeSearch, vegetationMatches, selectSearchResults} from '../dist/biome-search.js';
-import {vegetation, biomeMetadata} from '../dist/data/vegetation-catalog.js';
+import {createBiomeSearch, createVegetationCatalog, selectSearchResults} from '../dist/biome-search.js';
+import * as data from '../dist/data/vegetation-catalog.js';
 import {BiomeSelection} from '../dist/biome-selection.js';
 import {vegetationIcons} from '../dist/assets/vegetation/catalog.js';
 import {createHash} from 'node:crypto';
@@ -10,7 +10,12 @@ import {createBiomeSearchUI} from '../dist/biome-search-ui.js';
 
 const registry = JSON.parse(await readFile(new URL('../dist/packs/registry.json', import.meta.url)));
 const biomes = registry.packs[0].biomes;
+const {vegetation,biomeMetadata} = data;
+const catalog = createVegetationCatalog(data);
+const vegetationMatches = (entry,biome,dimension,generator) =>
+  catalog.candidates([biome],dimension,generator)(entry).length === 1;
 const index = createBiomeSearch(biomes, 'overworld', 'rwg2-smooth');
+index.addVegetation(catalog);
 const plant = id => vegetation.find(v=>v.id === id);
 const match = (id, name, tags, generator = 'rwg2-smooth', dimension = 'overworld') =>
   vegetationMatches(plant(id), {en:name, tags}, dimension, generator);
@@ -23,6 +28,41 @@ test('a closed search keeps filtering without creating any suggestion images', (
   ui.sync(index,'zh','overworld');
   assert.equal(visibleKeys.size,biomes.length);
   assert.equal(popup.hidden,true);
+});
+
+test('an early select-all follows the current query without reopening a blurred popup',async()=>{
+  const input={value:'ic2 rubber',setAttribute(){},removeAttribute(){}};
+  const popup={hidden:true,setAttribute(){},replaceChildren(){assert.fail('opened after blur');}};
+  const ui=createBiomeSearchUI({input,popup,status:{},onFilter(){}});
+  const basic=createBiomeSearch(biomes,'overworld','rwg2-smooth');
+  ui.sync(basic,'zh','overworld');
+  input.onblur();
+  assert.equal(ui.keys.size,0);
+  const done=Promise.withResolvers();
+  ui.applyFilter(done.resolve);
+  assert.deepEqual(await done.promise,index.search(input.value).keys);
+  assert.equal(popup.hidden,true);
+  assert.ok(ui.keys.size>0);
+  ui.sync(basic,'en','overworld');
+  assert.equal(basic.search(input.value).candidates.length,1);
+});
+
+test('a delayed bulk choice cannot change another dimension or override a manual edit',async()=>{
+  for(const cancel of ['dimension','manual']){
+    const input={value:'ic2 rubber',setAttribute(){},removeAttribute(){}};
+    const popup={hidden:true,setAttribute(){}};
+    const ready=Promise.withResolvers();
+    const ui=createBiomeSearchUI({input,popup,status:{},onFilter(keys,loading){if(!loading)ready.resolve();}});
+    ui.sync(createBiomeSearch(biomes,'overworld','rwg2-smooth'),'zh','overworld');
+    let calls=0;
+    ui.applyFilter(()=>calls++);
+    if(cancel==='manual')ui.cancelFilter();
+    else ui.sync(createBiomeSearch(biomes,'moon','rwg2-smooth'),'zh','moon');
+    await ready.promise;
+    assert.equal(calls,0);
+    assert.equal(popup.hidden,true);
+    assert.equal(ui.keys.size,cancel==='dimension'?0:index.search(input.value).keys.size);
+  }
 });
 
 test('Chinese, English, mixed case, fullwidth and mod-qualified plant searches share results', () => {
@@ -66,7 +106,10 @@ test('Alpha and RWG2 pools, dimension rules and unsupported dimensions stay isol
   assert.equal(match('harvestcraft:apple','Twilight Forest',['FOREST'],'rwg-alpha','twilight'), true);
   assert.equal(match('harvestcraft:apple','Twilight Forest',['FOREST'],'rwg-alpha','moon'), false);
   assert.equal(match('harvestcraft:apple','Meadow',['FOREST'],'unknown'), false);
-  assert.equal(createBiomeSearch(biomes,'moon','rwg2-smooth').search('橡胶树').keys.size, 0);
+  const moon=createBiomeSearch(biomes,'moon','rwg2-smooth');
+  moon.addVegetation(catalog);
+  assert.equal(moon.search('橡胶树').keys.size, 0);
+  assert.equal(match('minecraft:flower:4','Flower Field',['PLAINS'],'rwg2-smooth-291'),true);
 });
 
 test('same-name Oasis uses captured instance tags; ambiguous or unknown tags are never guessed', () => {

@@ -8,6 +8,7 @@ const script = await readFile(new URL('../tests/browser/map-smoke.mjs', import.m
 const notices = await readFile(new URL('../tests/browser/startup-notices.mjs', import.meta.url));
 const recovery = await readFile(new URL('../tests/browser/startup-recovery.mjs', import.meta.url));
 const fluidFrame = await readFile(new URL('../tests/browser/fluid-frame.mjs', import.meta.url));
+const catalogs = await readFile(new URL('../tests/browser/optional-catalogs.mjs', import.meta.url));
 const rasterBudget = await readFile(new URL('../tests/browser/raster-budget-worker.mjs', import.meta.url));
 const provider = await readFile(new URL('../tests/browser/map-provider.mjs', import.meta.url));
 const packs = ['rwg2-smooth-291','rwg2-smooth'].map(id => ({
@@ -18,7 +19,13 @@ const packs = ['rwg2-smooth-291','rwg2-smooth'].map(id => ({
 packs[0].dimensions.push({key:'moon',capabilities:['biomes'],biomePreview:'direct'});
 packs[0].dimensions[0].capabilities.push('spawn');
 packs[0].dimensions.push({key:'fixture_planet',id:92,zh:'测试星球',en:'Test planet',capabilities:['biomes'],uniformBiome:'fixture:moon'});
-packs[0].biomes = [{key:'fixture:moon',zh:'校准月球',en:'Calibrated Moon',color:'#45ae82'}];
+packs[0].biomes = [
+  {key:'fixture:moon',zh:'校准月球',en:'Calibrated Moon',color:'#45ae82'},
+  {key:'fixture:bamboo',zh:'竹林',en:'Bamboo Forest',color:'#4dbb56',tags:['FOREST']},
+];
+packs[0].dimensions[0].resourceOptions={ORES:[{id:'ore.mix.iron',name:'Iron'}]};
+const releasePlants=Promise.withResolvers(),releaseMinerals=Promise.withResolvers();
+let failFirstPlants=true;
 let failNextRegistry = false;
 let historySamples = 0;
 let terrainReleases = 0;
@@ -41,6 +48,19 @@ server.on('request', (req, res) => {
     res.writeHead(200,{'Content-Type':'text/javascript'}).end(recovery);
   } else if (req.url === '/fluid-frame.mjs') {
     res.writeHead(200,{'Content-Type':'text/javascript'}).end(fluidFrame);
+  } else if (req.url === '/optional-catalogs.mjs') {
+    res.writeHead(200,{'Content-Type':'text/javascript'}).end(catalogs);
+  } else if (req.url === '/data/vegetation-catalog.js' && failFirstPlants) {
+    failFirstPlants=false;
+    res.writeHead(503).end();
+  } else if (req.url.startsWith('/data/vegetation-catalog.js?retry=')) {
+    releasePlants.promise.then(()=>serve(req,res));
+  } else if (req.url === '/assets/resources/catalog.js') {
+    releaseMinerals.promise.then(()=>serve(req,res));
+  } else if (req.method === 'POST' && req.url === '/release-plants') {
+    releasePlants.resolve();res.end('ok');
+  } else if (req.method === 'POST' && req.url === '/release-minerals') {
+    releaseMinerals.resolve();res.end('ok');
   } else if (req.url.split('?')[0] === '/raster-budget-worker.mjs') {
     res.writeHead(200,{'Content-Type':'text/javascript'}).end(rasterBudget);
   } else if (req.url === '/app.js') {

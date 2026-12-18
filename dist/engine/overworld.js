@@ -1,11 +1,15 @@
 const generatorCapabilities = new Map([
-  ['rwg2-smooth-291', {boundedBiomeRefinement: true, stagedStructureScan: true}],
-  ['rwg2-smooth',     {boundedBiomeRefinement: true, stagedStructureScan: true}],
-  ['rwg-alpha',       {boundedBiomeRefinement: false, stagedStructureScan: false}],
+  ['rwg2-smooth-291', {boundedBiomeRefinement: true, stagedStructureScan: true, vegetation: 'RWG2_CONTINENTS'}],
+  ['rwg2-smooth',     {boundedBiomeRefinement: true, stagedStructureScan: true, vegetation: 'RWG2_CONTINENTS'}],
+  ['rwg-alpha',       {boundedBiomeRefinement: false, stagedStructureScan: false, vegetation: 'RWG'}],
 ]);
 export const overworldGenerators = [...generatorCapabilities.keys()];
 export const defaultOverworldGenerator = 'rwg2-smooth-291';
 export const oreGenerators = ['gt-2.9','gt-2.8.4'];
+
+export function vegetationGenerator(generator) {
+  return generatorCapabilities.get(generator)?.vegetation;
+}
 
 export function oreGenerator(config) {
   // Only pre-selector configurations need the old inference. The UI stores an
