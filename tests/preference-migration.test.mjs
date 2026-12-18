@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {viewPreferenceStore,writePreferences} from '../dist/preferences.js';
+import {recoverRegistryView,viewPreferenceStore,writePreferences} from '../dist/preferences.js';
 import {validateConfig} from '../dist/engine/config.js';
 
 const build={schemaVersion:1,type:'calibrated-static',environmentId:'instance-A'};
@@ -21,6 +21,43 @@ function storage(){
     get length(){return entries.size;},key:i=>Array.from(entries.keys())[i]??null};
 }
 const v1=(providers,defaults)=>'amidst-view-v1:'+JSON.stringify(providers.map(p=>[p.id,p.environmentId||p.url]))+':'+JSON.stringify(defaults);
+
+const nativeView={seed:'5',dimension:'overworld',markerMode:'STRUCTURE',x:1900,z:0,level:0,
+  filtered:['VANILLA_SPAWNER_DUNGEON'],biomeSelection:{enabled:false,defaultSelected:false,exceptions:[]},
+  resourceFilter:{id:'',text:'',minimum:0,minY:0,maxY:255,excludedIds:[]},
+  flags:{showBiomes:true,showStructures:true,grid:false,inertia:true,smooth:false},config};
+
+test('a native display edit does not replace the saved world, imported file or layer preferences',()=>{
+  const stored={...saved,importedConfig:true,flags:{...saved.flags,grid:false}};
+  const current=structuredClone(nativeView);
+  current.flags.grid=true;
+  const merged=recoverRegistryView(stored,nativeView,current);
+  assert.deepEqual(merged,{...saved,importedConfig:true});
+  assert.equal(stored.flags.grid,false);
+  assert.deepEqual(recoverRegistryView(stored,nativeView,nativeView),stored);
+});
+
+test('registry recovery combines local navigation and settings with untouched saved fields',()=>{
+  const current=structuredClone(nativeView);
+  Object.assign(current,{seed:'-17',dimension:'moon',x:-700,markerMode:'FLUID'});
+  Object.assign(current.config,{oreGenerator:'gt-2.8.4',oreTerrainCheck:false});
+  current.filtered=['MINESHAFT'];
+  current.biomeSelection.enabled=true;
+  current.resourceFilter.minY=100;
+  const stored={...saved,filtered:[...saved.filtered,'VANILLA_SPAWNER_DUNGEON'],
+    biomeSelection:{...saved.biomeSelection,enabled:false}};
+  const merged=recoverRegistryView(stored,nativeView,current);
+  assert.deepEqual(merged,{...saved,seed:'-17',dimension:'moon',markerMode:'FLUID',x:-700,z:0,level:0,
+    config:{...saved.config,oreGenerator:'gt-2.8.4',oreTerrainCheck:false},
+    filtered:['VILLAGE','MINESHAFT'],
+    resourceFilter:{...saved.resourceFilter,minY:100,maxY:255,id:'',excludedIds:[]}});
+});
+
+test('an explicit environment import during an outage replaces the complete saved configuration',()=>{
+  const imported=validateConfig({schemaVersion:2,dimensionIds:{moon:55},mineshaftFastRandom:false});
+  const current={...nativeView,config:imported,importedConfig:true};
+  assert.deepEqual(recoverRegistryView(saved,nativeView,current),{...saved,config:imported,importedConfig:true});
+});
 
 test('v2 survives reordered and added providers and new defaults, while isolating installations and environments',()=>{
   const s=storage(),store=setup();

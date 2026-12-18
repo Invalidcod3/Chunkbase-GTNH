@@ -1,6 +1,7 @@
 import {parseSeed} from './engine/random.js';
 import {defaults,validateConfig} from './engine/config.js';
 import {modDefaults} from './engine/mod-structures.js';
+import {restoreStructureFilters} from './structure-filters.js';
 import {MAP_CENTER_LIMIT, MIN_ZOOM_LEVEL, MAX_ZOOM_LEVEL} from './map-viewport.js';
 const legacyPrefix='amidst-view-v1:';
 // The archived public packages and the rebuilt standard runtime have identical
@@ -132,6 +133,50 @@ export function viewPreferenceStore({directory,build,packs,config,previousGenera
     }
     return match;
   }};
+}
+
+// During a registry outage the native view has no storage key. On recovery the
+// saved view may even come from another tab. Only replay edits made here.
+export function recoverRegistryView(saved, before, current) {
+  const result={...saved, flags:{...saved.flags}, config:{...saved.config}, resourceFilter:{...saved.resourceFilter}};
+  const copyEdits=(target,initial,active,keys)=>{
+    for (const key of keys) if (initial[key]!==active[key]) target[key]=active[key];
+  };
+  copyEdits(result,before,current,['seed','dimension','markerMode']);
+  copyEdits(result.flags,before.flags,current.flags,Object.keys(current.flags));
+  // A location and a height interval must each stay together.
+  if (['x','z','level'].some(key=>before[key]!==current[key])) {
+    const {x,z,level}=current;
+    Object.assign(result,{x,z,level});
+  }
+  if (current.importedConfig) {
+    result.importedConfig=true;
+    result.config=current.config;
+  } else {
+    copyEdits(result.config,before.config,current.config,
+      ['overworldGenerator','oreGenerator','oreTerrainCheck','chaosEnabled','chaosSeparation','biomeColors']);
+  }
+  const filtered=restoreStructureFilters(saved.filtered);
+  for (const kind of before.filtered) if (!current.filtered.includes(kind)) filtered.delete(kind);
+  for (const kind of current.filtered) if (!before.filtered.includes(kind)) filtered.add(kind);
+  result.filtered=[...filtered];
+  const oldSelection=before.biomeSelection, selection=current.biomeSelection;
+  if (oldSelection.defaultSelected!==selection.defaultSelected ||
+      JSON.stringify(oldSelection.exceptions)!==JSON.stringify(selection.exceptions)) {
+    result.biomeSelection=selection;
+  } else if (oldSelection.enabled!==selection.enabled) {
+    result.biomeSelection={...(saved.biomeSelection ?? selection),enabled:selection.enabled};
+  }
+
+  const initial=before.resourceFilter, active=current.resourceFilter;
+  copyEdits(result.resourceFilter,initial,active,['text','minimum']);
+  if (initial.minY!==active.minY || initial.maxY!==active.maxY)
+    Object.assign(result.resourceFilter,{minY:active.minY,maxY:active.maxY});
+  // Resource IDs are scoped to a dimension and layer. Native fallback has
+  // no catalog from which to select IDs for a different scope.
+  if (result.dimension!==saved.dimension || result.markerMode!==saved.markerMode)
+    Object.assign(result.resourceFilter,{id:'',excludedIds:[]});
+  return result;
 }
 
 export function readPreferences(storage,key,dimensions,installedConfig,validateWorldConfig=validateConfig){

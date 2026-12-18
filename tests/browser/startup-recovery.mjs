@@ -128,6 +128,64 @@ export async function checkStartupRecovery(until) {
       throw Error('The fallback repair rewrote an imported environment');
     custom.frame.remove();
 
+    // A registry outage starts with a native view. A display edit there must
+    // not replace the user's world or the settings from an imported file.
+    const previous=saved();
+    previous.config.dimensionIds.fixture_planet=123;
+    Object.assign(previous,{dimension:'fixture_planet',x:-318,z:734,level:-4,markerMode:'ORES'});
+    previous.resourceFilter.excludedIds=['saved-ore'];
+    previous.flags.grid=false;
+    await fetch('/fail-next-registry',{method:'POST'});
+    const edited=await open(null);
+    await until('native view before a display edit',()=>edited.el('map-loading').hasAttribute('data-failed'));
+    // Simulate the latest view arriving from another tab while this one waits.
+    localStorage.setItem(key,JSON.stringify(previous));
+    edited.el('show-grid').click();
+    await sleep(400);
+    if(JSON.stringify(saved())!==JSON.stringify(previous))throw Error('Saved the temporary native view before registry recovery');
+    edited.calls.length=0;
+    edited.el('retry-map').click();
+    await until('registry recovery after a grid edit',()=>edited.el('map-loading').hidden && edited.calls.some(m=>m.action==='sampleBiomes'));
+    const after=saved();
+    const sample=edited.calls.findLast(m=>m.action==='sampleBiomes').query;
+    if(after.seed!==previous.seed || after.dimension!==previous.dimension || !after.importedConfig ||
+        after.config.dimensionIds.fixture_planet!==123 || !after.flags.grid || after.x!==-318 || after.z!==734 ||
+        after.level!==-4 || after.resourceFilter.excludedIds.join()!=='saved-ore' || edited.el('marker-mode').value!=='ORES' ||
+        sample.seed!==previous.seed || sample.dimension!==previous.dimension ||
+        sample.config.dimensionIds.fixture_planet!==123 || sample.config.modStructures)
+      throw Error('Registry recovery after a grid edit: '+JSON.stringify({seed:after.seed,dimension:after.dimension,
+        grid:after.flags.grid,imported:!!after.importedConfig,planet:after.config.dimensionIds.fixture_planet,worker:sample.dimension}));
+    edited.frame.remove();
+
+    await fetch('/fail-next-registry',{method:'POST'});
+    const switched=await open(null);
+    await until('native view for import',()=>switched.el('map-loading').hasAttribute('data-failed'));
+    const owner=switched.frame.contentWindow;
+    switched.el('seed').value='-9007199254740997';
+    switched.el('dimension').value='moon';
+    switched.el('dimension').dispatchEvent(new owner.Event('change',{bubbles:true}));
+    const file=switched.el('config-file'), imported=new owner.DataTransfer();
+    imported.items.add(new owner.File([JSON.stringify({schemaVersion:2,oreGenerator:'gt-2.8.4',
+      dimensionIds:{moon:55,fixture_planet:456,unregistered:789}})],'import.json'));
+    file.files=imported.files;
+    file.dispatchEvent(new owner.Event('change',{bubbles:true}));
+    await until('import during the outage',()=>switched.el('ore-generator').value==='gt-2.8.4');
+    switched.el('retry-map').click();
+    await until('registry recovery after an import',()=>switched.el('map-loading').hidden);
+    const latest=saved();
+    if(latest.seed!=='-9007199254740997' || latest.dimension!=='moon' || !latest.importedConfig ||
+        latest.config.oreGenerator!=='gt-2.8.4' || latest.resourceFilter.excludedIds.length ||
+        latest.config.dimensionIds.moon!==55 || latest.config.dimensionIds.fixture_planet!==456 ||
+        'unregistered' in latest.config.dimensionIds)
+      throw Error('Registry recovery lost the new world or imported dimension IDs: '+JSON.stringify(latest.config.dimensionIds));
+    switched.frame.remove();
+    const reopened=await open(null);
+    await until('reload imported world',()=>reopened.el('map-loading').hidden && reopened.calls.some(m=>m.action==='sampleBiomes'));
+    const reloaded=reopened.calls.find(m=>m.action==='sampleBiomes').query;
+    if(reloaded.seed!==latest.seed || reloaded.dimension!=='moon' || reloaded.config.dimensionIds.fixture_planet!==456)
+      throw Error('The imported world did not survive a reload');
+    reopened.frame.remove();
+
     const legacy=await open('legacy');
     await ready(legacy);
     if(legacy.calls[0].query.config.dimensionIds.fixture_planet!==92 || legacy.calls[0].query.config.modStructures)

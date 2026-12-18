@@ -306,5 +306,11 @@ export function createThemeUI({view, getState, onResourceChange, onBiomeChange, 
     $('filter-panel').setAttribute('aria-label',lang==='zh'?'筛选面板':'Filters');
     updateCoordinates();
   }
-  return {sync,updateCoordinates,syncFreeze};
+  // The restored filter already belongs to the incoming dimension and layer.
+  // Do not file its exclusions under the temporary native view on next sync.
+  function resetResourceScope() {
+    scope='';
+    exclusions.clear();
+  }
+  return {sync,updateCoordinates,syncFreeze,resetResourceScope};
 }

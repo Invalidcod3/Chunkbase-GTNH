@@ -35,7 +35,7 @@ import {bindComputeControls} from './compute-controls.js';
 import {readSavedSpawn,matchingSavedSpawn} from './saved-spawn.js';
 import {requestMapData} from './map-request.js';
 import {bindMapExports} from './map-exports.js';
-import {readInstallationSettings,viewPreferenceStore,writePreferences} from './preferences.js';
+import {readInstallationSettings,recoverRegistryView,viewPreferenceStore,writePreferences} from './preferences.js';
 import {recentViews,rememberView} from './view-history.js';
 import {tileStorageForInstallation} from './biome-tile-store.js';
 const $ = (id) => document.getElementById(id);
@@ -43,7 +43,14 @@ const startupLoading = $("map-loading");
 let themeUI;
 let dimensions = builtInDimensions;
 const installedPacks = [];
-const validateWorldConfig = value => validateConfig(value, dimensions);
+let registryFailed=false;
+function validateWorldConfig(value) {
+  if (!registryFailed || !value?.dimensionIds) return validateConfig(value,dimensions);
+  // Validate IDs supplied before the catalog arrives without registering any
+  // dimensions. Recovery revalidates against only the actual installed keys.
+  const pending=Object.keys(value.dimensionIds).filter(key=>/^[a-z][a-z0-9_]{0,63}$/.test(key));
+  return validateConfig(value,dimensions.concat(pending.map(key=>({key}))));
+}
 let config = structuredClone(defaults),
   language = initialLanguage,
   seed = $("seed").value,
@@ -73,7 +80,7 @@ function persistPreferences(){
 function currentPreferences(){
   return {seed,dimension,markerMode:view.markerMode,x:view.x,z:view.z,level:view.level,
     ...(importedConfig && {importedConfig:true}),
-    filtered:[...view.filtered],biomeSelection:view.biomeSelection,
+    filtered:[...view.filtered],biomeSelection:view.biomeSelection.toJSON(),
     resourceFilter:{id:'',minY:0,maxY:255,...view.resourceFilter},
     flags:Object.fromEntries(['showBiomes','showStructures','grid','inertia','smooth'].map(k=>[k,view[k]])),config};
 }
@@ -648,10 +655,10 @@ $("retry-map").onclick = async () => {
   $("retry-map").disabled=true;
   try {
     const {descriptors,errors}=await retryPacks();
-    let sourceChanged = false;
+    let restored;
     if(descriptors){
-      const resumeSaved=JSON.stringify(currentPreferences())===viewBeforeRegistryRetry;
-      const restored=installWorld(descriptors,installedConfig(),resumeSaved);
+      restored=installWorld(descriptors,installedConfig(),viewBeforeRegistryRetry);
+      clearTimeout(resourceFilterChanged.timer);
       if(restored){
         $('seed').value=seed;
         loadWorld({config,dimension});
@@ -661,14 +668,16 @@ $("retry-map").onclick = async () => {
         viewportScan.invalidate();
         regionWorldRevision=++worldRevision;
         workerClient.reset();
-        sourceChanged = true;
       }
-      if(!resumeSaved || restored?.migrated || startupGenerator)persistPreferences();
       syncOverworldControls();applyLanguage();
+      persistPreferences();
     }
     if(errors.length)toast(errors.map(e=>e.id+': '+e.error).join('\n'));
-    view.retryFailedTiles({sourceChanged});
-    refreshStructures(view.bounds());
+    // loadWorld already reset the tile queue and scheduled the restored view.
+    if(!restored) {
+      view.retryFailedTiles({sourceChanged:!!descriptors});
+      refreshStructures(view.bounds());
+    }
   }catch(error){toast(error.message);}finally{$("retry-map").disabled=false;}
 };
 $("detail-close").onclick = () => {
@@ -699,7 +708,6 @@ $("language").onclick = () => {
 $("config-download").onclick = () =>
   download("gtnh-environment.json", JSON.stringify(config, null, 2));
 const mapExportJob = bindMapExports({$, view, viewportScan, getWorld, getLanguage:()=>language, request, toast});
-let registryFailed=false;
 async function retryPacks() {
   const descriptors=registryFailed?await readRegistry():null;
   // Keep recovery available if a world change interrupts the worker retry.
@@ -757,7 +765,7 @@ for(;;) {
   }
   settings=await next;
 }
-function restoreInstalledView(packs,installedConfig,restore) {
+function readInstalledView(packs,installedConfig) {
   tileStorage = installedPacks.length===packs.length && tileStorageForInstallation({
     directory:new URL('./',import.meta.url).pathname,build:settings.build,packs,
     palette:biomeRegistry.indices.map(b=>b.key),
@@ -765,27 +773,37 @@ function restoreInstalledView(packs,installedConfig,restore) {
   const store=viewPreferenceStore({directory:new URL('./',document.baseURI).pathname,build:settings.build,
     packs,config:installedConfig,previousGenerator:settings.environment?.overworldGenerator});
   preferencesKey=store.key;
-  if(!restore)return null;
   try{
-    const restored=store.read(localStorage,dimensions.map(d=>d.key),validateWorldConfig);
-    if(!restored)return null;
-    const p=restored.value;
-    importedConfig=p.importedConfig===true;
-    seed=p.seed;dimension=p.dimension;config=p.config;view.markerMode=p.markerMode;
-    view.restorePosition(p);
-    view.filtered=restoreStructureFilters(p.filtered);view.resourceFilter=p.resourceFilter;Object.assign(view,p.flags,pendingFlags);
-    view.biomeSelection=new BiomeSelection(p.biomeSelection);
-    for(const [id,key] of [['show-biomes','showBiomes'],['show-structures','showStructures'],['show-grid','grid'],['inertia','inertia'],['smooth','smooth']])$(id).checked=view[key];
-    for(const [id,key] of [['resource-search','text'],['minimum-fluid','minimum'],['ore-min-y','minY'],['ore-max-y','maxY']])$(id).value=p.resourceFilter[key];
-    return restored;
+    return store.read(localStorage,dimensions.map(d=>d.key),validateWorldConfig);
   }catch{return null;}
 }
-function installWorld(packs,installed,restore=true) {
+function applySavedView(p) {
+  importedConfig=p.importedConfig===true;
+  seed=p.seed;dimension=p.dimension;config=p.config;view.markerMode=p.markerMode;
+  view.restorePosition(p);
+  view.velocity={x:0,z:0};
+  view.filtered=restoreStructureFilters(p.filtered);
+  themeUI?.resetResourceScope();
+  view.resourceFilter=p.resourceFilter;
+  Object.assign(view,p.flags);
+  view.biomeSelection=new BiomeSelection(p.biomeSelection);
+  for(const [id,key] of [['show-biomes','showBiomes'],['show-structures','showStructures'],['show-grid','grid'],['inertia','inertia'],['smooth','smooth']])$(id).checked=view[key];
+  for(const [id,key] of [['resource-search','text'],['minimum-fluid','minimum'],['ore-min-y','minY'],['ore-max-y','maxY']])$(id).value=p.resourceFilter[key];
+}
+function installWorld(packs,installed,beforeRetry) {
   // Legacy sites without environment.json use the original defaults for preference identity.
-  const restored=packs && restoreInstalledView(packs,installed,restore);
-  if(!restore)config=validateWorldConfig({...config,dimensionIds:{...installed.dimensionIds,...config.dimensionIds}});
-  else if(!restored)config=installed===defaults ? validateWorldConfig(defaults) : installed;
-  if(restore && startupGenerator)config={...config,overworldGenerator:startupGenerator};
+  const restored=packs && readInstalledView(packs,installed);
+  if(beforeRetry && (!restored || importedConfig))
+    config=validateWorldConfig({...config,dimensionIds:{...installed.dimensionIds,...config.dimensionIds}});
+  if(restored) {
+    const p=restored.value;
+    Object.assign(p.flags,pendingFlags);
+    if(startupGenerator)p.config.overworldGenerator=startupGenerator;
+    applySavedView(beforeRetry ? recoverRegistryView(p,beforeRetry,currentPreferences()) : p);
+  } else if(!beforeRetry) {
+    config=installed===defaults ? validateWorldConfig(defaults) : installed;
+    if(startupGenerator)config={...config,overworldGenerator:startupGenerator};
+  }
   syncTileStore();
   dimensions=withOverworldGenerator(dimensions,installedPacks,config.overworldGenerator);
   view.setBiomeColors(config.biomeColors);
@@ -814,9 +832,7 @@ applyLanguage();
 view.setWorld(seed, dimension);
 view.setSuspended(false);
 preferencesReady=true;
-// If the user changes the active view during a registry outage, keep those
-// edits when retrying. Otherwise restore the identified environment normally.
-const viewBeforeRegistryRetry=registryFailed?JSON.stringify(currentPreferences()):null;
+const viewBeforeRegistryRetry=registryFailed ? currentPreferences() : null;
 if (startupGenerator || restoredView?.migrated || Object.keys(pendingFlags).length) persistPreferences();
 observePageLifecycle({
   suspend:()=>{workerClient.setPaused(true);view.setSuspended(true);persistPreferences();},
