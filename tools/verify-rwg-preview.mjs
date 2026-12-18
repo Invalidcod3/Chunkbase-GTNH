@@ -5,7 +5,16 @@ const {biomeRegistry}=await import(new URL("engine/catalog.js",base));
 const registry=JSON.parse(await readFile(new URL("packs/registry.json",base),"utf8"));
 for(const b of registry.packs[0].biomes)biomeRegistry.register(b);
 const originalFetch=globalThis.fetch;
-globalThis.fetch=async url=>{assert.ok(['surface-profile.json','spawn-profile.json'].some(name=>url.href===new URL('packs/rwg/'+name,base).href));return {ok:true,json:async()=>JSON.parse(await readFile(url,'utf8'))};};
+const village=new URL('data/village-profile.json',base);
+const profiles=new Set([village.href,new URL('packs/rwg/surface-profile.json',base).href,
+  new URL('packs/rwg/spawn-profile.json',base).href]);
+globalThis.fetch=async url=>{
+  assert.ok(profiles.has(url.href),'Unexpected RWG profile request: '+url.href);
+  const text=await readFile(url,'utf8');
+  if(url.href===village.href)
+    assert.equal(text,await readFile(new URL('../dist/data/village-profile.json',import.meta.url),'utf8'),'preview village rules differ from dist');
+  return {ok:true,json:async()=>JSON.parse(text)};
+};
 let provider;
 try{({provider}=await import(new URL("packs/rwg/provider.js",base)));}finally{globalThis.fetch=originalFetch;}
 const actual=await provider.sampleBiomes({seed:"9007199254740993",dimension:"overworld",x:-35,z:-17,width:32,height:32,step:4});
