@@ -9,6 +9,18 @@ import {fileURLToPath} from 'node:url';
 const root=new URL('../',import.meta.url),preview=new URL('private-packs/rwg-local-preview/',root);
 const output=new URL('.test-work/cpu-profile-2026-09-15/',root);
 const json=async path=>JSON.parse(await readFile(new URL(path,preview),'utf8'));
+// Hash.update accepts a typed view and respects its byteOffset and byteLength.
+const sampleHash=data=>createHash('sha256').update(ArrayBuffer.isView(data)?data:JSON.stringify(data)).digest('hex');
+function verifyRepeat(row,baseline,data,iteration) {
+  if(data.length===row.count && sampleHash(data)===row.hash)return;
+  const {config,...query}=row.query;
+  let index=0;
+  while(index<Math.min(row.count,data.length) &&
+      JSON.stringify(baseline[index])===JSON.stringify(data[index]))index++;
+  throw Error('Cached result changed for '+id+' repeat '+iteration+' '+JSON.stringify(query)+
+    ', length '+row.count+' → '+data.length+', first difference at index '+index+
+    ': '+JSON.stringify(baseline[index])+' → '+JSON.stringify(data[index]));
+}
 const cases={
   'overworld-4':{dimension:'overworld',step:4},'overworld-16':{dimension:'overworld',step:16},
   'twilight-4':{dimension:'twilight',step:4},'twilight-16':{dimension:'twilight',step:16},
@@ -46,7 +58,7 @@ if(!id) {
   const session=new Session();session.connect();
   const post=(method,params={})=>new Promise((resolve,reject)=>session.post(method,params,(error,value)=>error?reject(error):resolve(value)));
   const rows=[];
-  let wallMs,cpuUsage,profile;
+  let wallMs,cpuUsage,profile,baseline;
   try {
     await post('Profiler.enable');
     await post('Profiler.setSamplingInterval',{interval:1000});
@@ -54,7 +66,9 @@ if(!id) {
     await post('Profiler.start');
     for(let i=0;i<48&&(i<3||performance.now()-started<2500);i++) {
       const query=makeQuery(i),t=performance.now(),data=await provider[action](query);
-      rows.push({query,ms:performance.now()-t,count:data.length,hash:createHash('sha256').update(data instanceof Uint16Array?new Uint8Array(data.buffer):JSON.stringify(data)).digest('hex')});
+      rows.push({query,ms:performance.now()-t,count:data.length,hash:sampleHash(data)});
+      // A provider may reuse the same buffer or mutate cached structures.
+      baseline=data instanceof Uint16Array?data.slice():structuredClone(data);
     }
     wallMs=performance.now()-started;
     cpuUsage=process.cpuUsage(cpu);
@@ -67,7 +81,7 @@ if(!id) {
   for(let i=0;i<20;i++) {
     const t=performance.now(),data=await provider[action](makeQuery(rows.length-1));
     repeat.push(performance.now()-t);
-    if(data.length!==rows.at(-1).count)throw Error('Cached result length changed');
+    verifyRepeat(rows.at(-1),baseline,data,i+1);
   }
   const hashes={};
   for(const path of ['engine/rwg-provider.js','engine/twilight-provider.js','engine/extra-provider.js','engine/dungeons.js','packs/rwg/selection.js','packs/twilight/selection.js','packs/extra/selection.js']) {
