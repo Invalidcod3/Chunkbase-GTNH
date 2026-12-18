@@ -202,9 +202,12 @@ export function createThemeUI({view, getState, onResourceChange, onResourceIcons
     finishEdit();view.goto(target.x,target.z);$(`coordinate-${axis}`).focus();
   },true);
   function setExcluded(values) {
-    view.resourceFilter.excludedIds=[...values]; view.resourceFilter.id='';$('resource-type').value='';
-    exclusions.set(scope,[...values]);
-    refreshResourceChecks();onResourceChange();
+    const ids=[...values];
+    if(onResourceChange(ids)){
+      $('resource-type').value='';
+      exclusions.set(scope,ids);
+    }
+    refreshResourceChecks();
   }
   function options() {
     const state=getState();return state.dimensions.find(d=>d.key===state.dimension)?.resourceOptions?.[view.markerMode] || [];

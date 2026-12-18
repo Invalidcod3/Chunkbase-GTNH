@@ -15,8 +15,8 @@ async function until(check,description) {
 async function openMap() {
   const current=await (await fetch('/release-phase',{cache:'no-store'})).text();
   const frame=document.createElement('iframe');
-  frame.width='900';
-  frame.height='620';
+  frame.width='1120';
+  frame.height='720';
   frame.src='/';
   document.body.replaceChildren(frame);
   const el=id=>frame.contentDocument?.getElementById(id);
@@ -24,7 +24,11 @@ async function openMap() {
   const url=frame.contentDocument.querySelector('script[src$="/app.js"]').src;
   if (!url.endsWith('/r/'+current+'/app.js')) throw Error('Wrong application entry: '+url);
   for (const dialog of frame.contentDocument.querySelectorAll('dialog[open]')) dialog.close();
-  return {frame,el};
+  function select(id,value) {
+    el(id).value=value;
+    dispatch(el(id),'change');
+  }
+  return {frame,el,select};
 }
 
 async function saveSeed({el},seed) {
@@ -34,11 +38,7 @@ async function saveSeed({el},seed) {
   if (views().length!==1) throw Error('Release switch created another view key');
 }
 
-async function verifyNetherVein({el}) {
-  function select(id,value) {
-    el(id).value=value;
-    dispatch(el(id),'change');
-  }
+async function verifyNetherVein({el,select}) {
   select('dimension','nether');
   select('marker-mode','ORES');
   await until(()=>parseInt(el('count').textContent)>0 && /矿脉|ore candidates/.test(el('count').textContent),'Nether ores');
@@ -63,6 +63,18 @@ async function verifyNetherVein({el}) {
   await until(()=>saved()?.dimension==='overworld' && saved()?.markerMode==='STRUCTURE','restoring the Overworld');
 }
 
+async function endOres({el},terrain,ores) {
+  if(el('overworld-generator').value!==terrain || el('ore-generator').value!==ores ||
+      el('dimension').value!=='end' || el('marker-mode').value!=='ORES')
+    throw Error('Lost the selected End ore algorithm '+terrain+' / '+ores);
+  await until(()=>saved()?.dimension==='end' && saved().markerMode==='ORES' &&
+    saved().config.oreGenerator===ores && saved().config.overworldGenerator===terrain &&
+    el('progress').hidden && parseInt(el('count').textContent)>0 &&
+    /矿脉|ore candidates/.test(el('count').textContent),'complete End ore scan for '+terrain+' / '+ores);
+  const {seed,x,z,level}=saved();
+  return JSON.stringify([seed,x,z,level,el('count').textContent]);
+}
+
 async function check() {
   localStorage.setItem('amidst-map-disk-cache-v1','off');
   localStorage.setItem('amidst-compute-parallelism-v1','2');
@@ -74,23 +86,40 @@ async function check() {
   await verifyNetherVein(original);
   original.frame.remove();
 
-  const newer=await openMap();
+  let newer=await openMap();
   if (newer.el('seed').value!==firstSeed || views()[0]!==key) throw Error('Lost the saved seed on upgrade');
   await saveSeed(newer,secondSeed);
   newer.el('settings-open').click();
   if (![...newer.el('seed-history').options].some(o=>o.text.startsWith(firstSeed+' · ')))
     throw Error('Missing previous seed history');
   newer.el('settings-dialog').close();
-  await advance();
-  const input=newer.el('biome-search');
-  input.value='ic2 rubber';
-  dispatch(input,'focus');
-  dispatch(input,'input');
-  await until(()=>/Rubber tree/i.test(newer.el('biome-suggestions').textContent),'plant search after rollback');
-  newer.frame.remove();
-
-  const restored=await openMap();
-  if (restored.el('seed').value!==secondSeed || views()[0]!==key) throw Error('Lost the saved seed on rollback');
+  const counts=new Map();
+  for(const [terrain,ores] of [['rwg2-smooth-291','gt-2.8.4'],['rwg-alpha','gt-2.9'],['rwg2-smooth-291','gt-2.9']]) {
+    newer.select('overworld-generator',terrain);
+    newer.select('ore-generator',ores);
+    newer.select('dimension','end');
+    newer.select('marker-mode','ORES');
+    const before=await endOres(newer,terrain,ores);
+    const count=newer.el('count').textContent;
+    if(counts.has(ores) && counts.get(ores)!==count)throw Error('Terrain changed the End result for '+ores);
+    counts.set(ores,count);
+    await advance();
+    const input=newer.el('biome-search');
+    input.value='ic2 rubber';
+    dispatch(input,'focus');
+    dispatch(input,'input');
+    await until(()=>/Rubber tree/i.test(newer.el('biome-suggestions').textContent),'plant search after rollback');
+    newer.frame.remove();
+    const restored=await openMap();
+    if (restored.el('seed').value!==secondSeed || views()[0]!==key) throw Error('Lost the saved seed on rollback');
+    // Let the older page normalize and write its own configuration on exit.
+    restored.frame.remove();
+    await advance();
+    newer=await openMap();
+    if (await endOres(newer,terrain,ores)!==before || views().length!==1 || views()[0]!==key)
+      throw Error('Re-upgrade changed the saved view or predicted ore count');
+  }
+  if(new Set(counts.values()).size!==2)throw Error('The selected world did not distinguish the two ore versions');
 }
 
 const report=body=>fetch('/release-result',{method:'POST',body});

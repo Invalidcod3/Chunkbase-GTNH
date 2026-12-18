@@ -1,7 +1,9 @@
 import {parseSeed} from './engine/random.js';
 import {defaults,validateConfig} from './engine/config.js';
+import {oreGenerator,oreGenerators,overworldGenerators} from './engine/overworld.js';
 import {modDefaults} from './engine/mod-structures.js';
 import {restoreStructureFilters} from './structure-filters.js';
+import {limitResourceText,resourceRangeError} from './resource-filter.js';
 import {MAP_CENTER_LIMIT, MIN_ZOOM_LEVEL, MAX_ZOOM_LEVEL} from './map-viewport.js';
 const legacyPrefix='amidst-view-v1:';
 // The archived public packages and the rebuilt standard runtime have identical
@@ -23,6 +25,13 @@ const previewCapture='3b35e9964f3df86dfbb7bf5068e85a40f13485ce485d0155523bc3b6ff
 function standardRelease(build) {
   return build?.type==='calibrated-static' && (build.viewProfileId===undefined
     ? standardReleaseCaptures.includes(build.environmentId) : build.viewProfileId===standardViewProfile);
+}
+function standardPreview(build) {
+  return build?.type==='private-calibrated' && (build.viewProfileId===undefined
+    ? build.environmentId===previewCapture : build.viewProfileId===standardViewProfile);
+}
+function withoutSelectors({overworldGenerator,oreGenerator,oreTerrainCheck,...world}) {
+  return world;
 }
 
 // Fetch the two parts of the installation identity together. A 404 can mean an
@@ -50,7 +59,7 @@ export async function readInstallationSettings({timeoutMs=10000}={}) {
       }
       // The stock payload always lists every mod setting. Treat a partial object
       // as a broken download, not as an instruction to turn off missing layers.
-      if(standardRelease(build) &&
+      if((standardRelease(build)||standardPreview(build)) &&
           Object.keys(modDefaults).some(key=>!Object.hasOwn(environment?.modStructures??{},key)))return {error:'invalid'};
     }
     // A failed registry request can leave some of these dimensions unknown
@@ -76,12 +85,17 @@ export function viewPreferenceStore({directory,build,packs,config,previousGenera
   const environmentId=build?.schemaVersion===1 && typeof build.environmentId==='string' && build.environmentId;
   const native=build?.schemaVersion===1 && build.type==='native-static';
   const standard=environmentId && standardRelease(build);
-  const preview=build?.type==='private-calibrated' && build.viewProfileId===standardViewProfile;
+  const preview=environmentId && standardPreview(build);
   const compatible=standard ? standardReleaseCaptures : preview ? [previewCapture] : [];
   const captures=[...new Set([...compatible,environmentId])];
+  const customProfile=environmentId && !standard && !preview && build.viewProfileId;
   // Without a build identity a custom deployment can only be matched exactly.
   const scope=environmentId?[build.type,captures[0]]:native?['native']:['custom',registry,config];
+  // The calibration ID covers the engine but not every world setting.
+  if(customProfile)scope.push(customProfile);
   const key='amidst-view-v2:'+JSON.stringify([directory,...scope]);
+  const preProfile=(standard||preview) && build.viewProfileId && !compatible.includes(environmentId)
+    ? 'amidst-view-v2:'+JSON.stringify([directory,build.type,environmentId]) : null;
   const {oreGenerator,...preOreConfig}=config;
   const aliases=[exact,legacyKey(registry,preOreConfig)];
   if (!environmentId && !native) aliases.unshift('amidst-view-v2:'+JSON.stringify([directory,'custom',registry,preOreConfig]));
@@ -114,32 +128,40 @@ export function viewPreferenceStore({directory,build,packs,config,previousGenera
     }catch{return false;}
   }
   return {key,read(storage,dimensions,validateWorldConfig=validateConfig) {
-    const read=entry=>readPreferences(storage,entry,dimensions,config,validateWorldConfig);
-    const current=read(key);
-    // v0.3.1 saved built-in defaults under the public installation key on a
-    // failed fetch. Compare normalized configs allowing for editable settings.
-    // Never infer missing switches for a custom world.
-    if(standard && current && !current.importedConfig && !current.config.modStructures && config.modStructures) {
+    const read=entry=>readStoredView(storage,entry,dimensions,config,validateWorldConfig);
+    const stored=read(key), current=stored?.value;
+    // A failed fetch could save the built-ins, while a partial response
+    // kept installed IDs and colors but omitted the entire mod section.
+    if((standard||preview) && current && !current.importedConfig && !current.config.modStructures && config.modStructures) {
       const {oreTerrainCheck,...saved}=current.config;
-      const fallback=validateWorldConfig({...defaults,overworldGenerator:saved.overworldGenerator,oreGenerator:saved.oreGenerator});
-      if(JSON.stringify(saved)===JSON.stringify(fallback)) {
-        current.config={...config,...current.config};
+      const choices={overworldGenerator:saved.overworldGenerator,oreGenerator:saved.oreGenerator};
+      const {modStructures,...partial}=config;
+      if([defaults,partial].some(base=>JSON.stringify(saved)===JSON.stringify(validateWorldConfig({...base,...choices})))) {
+        current.config={...config,...choices};
+        if(oreTerrainCheck!==undefined)current.config.oreTerrainCheck=oreTerrainCheck;
         return {value:current,migrated:true};
       }
     }
-    if(current)return {value:current,migrated:false};
+    if(current)return stored;
+    // Some intermediate standard builds used the current capture ID before
+    // profiles existed. Do not claim an imported, incomplete or unrelated
+    // installation just because it happens to have the same calibration ID.
+    if(preProfile && storage.getItem(key)===null){
+      const value=readStoredView(storage,preProfile,dimensions,config,validateWorldConfig,true)?.value;
+      if(value)return {value,migrated:true,historyFrom:preProfile};
+    }
     for(const alias of aliases){
-      const value=read(alias);
+      const value=read(alias)?.value;
       if(value)return {value,migrated:true};
     }
-    if(!environmentId&&!native)return null;
+    if(customProfile || (!environmentId&&!native))return null;
     // Old records carry neither a timestamp nor a deployment path. If several
     // valid configurations match, localStorage enumeration cannot rank them.
     let match=null;
     for(let i=0;i<storage.length;i++){
       const candidate=storage.key(i);
       if(!candidate||!matchesLegacyRegistry(candidate))continue;
-      const value=read(candidate);
+      const value=read(candidate)?.value;
       if(!value)continue;
       if(match)return null;
       match={value,migrated:true};
@@ -148,9 +170,9 @@ export function viewPreferenceStore({directory,build,packs,config,previousGenera
   }};
 }
 
-// During a registry outage the native view has no storage key. On recovery the
-// saved view may even come from another tab. Only replay edits made here.
-export function recoverRegistryView(saved, before, current) {
+// Both registry recovery and a background tab can encounter a newer saved
+// world. Only replay edits made on this page since its last clean snapshot.
+export function mergeViewEdits(saved, before, current) {
   const result={...saved, flags:{...saved.flags}, config:{...saved.config}, resourceFilter:{...saved.resourceFilter}};
   const copyEdits=(target,initial,active,keys)=>{
     for (const key of keys) if (initial[key]!==active[key]) target[key]=active[key];
@@ -162,12 +184,14 @@ export function recoverRegistryView(saved, before, current) {
     const {x,z,level}=current;
     Object.assign(result,{x,z,level});
   }
-  if (current.importedConfig) {
+  if (current.importedConfig && (!before.importedConfig || JSON.stringify(before.config)!==JSON.stringify(current.config))) {
     result.importedConfig=true;
     result.config=current.config;
   } else {
     copyEdits(result.config,before.config,current.config,
-      ['overworldGenerator','oreGenerator','oreTerrainCheck','chaosEnabled','chaosSeparation','biomeColors']);
+      ['overworldGenerator','oreGenerator','oreTerrainCheck','chaosEnabled','chaosSeparation']);
+    if(JSON.stringify(before.config.biomeColors)!==JSON.stringify(current.config.biomeColors))
+      result.config.biomeColors=current.config.biomeColors;
   }
   const filtered=restoreStructureFilters(saved.filtered);
   for (const kind of before.filtered) if (!current.filtered.includes(kind)) filtered.delete(kind);
@@ -189,14 +213,57 @@ export function recoverRegistryView(saved, before, current) {
   // no catalog from which to select IDs for a different scope.
   if (result.dimension!==saved.dimension || result.markerMode!==saved.markerMode)
     Object.assign(result.resourceFilter,{id:'',excludedIds:[]});
+  if (result.dimension===current.dimension && result.markerMode===current.markerMode &&
+      (initial.id!==active.id || JSON.stringify(initial.excludedIds)!==JSON.stringify(active.excludedIds)))
+    Object.assign(result.resourceFilter,{id:active.id,excludedIds:active.excludedIds??[]});
   return result;
 }
 
-export function readPreferences(storage,key,dimensions,installedConfig,validateWorldConfig=validateConfig){
+export {mergeViewEdits as recoverRegistryView};
+
+// v0.3.1 writes a normalized view without oreGenerator on pagehide. Keep at
+// most one override alongside each installation's active view. A history list
+// can contain both ore versions, so its newest entry is not a reliable backup.
+const oreChoiceKey=key=>'amidst-ore-choice-v1:'+key;
+function readOreChoice(storage,key,p) {
+  try {
+    const choice=JSON.parse(storage.getItem(oreChoiceKey(key)));
+    if(choice?.seed===p.seed && choice.dimension===p.dimension &&
+        choice.generator===p.config.overworldGenerator && oreGenerators.includes(choice.ores))return choice.ores;
+  } catch { /* Optional storage. A malformed override must not hide a view. */ }
+}
+function rememberOreChoice(storage,key,{seed,dimension,config}) {
+  const generator=config?.overworldGenerator, ores=config?.oreGenerator;
+  if(!key.startsWith('amidst-view-v2:') || !oreGenerators.includes(ores) || !overworldGenerators.includes(generator))return;
+  const backup=oreChoiceKey(key), previous=storage.getItem(backup);
+  if(ores===oreGenerator({overworldGenerator:generator})) {
+    if(previous!==null)storage.removeItem(backup);
+    return;
+  }
+  const record=JSON.stringify({seed,dimension,generator,ores});
+  if(previous!==record)storage.setItem(backup,record);
+}
+
+function readStoredView(storage,key,dimensions,installedConfig,validateWorldConfig=validateConfig,matchProfile=false){
   try{
     const p=JSON.parse(storage.getItem(key));if(p?.version!==1)return null;
+    if(matchProfile && (p.importedConfig || !installedConfig.modStructures ||
+        JSON.stringify(withoutSelectors(p.config))!==JSON.stringify(withoutSelectors(installedConfig))))return null;
     if(typeof p.seed==='number'&&!Number.isSafeInteger(p.seed))return null;
     p.seed=parseSeed(p.seed);
+    let migrated=false;
+    if(key.startsWith('amidst-view-v2:') && dimensions.includes(p.dimension) && p.config) {
+      const backup=readOreChoice(storage,key,p);
+      if(!Object.hasOwn(p.config,'oreGenerator')) {
+        if(backup)p.config.oreGenerator=backup;
+        migrated=true;
+      } else {
+        // Protect choices saved before the backup existed, even when the
+        // user upgrades and rolls back without editing the new page.
+        const inferred=oreGenerator({overworldGenerator:p.config.overworldGenerator});
+        migrated=(backup??inferred)!==p.config.oreGenerator;
+      }
+    }
     if(!dimensions.includes(p.dimension)){
       if(!installedConfig||!dimensions.includes('overworld')||typeof p.dimension!=='string'||
         !Object.hasOwn(p.config?.dimensionIds??{},p.dimension))return null;
@@ -211,12 +278,31 @@ export function readPreferences(storage,key,dimensions,installedConfig,validateW
     const b=p.biomeSelection;
     if(b!==undefined && (!b || typeof b.enabled!=='boolean' || typeof b.defaultSelected!=='boolean' || !Array.isArray(b.exceptions) || b.exceptions.length>65535 || b.exceptions.some(k=>typeof k!=='string'||k.length>256)))return null;
     if(f?.excludedIds!==undefined && (!Array.isArray(f.excludedIds)||f.excludedIds.length>4096||f.excludedIds.some(id=>typeof id!=='string'||id.length>256)))return null;
-    if(!f||typeof f.text!=='string'||f.text.length>512||typeof f.id!=='string'||f.id.length>256||![f.minimum,f.minY,f.maxY].every(Number.isInteger)||f.minimum<0||f.minimum>429496||f.minY<0||f.maxY>255||f.minY>f.maxY)return null;
+    if(!f||typeof f.text!=='string'||typeof f.id!=='string'||f.id.length>256||resourceRangeError(f))return null;
+    const text=limitResourceText(f.text);
+    if(text!==f.text){f.text=text;migrated=true;}
     // Keep saved generator and user settings, including imported dimension IDs.
     // Dimensions introduced after this view was saved use the installed IDs.
     if(installedConfig && p.config?.dimensionIds)
       p.config={...p.config,dimensionIds:{...installedConfig.dimensionIds,...p.config.dimensionIds}};
-    p.config=validateWorldConfig(p.config);return p;
+    p.config=validateWorldConfig(p.config);
+    return {value:p,migrated};
   }catch{return null;}
 }
-export function writePreferences(storage,key,p){try{storage.setItem(key,JSON.stringify({version:1,...p}));return true;}catch{return false;}}
+export function readPreferences(...args) {
+  return readStoredView(...args)?.value ?? null;
+}
+export function serializePreferences(p) {
+  const f=p.resourceFilter;
+  if(typeof f?.text==='string'){
+    const text=limitResourceText(f.text);
+    if(text!==f.text)p={...p,resourceFilter:{...f,text}};
+  }
+  return JSON.stringify({version:1,...p});
+}
+export function writePreferences(storage,key,p){
+  try {storage.setItem(key,serializePreferences(p));}
+  catch {return false;}
+  try {rememberOreChoice(storage,key,p);} catch { /* The main view is already safe. */ }
+  return true;
+}

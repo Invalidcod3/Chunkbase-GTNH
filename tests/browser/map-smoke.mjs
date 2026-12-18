@@ -404,6 +404,8 @@ async function checkHistoryAndDiskTiles() {
       }
       return setItem.call(this,key,value);
     };
+    // A clean settings open is read-only. Exercise a genuine edit under quota.
+    byId('show-grid').click();
     byId('settings-open').click();
     if (!blocked || select.disabled || ![...select.options].some(o=>o.text===option.text))
       throw Error('A failed history write hid previously saved views');

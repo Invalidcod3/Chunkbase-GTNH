@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {recoverRegistryView,viewPreferenceStore,writePreferences} from '../dist/preferences.js';
 import {validateConfig} from '../dist/engine/config.js';
-import {recentViews,rememberView} from '../dist/view-history.js';
+import {copyViewHistory,recentViews,rememberView} from '../dist/view-history.js';
+import {predictModStructures} from '../dist/engine/mod-structures.js';
 
 const build={schemaVersion:1,type:'calibrated-static',environmentId:'instance-A'};
 const packs=[{id:'local-rwg-calibrated',environmentId:'instance-A'},
@@ -18,7 +19,7 @@ const saved={seed:'-9223372036854775808',dimension:'end',markerMode:'ORES',x:-32
   config:validateConfig({...config,overworldGenerator:'rwg-alpha',chaosSeparation:19000})};
 function storage(){
   const entries=new Map();
-  return {getItem:k=>entries.get(k)??null,setItem:(k,v)=>entries.set(k,v),
+  return {getItem:k=>entries.get(k)??null,setItem:(k,v)=>entries.set(k,v),removeItem:k=>entries.delete(k),
     get length(){return entries.size;},key:i=>Array.from(entries.keys())[i]??null};
 }
 const v1=(providers,defaults)=>'amidst-view-v1:'+JSON.stringify(providers.map(p=>[p.id,p.environmentId||p.url]))+':'+JSON.stringify(defaults);
@@ -69,6 +70,26 @@ test('v2 survives reordered and added providers and new defaults, while isolatin
     assert.equal(other.read(s,dims),null);
 });
 
+test('long resource searches are bounded on save and repaired in place on read, preserving the entire view',()=>{
+  const s=storage(),store=setup();
+  for(const [text,expected] of [
+    ['a'.repeat(512),'a'.repeat(512)],['a'.repeat(513),'a'.repeat(512)],
+    ['字'.repeat(510)+'🪨x','字'.repeat(510)+'🪨'],['字'.repeat(511)+'🪨','字'.repeat(511)],
+  ]) {
+    const original={...saved,resourceFilter:{...saved.resourceFilter,text}};
+    const bounded={version:1,...saved,resourceFilter:{...saved.resourceFilter,text:expected}};
+    assert.equal(writePreferences(s,store.key,original),true);
+    assert.equal(original.resourceFilter.text,text);
+    assert.deepEqual(JSON.parse(s.getItem(store.key)),bounded);
+    s.setItem(store.key,JSON.stringify({version:1,...original}));
+    assert.deepEqual(store.read(s,dims),{value:bounded,migrated:text!==expected});
+  }
+  for(const resourceFilter of [{text:5},{minimum:-1},{minY:90},{maxY:256}]){
+    s.setItem(store.key,JSON.stringify({version:1,...saved,resourceFilter:{...saved.resourceFilter,...resourceFilter}}));
+    assert.equal(store.read(s,dims),null);
+  }
+});
+
 test('the exact legacy key wins, migration leaves v1 intact, and the next visit prefers v2',()=>{
   const s=storage(),store=setup();
   writePreferences(s,v1(packs.slice(0,-1),{...config,overworldGenerator:'rwg2-smooth'}),{...saved,seed:'7'});
@@ -79,6 +100,51 @@ test('the exact legacy key wins, migration leaves v1 intact, and the next visit 
   writePreferences(s,store.key,{...migrated.value,seed:'9007199254740993'});
   assert.equal(store.read(s,dims).value.seed,'9007199254740993');
   assert.equal(JSON.parse(s.getItem(v1(packs,config))).seed,saved.seed);
+});
+
+test('a pre-selector release cannot erase an explicit ore version for the same world',()=>{
+  for(const [overworldGenerator,chosen,inferred] of [
+    ['rwg2-smooth-291','gt-2.8.4','gt-2.9'],['rwg-alpha','gt-2.9','gt-2.8.4'],
+  ]){
+    const s=storage(), store=setup();
+    const user={...saved,config:{...saved.config,overworldGenerator,oreGenerator:chosen}};
+    writePreferences(s,store.key,user);
+    const preSelector=structuredClone(user);
+    delete preSelector.config.oreGenerator;
+    const rollback=(changes={},key=store.key)=>s.setItem(key,JSON.stringify({version:1,...preSelector,...changes}));
+    rollback({x:97});
+    const restored=store.read(s,dims);
+    assert.equal(restored.value.config.oreGenerator,chosen);
+    assert.equal(restored.value.x,97);
+    assert.equal(restored.migrated,true);
+    for(const changes of [{seed:'5'},{dimension:'overworld'}]){
+      rollback(changes);
+      assert.equal(store.read(s,dims).value.config.oreGenerator,inferred);
+    }
+    rollback({config:{...preSelector.config,overworldGenerator:'rwg2-smooth'}});
+    assert.equal(store.read(s,dims).value.config.oreGenerator,'gt-2.9');
+    for(const other of [setup({directory:'/other/'}),setup({build:{...build,environmentId:'B'}})]){
+      rollback({},other.key);
+      assert.equal(other.read(s,dims).value.config.oreGenerator,inferred);
+    }
+    const normal={...user,config:{...user.config,oreGenerator:inferred}};
+    rollback(normal);
+    assert.equal(store.read(s,dims).value.config.oreGenerator,inferred,'an explicit selector always wins');
+    writePreferences(s,store.key,normal);
+    rollback();
+    const reset=store.read(s,dims);
+    assert.equal(reset.value.config.oreGenerator,inferred,'reset clears the previous override');
+    assert.equal(reset.migrated,true,'a missing selector must also be written back for the default');
+    writePreferences(s,store.key,reset.value);
+    assert.equal(store.read(s,dims).migrated,false);
+    rollback(user);
+    const preBackup=store.read(s,dims);
+    assert.equal(preBackup.migrated,true,'protect existing non-default choices even on a read-only visit');
+    writePreferences(s,store.key,preBackup.value);
+    assert.equal(store.read(s,dims).migrated,false);
+    rollback();
+    assert.equal(store.read(s,dims).value.config.oreGenerator,chosen);
+  }
 });
 
 test('legacy discovery requires an identifiable environment and an unambiguous valid view',()=>{
@@ -148,6 +214,64 @@ test('a code-only recalibration keeps the released and local histories under the
   }
 });
 
+test('different calibrated profiles never share an active view, history, ore backup or a fuzzy v1 alias',()=>{
+  for(const type of ['calibrated-static','private-calibrated']) {
+    const s=storage(),variant=(meteoriteDistance,letter)=>{
+      const world=validateConfig({schemaVersion:2,modStructures:{meteoritesEnabled:true,meteoriteDistance}});
+      const store=setup({build:{...build,type,viewProfileId:letter.repeat(64)},config:world});
+      return {world,store};
+    };
+    const a=variant(701,'a'), b=variant(901,'b');
+    const view={...nativeView,seed:'9007199254740993',config:{...a.world,oreGenerator:'gt-2.8.4'}};
+    writePreferences(s,a.store.key,view);
+    rememberView(s,a.store.key,view);
+    writePreferences(s,v1(packs,a.world),view);
+    assert.notEqual(a.store.key,b.store.key);
+    assert.equal(a.store.read(s,dims).value.config.oreGenerator,'gt-2.8.4');
+    assert.equal(b.store.read(s,dims),null);
+    assert.deepEqual(recentViews(s,b.store.key),[]);
+    const count=config=>predictModStructures({seed:view.seed,dimension:view.dimension,config,
+      bounds:{minX:-660,minZ:-1440,maxX:4460,maxZ:1440}}).filter(p=>p.kind==='AE2_METEORITE').length;
+    assert.deepEqual([count(a.world),count(b.world)],[29,17]);
+    const old=setup({build:{...build,type},config:a.world});
+    writePreferences(s,old.key,view);
+    assert.equal(b.store.read(s,dims),null,'an unmarked record with other settings is not an alias');
+    writePreferences(s,b.store.key,{...view,config:b.world});
+    assert.equal(b.store.read(s,dims).value.config.modStructures.meteoriteDistance,901);
+    assert.equal(a.store.read(s,dims).value.config.modStructures.meteoriteDistance,701);
+  }
+});
+
+test('a matching pre-profile standard installation migrates its own view and history only into empty storage',()=>{
+  const environmentId='0a6120a6ec5e82c2d339b71b81cb30ef3204fce83c708db07ce6d7e94907e534';
+  const viewProfileId='f0b0327e3bb4f869ea11a8d0d2b46c4001bdaf7e121b7879dc153d5658dd3c02';
+  const installed=validateConfig({schemaVersion:2,modStructures:{meteoritesEnabled:true,meteoriteDistance:707}});
+  for(const type of ['private-calibrated','calibrated-static']){
+    const s=storage(),info={...build,type,environmentId};
+    const old=setup({build:info,config:installed}),next=setup({build:{...info,viewProfileId},config:installed});
+    const view={...saved,config:{...installed,overworldGenerator:'rwg-alpha',oreGenerator:'gt-2.9'}};
+    const wrong={...installed,modStructures:{...installed.modStructures,meteoriteDistance:901}};
+    for(const changes of [{importedConfig:true},{config:wrong},{config:{...installed,dimensionIds:{moon:99}}}]){
+      writePreferences(s,old.key,{...view,...changes});
+      assert.equal(next.read(s,dims),null);
+    }
+    writePreferences(s,old.key,view);
+    rememberView(s,old.key,{...view,seed:'1'});
+    rememberView(s,old.key,view);
+    const result=next.read(s,dims);
+    assert.deepEqual(result,{value:{version:1,...view},migrated:true,historyFrom:old.key});
+    assert.equal(s.getItem(next.key),null);
+    copyViewHistory(s,result.historyFrom,next.key);
+    assert.deepEqual(recentViews(s,next.key),recentViews(s,old.key));
+    rememberView(s,old.key,{...view,seed:'5'});
+    copyViewHistory(s,old.key,next.key);
+    assert.deepEqual(recentViews(s,next.key).map(e=>e.seed),[view.seed,'1']);
+    writePreferences(s,next.key,{...view,seed:'6'});
+    assert.equal(next.read(s,dims).value.seed,'6');
+    assert.equal(old.read(s,dims).value.seed,view.seed);
+  }
+});
+
 test('retiring a previously registered dimension preserves the view and uses installed IDs for newly available dimensions',()=>{
   const s=storage(),store=setup({config:{...config,dimensionIds:{...config.dimensionIds,moon:77}}});
   const dimensionIds={...config.dimensionIds,retired:951};
@@ -158,6 +282,27 @@ test('retiring a previously registered dimension preserves the view and uses ins
   assert.equal(value.seed,saved.seed);
   assert.equal(value.config.dimensionIds.moon,77);
   assert.deepEqual(value.resourceFilter,saved.resourceFilter);
+});
+
+test('a stock preview or release repairs a missing mod section only when the remaining settings are identifiable',()=>{
+  const installed=validateConfig({schemaVersion:2,dimensionIds:{moon:28},biomeColors:{'minecraft:plains':'#123456'},
+    modStructures:{lootGamesEnabled:true,meteoritesEnabled:true,slimeOverworldEnabled:true}});
+  const {modStructures,...partial}=installed;
+  for(const type of ['private-calibrated','calibrated-static']){
+    const info={...build,type,viewProfileId:'f0b0327e3bb4f869ea11a8d0d2b46c4001bdaf7e121b7879dc153d5658dd3c02'};
+    const s=storage(),store=setup({build:info,config:installed});
+    const choice={overworldGenerator:'rwg-alpha',oreGenerator:'gt-2.9',oreTerrainCheck:false};
+    for(const missing of [partial,config]){
+      const value={...saved,config:{...missing,...choice}};
+      writePreferences(s,store.key,value);
+      assert.deepEqual(store.read(s,dims),{value:{version:1,...value,config:{...installed,...choice}},migrated:true});
+      writePreferences(s,store.key,{...value,importedConfig:true});
+      assert.deepEqual(store.read(s,dims),{value:{version:1,...value,importedConfig:true},migrated:false});
+    }
+    const custom=setup({build:{...info,viewProfileId:'b'.repeat(64)},config:installed});
+    writePreferences(s,custom.key,{...saved,config:partial});
+    assert.equal(custom.read(s,dims).value.config.modStructures,undefined);
+  }
 });
 
 test('only the known public fallback recovers missing environment fields, keeping the chosen view',()=>{

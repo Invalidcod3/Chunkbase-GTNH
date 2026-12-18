@@ -10,6 +10,7 @@ const mines = webgpu && await readFile(new URL('../tests/fixtures/mineshaft-star
 const script = await readFile(new URL('../tests/browser/map-smoke.mjs', import.meta.url));
 const notices = await readFile(new URL('../tests/browser/startup-notices.mjs', import.meta.url));
 const recovery = await readFile(new URL('../tests/browser/startup-recovery.mjs', import.meta.url));
+const filters = await readFile(new URL('../tests/browser/resource-filters.mjs', import.meta.url));
 const fluidFrame = await readFile(new URL('../tests/browser/fluid-frame.mjs', import.meta.url));
 const catalogs = await readFile(new URL('../tests/browser/optional-catalogs.mjs', import.meta.url));
 const rasterBudget = await readFile(new URL('../tests/browser/raster-budget-worker.mjs', import.meta.url));
@@ -26,7 +27,11 @@ packs[0].biomes = [
   {key:'fixture:moon',zh:'校准月球',en:'Calibrated Moon',color:'#45ae82'},
   {key:'fixture:bamboo',zh:'竹林',en:'Bamboo Forest',color:'#4dbb56',tags:['FOREST']},
 ];
-packs[0].dimensions[0].resourceOptions={ORES:[{id:'ore.mix.iron',name:'Iron'}]};
+packs[0].dimensions[0].resourceModes.push('FLUID');
+packs[0].dimensions[0].resourceOptions={
+  ORES:[{id:'ore.mix.iron',name:'Iron'},{id:'ore.mix.copper',name:'Copper'}],
+  FLUID:[{id:'oil',name:'Oil'},{id:'gas',name:'Gas'}],
+};
 const releasePlants=Promise.withResolvers(),releaseMinerals=Promise.withResolvers();
 let failFirstPlants=true;
 let failNextRegistry = false;
@@ -51,6 +56,8 @@ server.on('request', (req, res) => {
     res.end(notices);
   } else if (req.url === '/startup-recovery.mjs') {
     res.writeHead(200,{'Content-Type':'text/javascript'}).end(recovery);
+  } else if (req.url === '/resource-filters.mjs') {
+    res.writeHead(200,{'Content-Type':'text/javascript'}).end(filters);
   } else if (req.url === '/fluid-frame.mjs') {
     res.writeHead(200,{'Content-Type':'text/javascript'}).end(fluidFrame);
   } else if (req.url === '/optional-catalogs.mjs') {

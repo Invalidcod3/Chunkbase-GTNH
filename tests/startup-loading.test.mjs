@@ -37,7 +37,13 @@ test('only legacy deployments may omit environment settings, and a failed reques
   assert.deepEqual(await read({...build,environmentId:'c0feb8185eada0652d0bbc0bcb2078ad40a2d115c01cbc722c447db23e1e5510'},
     environment),{error:'invalid'});
   const profile='f0b0327e3bb4f869ea11a8d0d2b46c4001bdaf7e121b7879dc153d5658dd3c02';
-  assert.deepEqual(await read({...build,viewProfileId:profile},environment),{error:'invalid'});
+  const full=JSON.parse(await readFile(new URL('../dist/environment.json',import.meta.url)));
+  for(const stock of [{...build,viewProfileId:profile},{...build,type:'private-calibrated',viewProfileId:profile},
+    {...build,type:'private-calibrated',environmentId:'3b35e9964f3df86dfbb7bf5068e85a40f13485ce485d0155523bc3b6ffef9bb9'}]){
+    assert.deepEqual(await read(stock,{schemaVersion:2}),{error:'invalid'});
+    assert.deepEqual(await read(stock,environment),{error:'invalid'});
+    assert.deepEqual(await read(stock,full),{build:stock,environment:full});
+  }
   for(const viewProfileId of [null,[profile],'','wrong'])
     assert.deepEqual(await read({...build,viewProfileId},environment),{error:'invalid'});
   const custom={...build,viewProfileId:'a'.repeat(64)};

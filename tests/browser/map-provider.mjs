@@ -25,6 +25,17 @@ provider.predictStructures = q => {
     && entrance.x>=b.minX && entrance.x<b.maxX && entrance.z>=b.minZ && entrance.z<b.maxZ ? [entrance] : [];
 };
 provider.predictResources = async (query, {getBiomeProvider,onTerrainFallback}) => {
+  if (query.seed==='812315') {
+    const ore=(x,name,minY)=>({x,z:8,id:'ore.mix.'+name,name,color:'#882244',kind:'ORE_VEIN',
+      source:'PREDICTED',size:16,minY,maxY:minY+6});
+    const fluid=(x,name,output)=>({x,z:0,id:name,name,color:'#448822',kind:'FLUID_FIELD',
+      source:'INITIAL',size:128,amounts:Array(64).fill(output)});
+    const items=query.mode==='ORES'
+      ? [ore(1800,'copper',10),ore(1928,'copper',52),ore(2056,'iron',80)]
+      : [fluid(1664,'oil',9),fluid(1792,'oil',10),fluid(1920,'gas',50)];
+    const b=query.bounds;
+    return items.filter(({x,z})=>x>=b.minX && x<b.maxX && z>=b.minZ && z<b.maxZ);
+  }
   if (query.seed==='620319') {
     observeResourceTerrain=true;
     if (!await getBiomeProvider()) throw Error('Missing terrain for resource fixture');

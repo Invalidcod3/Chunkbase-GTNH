@@ -24,6 +24,9 @@ const [server] = servers;
 const handlers = servers.map(s=>s.listeners('request')[0]);
 const result = Promise.withResolvers();
 let phase = 0;
+// Start on the old site, then alternate upgrade and rollback. Keep separate
+// request logs for each phase so lazy imports prove when they first loaded.
+const deployment=()=>phase===0?0:phase%2?1:2;
 const loaded = new Set();
 server.removeListener('request',handlers[0]);
 server.on('request',(req,res)=>{
@@ -33,8 +36,8 @@ server.on('request',(req,res)=>{
   } else if (req.url==='/release-switch.mjs') {
     res.writeHead(200,{'Content-Type':'text/javascript'}).end(script);
   } else if (req.url==='/release-phase' && req.method==='GET') {
-    res.end(layouts[phase].current);
-  } else if (req.url==='/release-phase' && req.method==='POST' && phase<2) {
+    res.end(layouts[deployment()].current);
+  } else if (req.url==='/release-phase' && req.method==='POST') {
     phase++;
     res.end();
   } else if (req.url==='/release-result' && req.method==='POST') {
@@ -52,7 +55,7 @@ server.on('request',(req,res)=>{
       else if (res.statusCode>=400 && req.url!=='/favicon.ico')
         result.reject(Error('Release stage '+stage+' returned '+res.statusCode+' for '+req.url));
     });
-    handlers[stage](req,res);
+    handlers[deployment()](req,res);
   }
 });
 await runChromeFixture(server,'/release-check',result.promise);
@@ -61,4 +64,4 @@ for (const [stage,hash,file] of [[1,old.current,'engine/nether-ore-caves.js'],[2
   assert.ok(!loaded.has((stage-1)+':'+url),'Already loaded before switch: '+file);
   assert.ok(loaded.has(stage+':'+url),'Missing retained module: '+file);
 }
-console.log('Chrome verified upgrade and rollback, Nether ore checks, plant search and saved seeds.');
+console.log('Chrome verified upgrade and rollback, retained modules, saved seeds, ore versions and End counts.');

@@ -40,6 +40,15 @@ export function recentViews(storage,scope) {
   return storedViews(storage,scope).slice(0,limit);
 }
 
+// A pre-profile installation may have history under its calibration ID.
+// Keep original timestamps and leave both the source and any newer list alone.
+export function copyViewHistory(storage,from,to) {
+  if(recentViews(storage,to).length)return;
+  const start=prefix(to);
+  for(const entry of recentViews(storage,from))
+    storage.setItem(start+identity(entry),JSON.stringify(entry));
+}
+
 export function rememberView(storage,scope,{seed,dimension,x,z,level,config}) {
   const entry = {seed,dimension,x,z,level,generator:config.overworldGenerator,time:Date.now()};
   if (config.oreGenerator!==undefined) entry.oreGenerator=config.oreGenerator;

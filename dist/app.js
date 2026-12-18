@@ -9,6 +9,7 @@ import {initialLanguage,translatePage} from './page-language.js';
 import {diskCachePreference,startupGenerator,refreshNoticeLanguage} from './startup-notices.js';
 import {BiomeSelection} from './biome-selection.js';
 import {depositIcon} from './resource-icons.js';
+import {resourceTextLimit,resourceFilterDraft,resourceRangeError} from './resource-filter.js';
 import {resourceName,localizeResourceText,oreTerrainWarning} from './resource-names.js';
 import {isScannedStructureFilter,restoreStructureFilters,structureFilterCounts} from './structure-filters.js';
 import {createStructureRegionCache, createResourceRegionCache} from './structure-region-cache.js';
@@ -34,8 +35,9 @@ import { ComputePool } from "./engine/compute-pool.js";
 import {bindComputeControls} from './compute-controls.js';
 import {requestMapData} from './map-request.js';
 import {bindMapExports} from './map-exports.js';
-import {readInstallationSettings,recoverRegistryView,viewPreferenceStore,writePreferences} from './preferences.js';
-import {recentViews,rememberView} from './view-history.js';
+import {readInstallationSettings,mergeViewEdits,viewPreferenceStore} from './preferences.js';
+import {copyViewHistory,recentViews} from './view-history.js';
+import {createViewSession} from './view-session.js';
 import {tileStorageForInstallation} from './biome-tile-store.js';
 const $ = (id) => document.getElementById(id);
 const startupLoading = $("map-loading");
@@ -59,7 +61,7 @@ let config = structuredClone(defaults),
   regionWorldRevision = 0,
   resourcesTruncated = false,
   structuresTruncated = false;
-let preferencesReady=false,preferencesKey='',importedConfig=false;
+let preferencesReady=false,viewSession,importedConfig=false;
 let tileStorage, historyOptions = [];
 function syncTileStore() {
   view.tileStore = diskCachePreference.enabled ? tileStorage?.(seed,dimension,config) : null;
@@ -69,12 +71,9 @@ function savePreferences(){
   clearTimeout(savePreferences.timer);savePreferences.timer=setTimeout(persistPreferences,300);
 }
 function persistPreferences(){
-  if(!preferencesReady||!preferencesKey)return;
-  try {
-    const current = currentPreferences();
-    writePreferences(localStorage,preferencesKey,current);
-    rememberView(localStorage,preferencesKey,current);
-  } catch {}
+  clearTimeout(savePreferences.timer);
+  if(!preferencesReady||!viewSession)return;
+  try { viewSession.save(currentPreferences()); } catch {}
 }
 function currentPreferences(){
   return {seed,dimension,markerMode:view.markerMode,x:view.x,z:view.z,level:view.level,
@@ -284,11 +283,13 @@ const {loadWorld, bindGeneratorSelectors, syncOverworldControls} = createWorldCo
   $, view, getWorld, toast, savePreferences, validateWorldConfig,
   clearSavedSpawn:()=>spawnControls?.forget(),
   commitWorld(world,next) {
+    clearTimeout(resourceFilterChanged.timer);
+    if(next.markerMode!==undefined || world.dimension!==dimension)syncResourceInputs();
     const leaveTerrain = world.dimension !== dimension || (dimension === 'overworld'
       && world.config.overworldGenerator !== config.overworldGenerator);
-    if (preferencesReady && preferencesKey && (world.seed!==seed || world.dimension!==dimension ||
+    if (preferencesReady && viewSession && (world.seed!==seed || world.dimension!==dimension ||
         world.config.overworldGenerator!==config.overworldGenerator || world.config.oreGenerator!==config.oreGenerator)) {
-      try { rememberView(localStorage,preferencesKey,currentPreferences()); } catch {}
+      try { viewSession.rememberLeaving(currentPreferences()); } catch {}
     }
     if (world.config.overworldGenerator !== config.overworldGenerator)
       dimensions = withOverworldGenerator(dimensions, installedPacks, world.config.overworldGenerator);
@@ -311,11 +312,9 @@ const {loadWorld, bindGeneratorSelectors, syncOverworldControls} = createWorldCo
 });
 function refreshHistory() {
   const select = $('seed-history');
-  if (preferencesReady && preferencesKey) {
-    try { rememberView(localStorage,preferencesKey,currentPreferences()); } catch {}
-  }
+  persistPreferences();
   try {
-    historyOptions = preferencesKey ? recentViews(localStorage,preferencesKey).filter(item=>dimensions.some(d=>d.key===item.dimension)) : [];
+    historyOptions = viewSession ? recentViews(localStorage,viewSession.key).filter(item=>dimensions.some(d=>d.key===item.dimension)) : [];
   }
   catch { historyOptions = []; }
   select.replaceChildren(new Option(language==='zh'?'选择最近视图…':'Choose a recent view…',''),
@@ -587,16 +586,43 @@ $("random").onclick = () => {
   $("seed").value = BigInt.asIntN(64, values[0]).toString();
   loadWorld();
 };
-function resourceFilterChanged(){
-  const minimum=Number($("minimum-fluid").value);
-  if(!Number.isInteger(minimum)||minimum<0||minimum>429496)return toast('最低产量须为有效的非负整数', 'Minimum output must be an integer from 0 to 429,496.');
-  const minY=Number($("ore-min-y").value),maxY=Number($("ore-max-y").value);
-  if(!Number.isInteger(minY)||!Number.isInteger(maxY)||minY<0||maxY>255||minY>maxY)return toast('矿脉高度范围须在 0–255 之间，最小值不能大于最大值', 'Ore heights must be integers from 0 to 255, with the minimum at or below the maximum.');
-  view.resourceFilter={...view.resourceFilter,text:$("resource-search").value,minimum,id:$("resource-type").value,minY,maxY};view.selected=null;$("detail").hidden=true;view.dirty=true;updateCount();
+$('resource-search').maxLength=resourceTextLimit;
+let resourceErrorTimer;
+function clearResourceError() {
+  if (resourceErrorTimer && resourceErrorTimer===toast.timer) $('toast').hidden=true;
+  resourceErrorTimer=undefined;
+}
+function syncResourceInputs() {
+  clearResourceError();
+  const {text,minimum,minY=0,maxY=255}=view.resourceFilter;
+  $('resource-search').value=text;
+  $('minimum-fluid').value=minimum;
+  $('ore-min-y').value=minY;
+  $('ore-max-y').value=maxY;
+}
+function resourceFilterChanged(excludedIds){
+  const search=$('resource-search');
+  const draft=resourceFilterDraft(view.markerMode,view.resourceFilter,{
+    text:search.value,id:$('resource-type').value,excludedIds,minimum:$('minimum-fluid').valueAsNumber,
+    minY:$('ore-min-y').valueAsNumber,maxY:$('ore-max-y').valueAsNumber,
+  });
+  if(search.value!==draft.text)search.value=draft.text;
+  const error=resourceRangeError(draft);
+  if(error){
+    if(error==='minimum')toast('最低产量须为有效的非负整数', 'Minimum output must be an integer from 0 to 429,496.');
+    else toast('矿脉高度范围须在 0–255 之间，最小值不能大于最大值', 'Ore heights must be integers from 0 to 255, with the minimum at or below the maximum.');
+    resourceErrorTimer=toast.timer;
+    return false;
+  }
+  clearResourceError();
+  view.resourceFilter=draft;
+  view.selected=null;$("detail").hidden=true;view.dirty=true;updateCount();
   viewportScan.invalidate();clearTimeout(resourceFilterChanged.timer);
   resourceFilterChanged.timer=setTimeout(()=>refreshStructures(view.bounds()),200);
+  savePreferences();
+  return true;
 }
-for(const id of ['resource-search','minimum-fluid','resource-type','ore-min-y','ore-max-y'])$(id).oninput=resourceFilterChanged;
+for(const id of ['resource-search','minimum-fluid','resource-type','ore-min-y','ore-max-y'])$(id).oninput=()=>resourceFilterChanged();
 $("goto-form").onsubmit = (e) => {
   e.preventDefault();
   const x = Number($("goto-x").value),
@@ -748,9 +774,14 @@ function readInstalledView(packs,installedConfig) {
   }) || null;
   const store=viewPreferenceStore({directory:new URL('./',document.baseURI).pathname,build:settings.build,
     packs,config:installedConfig,previousGenerator:settings.environment?.overworldGenerator});
-  preferencesKey=store.key;
   try{
-    return store.read(localStorage,dimensions.map(d=>d.key),validateWorldConfig);
+    const read=()=>store.read(localStorage,dimensions.map(d=>d.key),validateWorldConfig);
+    viewSession=createViewSession(localStorage,store.key,()=>read()?.value);
+    const restored=read();
+    if(restored?.historyFrom) {
+      try {copyViewHistory(localStorage,restored.historyFrom,store.key);} catch {}
+    }
+    return restored;
   }catch{return null;}
 }
 function applySavedView(p) {
@@ -764,7 +795,7 @@ function applySavedView(p) {
   Object.assign(view,p.flags);
   view.biomeSelection=new BiomeSelection(p.biomeSelection);
   for(const [id,key] of [['show-biomes','showBiomes'],['show-structures','showStructures'],['show-grid','grid'],['inertia','inertia'],['smooth','smooth']])$(id).checked=view[key];
-  for(const [id,key] of [['resource-search','text'],['minimum-fluid','minimum'],['ore-min-y','minY'],['ore-max-y','maxY']])$(id).value=p.resourceFilter[key];
+  syncResourceInputs();
 }
 function installWorld(packs,installed,beforeRetry) {
   // Legacy sites without environment.json use the original defaults for preference identity.
@@ -775,7 +806,7 @@ function installWorld(packs,installed,beforeRetry) {
     const p=restored.value;
     Object.assign(p.flags,pendingFlags);
     if(startupGenerator)p.config.overworldGenerator=startupGenerator;
-    applySavedView(beforeRetry ? recoverRegistryView(p,beforeRetry,currentPreferences()) : p);
+    applySavedView(beforeRetry ? mergeViewEdits(p,beforeRetry,currentPreferences()) : p);
   } else if(!beforeRetry) {
     config=installed===defaults ? validateWorldConfig(defaults) : installed;
     if(startupGenerator)config={...config,overworldGenerator:startupGenerator};
@@ -815,11 +846,15 @@ view.setSuspended(false);
 preferencesReady=true;
 const viewBeforeRegistryRetry=registryFailed ? currentPreferences() : null;
 if (startupGenerator || restoredView?.migrated || Object.keys(pendingFlags).length) persistPreferences();
+else viewSession?.markClean(currentPreferences());
 observePageLifecycle({
   suspend:()=>{workerClient.setPaused(true);view.setSuspended(true);persistPreferences();},
   resume:()=>{view.setSuspended(false);workerClient.setPaused(false);},
 });
-document.addEventListener('change',savePreferences);document.addEventListener('input',savePreferences);document.addEventListener('submit',savePreferences);window.addEventListener('pagehide',persistPreferences);
+document.addEventListener('change',savePreferences);
+document.addEventListener('input',savePreferences);
+document.addEventListener('submit',savePreferences);
+window.addEventListener('pagehide',persistPreferences);
 function renderColorEditor(){
   const current=$('color-biome').value;
   $('color-biome').replaceChildren(...view.displayBiomes.indices.map(b=>new Option(b[language]+' · '+b.key,b.key)));
