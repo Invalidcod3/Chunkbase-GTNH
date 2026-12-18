@@ -31,6 +31,12 @@ export class ComputePool {
     this.addClient();
   }
   get effectiveParallelism(){return Math.min(this.parallelism,this.adaptiveLimit,parallelismBudget(this.getHints()));}
+  get dungeonConcurrency() {
+    const {hardwareConcurrency,deviceMemory,coarsePointer}=this.getHints();
+    // This is the look-ahead only. pump() keeps a single structure slot until
+    // the terrain queue clears, even if that changes in the middle of a scan.
+    return this.effectiveParallelism>=2 && hardwareConcurrency>=4 && deviceMemory>=8 && !coarsePointer ? scanWorkerLimit : 1;
+  }
   addClient() {
     // Slow pack loading must not destroy the only engine. Auxiliary startup
     // still has a deadline, since healthy workers can take over its work.
@@ -184,6 +190,9 @@ export class ComputePool {
   worthStarting(readyCount,jobs=this.queue) {
     let work=0;
     for(const job of jobs) {
+      // A clipped or shifted room scan can reuse a ready helper, but cold
+      // terrain startup typically costs more than replaying the new edge.
+      if(job.affinity==='dungeons' && job.query.dungeonReuse?.length)continue;
       const cost=this.costs.get(this.costKey(job));
       if(cost===undefined)return true; // Permit gradual discovery for a new workload.
       work+=cost*Math.max(1,Math.min(1024,Number(job.options.remainingBlocks)||1));
@@ -208,7 +217,7 @@ export class ComputePool {
         if(!candidates.length){for(const job of this.queue)this.finish(job,new Error('没有可用的计算线程，请刷新页面'));this.queue=[];break;}
         const ready=candidates.filter(c=>c.isReady!==false);
         const idle=ready.filter(c=>!c.pending.size&&!this.running.has(c));
-        // Serial viewport batches reuse a primary and, under contention, one helper.
+        // Keep heavy scan caches on the primary and at most one helper.
         const scanIdle=ready.slice(0,scanWorkerLimit).filter(c=>idle.includes(c));
         const active=[...this.running.values()];
         const terrainBusy=this.mapLoading||active.some(job=>job.action==='sampleBiomes')||this.queue.some(job=>job.action==='sampleBiomes');

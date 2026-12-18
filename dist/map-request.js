@@ -11,7 +11,7 @@ export async function requestMapData(action, query, options = {}, {
     const recorded = matchingSavedSpawn(savedSpawn, q);
     if (recorded) return recorded;
   }
-  const compute = () => workerClient.request(action, q, options);
+  const compute = (region=q) => workerClient.request(action, region, options);
   if (action === 'retryPacks') return compute().finally(() => {
     structureRegions.clear();
     resourceRegions.clear();

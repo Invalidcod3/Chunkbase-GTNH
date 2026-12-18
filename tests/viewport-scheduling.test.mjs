@@ -265,3 +265,29 @@ test('dungeon completion joins ordinary markers; disabling it launches only the 
   assert.equal(completed.length,4);
   assert.ok(events.every(q=>q.structureGroup!=='dungeons'));
 });
+
+test('only the current RWG2 room scan uses available look-ahead and invalidation aborts every active region',async()=>{
+  const query=structureQuery({minX:-256,minZ:0,maxX:256,maxZ:256});
+  for(const [overworldGenerator,capacity,expected] of [
+    ['rwg2-smooth-291',2,2],['rwg2-smooth-291',1,1],['rwg2-smooth',2,1],['rwg-alpha',2,1],
+  ]){
+    const pending=[];
+    const scan=testViewportScan({
+      dungeonConcurrency:()=>capacity,
+      onComplete:assert.fail,
+      onBatch:(_,p)=>assert.notEqual(p.phase,'dungeons'),
+      request(_,q,{signal}){
+        if(q.structureGroup!=='dungeons')return [];
+        pending.push(signal);
+        return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error('CANCELLED')),{once:true}));
+      },
+    });
+    const done=scan.refresh(query,{showStructures:true,filtered:new Set(),overworldGenerator,step:4});
+    await new Promise(setImmediate);
+    assert.equal(pending.length,expected);
+    scan.invalidate();
+    assert.ok(pending.every(s=>s.aborted));
+    await done;
+    assert.equal(scan.loadedBounds,null);
+  }
+});

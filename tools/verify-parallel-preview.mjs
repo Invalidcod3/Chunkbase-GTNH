@@ -3,6 +3,9 @@ import {readFile} from 'node:fs/promises';
 import {Worker} from 'node:worker_threads';
 import {ComputePool} from '../dist/engine/compute-pool.js';
 import {WorkerClient} from '../dist/engine/worker-client.js';
+import {collectDungeonView} from '../dist/engine/dungeon-query.js';
+import {requestMapData} from '../dist/map-request.js';
+import {createStructureRegionCache} from '../dist/structure-region-cache.js';
 import {biomeRegistry,registerDimension} from '../dist/engine/catalog.js';
 import {registerPackBiomes,validateRegistry} from '../dist/engine/packs.js';
 const root=new URL('../private-packs/rwg-local-preview/',import.meta.url);
@@ -14,6 +17,7 @@ const originalFetch=globalThis.fetch;
 globalThis.fetch=async url=>({ok:true,json:async()=>JSON.parse(await readFile(url,'utf8'))});
 const threads=[];
 const resourceWorkers=new Set();
+const dungeonWorkers=new Set();
 const jsonBytes=value=>Buffer.byteLength(JSON.stringify(value));
 let compactDirectoryBytes, oreReply;
 const parallelism=process.argv.includes('--eight')?8:4;
@@ -26,6 +30,7 @@ const pool=new ComputePool(()=>{
     const adapter={postMessage(message){
       if(message.workerDirectory)compactDirectoryBytes=jsonBytes(message.workerDirectory);
       if(message.action==='predictResources')resourceWorkers.add(thread);
+      if(message.query?.structureGroup==='dungeons')dungeonWorkers.add(thread);
       thread.postMessage(message);
     },terminate:()=>thread.terminate()};
     thread.on('message',data=>{
@@ -70,6 +75,30 @@ try {
   assert.deepEqual(await pool.request('predictResources',verify),expectedPoint);
   assert.equal(pool.clients.length,parallelism);
   assert.equal(resourceWorkers.size,1,'sequential resource regions and the point check reuse one warm worker');
+  if(process.argv.includes('--dungeons')){
+    const world={seed:'5',dimension:'overworld',config:{...config,overworldGenerator:'rwg2-smooth-291'}};
+    const provider=findProvider(installed,world.dimension,'predictStructures',world.config);
+    const serial=(_,region,options)=>provider.predictStructures(region,options);
+    const context={workerClient:pool,view:{filtered:new Set()},config:world.config,
+      regionWorldRevision:1,structureRegions:createStructureRegionCache()};
+    const parallel=(action,region,options)=>requestMapData(action,region,{...options,viewportStructure:true,priority:1},context);
+    const counts=[];
+    for(const dx of [0,1,32,0]){
+      if(dx===32){
+        pool.setPaused(true);pool.setPaused(false);
+        assert.equal(pool.clients.length,1,'the helper has retired');
+      }
+      const view={...world,bounds:{minX:-256+dx,maxX:256+dx,minZ:-256,maxZ:0}};
+      const expected=await collectDungeonView(serial,view);
+      const result=await collectDungeonView(parallel,view,{concurrency:pool.dungeonConcurrency});
+      assert.deepEqual(result,expected);
+      assert.ok(result.items.length>0);
+      counts.push(result.items.length);
+    }
+    assert.equal(dungeonWorkers.size,2);
+    assert.equal(pool.clients.length,1,'a warm pan did not restart the helper');
+    console.log(JSON.stringify({dungeonWorkers:dungeonWorkers.size,orderedRoomCounts:counts}));
+  }
   pool.setParallelism(1);pool.reset();
   const again=await pool.request('sampleBiomes',queries[0]);assert.deepEqual(again,values[0]);
   console.log(JSON.stringify({packCount:descriptors.length,paletteSize:referenceRegistry.indices.length,fullDirectoryBytes:jsonBytes(descriptors),

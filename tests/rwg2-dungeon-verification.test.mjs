@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {verifyMapPoint} from '../dist/engine/point-verification.js';
+import {collectDungeonView} from '../dist/engine/dungeon-query.js';
+import {createStructureRegionCache} from '../dist/structure-region-cache.js';
+import {requestMapData} from '../dist/map-request.js';
 import {registerPackBiomes} from '../dist/engine/packs.js';
 import {biomeRegistry} from '../dist/engine/biome-registry.js';
 import {createProvider} from '../dist/packs/rwg2-209/factory.js';
@@ -233,4 +236,26 @@ test('area replay caches the first center before clipping and respects the world
   assert.deepEqual(await map.predictStructures(adjacent),expected);
   const pointOnly=createProvider({...engine,mask:null},profile);
   assert.deepEqual(await pointOnly.predictStructures(adjacent),expected);
+});
+
+test('a fresh worker reuses completed positive and negative sources before clipping a shifted view',async()=>{
+  const config={overworldGenerator:'rwg2-smooth-291'};
+  const cold=createProvider(engine,profile);
+  const replacement=createProvider({...engine,finalChunk:assert.fail,mask:assert.fail},profile);
+  let calls=0;
+  const context={
+    config,view:{filtered:new Set()},regionWorldRevision:1,structureRegions:createStructureRegionCache(),
+    workerClient:{request:(_,q,opts)=>(++calls===1?cold:replacement).predictStructures(q,opts)},
+  };
+  const scan=(minX,maxX)=>collectDungeonView(
+    (action,q,opts)=>requestMapData(action,q,{...opts,viewportStructure:true},context),
+    {...world,bounds:{minX,minZ:-56,maxX,maxZ:-40}},{concurrency:2});
+  const first=await scan(216,252);
+  assert.ok(first.items.every(m=>m.x<252));
+  // The first scan covered the source of (252,18,-56) but excluded its centre.
+  const next=await scan(232,253);
+  assert.equal(calls,2);
+  assert.deepEqual(next.items,[{kind,subtype:'18',x:252,y:18,z:-56,source:'Minecraft / RWG2',certainty:'POSSIBLE'}]);
+  assert.deepEqual((await scan(232,252)).items,[]);
+  assert.equal(calls,2);
 });

@@ -1,4 +1,5 @@
 import {validateBounds} from '../native.js';
+import {dungeonSourceBounds} from '../query-regions.js';
 import {parseSeed} from '../random.js';
 import {createDungeonPopulation} from './population.js';
 import {mineshaftsForArea} from './mineshaft-layout.js';
@@ -21,8 +22,7 @@ export function createDungeonRoomScan(engine,{yieldTask,now,configure}) {
     if (q.dimension!=='overworld') throw Error('刷怪笼候选只支持主世界');
     const b=q.bounds;
     validateBounds(b);
-    const minX=Math.floor((b.minX-8)/16), maxX=Math.floor((b.maxX-9)/16);
-    const minZ=Math.floor((b.minZ-8)/16), maxZ=Math.floor((b.maxZ-9)/16);
+    const {minX,maxX,minZ,maxZ}=dungeonSourceBounds(b);
     if ((maxX-minX+1)*(maxZ-minZ+1)>262144) throw Error('刷怪笼扫描范围过大，请放大地图');
     const seed=parseSeed(q.seed), mines=q.config?.mineshaftsEnabled!==false;
     const fastRandom=q.config?.mineshaftFastRandom ?? true;
@@ -33,6 +33,10 @@ export function createDungeonRoomScan(engine,{yieldTask,now,configure}) {
       minesEnabled=mines;
       currentFastRandom=fastRandom;
     }
+    // A different worker may have finished a neighbouring batch. Reuse its
+    // visible outcome only for this request, without overwriting local state
+    // (which distinguishes an unresolved source from eight failed attempts).
+    const prior=q.structureGroup==='dungeons' ? q.dungeonReuse : undefined;
     // Build small layout tiles on demand. A warm pan needs only the new sources.
     const layouts=new Map();
     function mineAt(cx,cz) {
@@ -54,14 +58,19 @@ export function createDungeonRoomScan(engine,{yieldTask,now,configure}) {
       if (completed.has(key)) {
         center=completed.get(key);
         completed.delete(key);
+        completed.set(key,center);
       } else {
-        const attempt=population(cx,cz);
-        // undefined means unresolved, null means all eight room attempts failed.
-        if (attempt) center=firstDungeonRoom(attempt.random,attempt.cell,engine.rawHeight,cx,cz)?.center ?? null;
-        check();
+        const known=prior?.find(({area})=>cx>=area.minX && cx<=area.maxX && cz>=area.minZ && cz<=area.maxZ);
+        if(known){
+          center=known.centres.find(([x,,z])=>Math.floor((x-8)/16)===cx && Math.floor((z-8)/16)===cz);
+        }else{
+          const attempt=population(cx,cz);
+          if (attempt) center=firstDungeonRoom(attempt.random,attempt.cell,engine.rawHeight,cx,cz)?.center ?? null;
+          check();
+          completed.set(key,center);
+          trim(65536);
+        }
       }
-      completed.set(key,center);
-      trim(65536);
       if (center) {
         const [x,y,z]=center;
         if (x>=b.minX && x<b.maxX && z>=b.minZ && z<b.maxZ)

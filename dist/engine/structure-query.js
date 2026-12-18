@@ -1,11 +1,13 @@
 import {validateBounds} from './native.js';
 import {queryRegions} from './query-regions.js';
 
+const structureKey=m=>`${m.kind}:${m.subtype??''}:${m.x}:${m.z}:${m.y??''}`;
+
 // Providers retain their own generation neighbourhoods; only the requested
 // output bounds are split. In particular RWG keeps its dungeon exclusion halo.
 export async function collectStructureView(request,query,{
   limit=20000,select=values=>values,onBatch=()=>{},isCancelled=()=>false,centreFirst=false,batchSize=1024,
-  concurrency=1,signal,shouldPublish,
+  concurrency=1,signal,shouldPublish,keyOf=structureKey,
 }={}) {
   if(![256,512,1024].includes(batchSize))throw new Error('Invalid structure batch size');
   const b=query.bounds,{count,batches}=queryRegions(b,batchSize,centreFirst);
@@ -38,7 +40,7 @@ export async function collectStructureView(request,query,{
       let overflow=false;
       for(const m of select(values)){
         if(m.x< b.minX||m.x>=b.maxX||m.z<b.minZ||m.z>=b.maxZ)continue;
-        const key=`${m.kind}:${m.subtype??''}:${m.x}:${m.z}:${m.y??''}`;
+        const key=keyOf(m);
         if(seen.has(key))continue;
         if(items.length===limit){overflow=true;break;}
         seen.add(key);items.push(m);

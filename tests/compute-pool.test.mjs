@@ -56,6 +56,47 @@ function affinityFixture(t,threads) {
   return result;
 }
 
+function dungeonRegion(pool,minX,maxX,{seed='5',...config}={}) {
+  return pool.request('predictStructures',{
+    seed,dimension:'overworld',structureGroup:'dungeons',bounds:{minX,maxX,minZ:-256,maxZ:0},
+    config:{overworldGenerator:'rwg2-smooth-291',...config},
+  },{viewportStructure:true,priority:1});
+}
+
+test('dungeon look-ahead respects the device budget, thread selection and live terrain queue',async t=>{
+  const {pool,workers,answer}=affinityFixture(t,8);
+  assert.equal(pool.dungeonConcurrency,2);
+  const desktop=pool.getHints;
+  for(const hints of [{deviceMemory:4},{deviceMemory:undefined},{coarsePointer:true},{hardwareConcurrency:3}]){
+    pool.getHints=()=>({...desktop(),...hints});
+    assert.equal(pool.dungeonConcurrency,1);
+  }
+  pool.getHints=desktop;pool.setParallelism(1);
+  assert.equal(pool.dungeonConcurrency,1);
+  pool.setParallelism(2);pool.setMapLoading(true);
+  const tasks=[dungeonRegion(pool,-256,0),dungeonRegion(pool,0,256)];
+  assert.equal(pool.running.size,1);
+  pool.setMapLoading(false);
+  assert.equal(pool.running.size,2);
+  for(const worker of workers)answer(worker,[]);
+  await Promise.all(tasks);
+});
+
+test('overlapping dungeon regions do not restart an idle helper just to serve a cached edge',async t=>{
+  const {pool,workers,answer}=affinityFixture(t,2);
+  pool.addClient();
+  pool.setPaused(true);pool.setPaused(false);
+  assert.equal(pool.clients.length,1);
+  const area={minX:-17,maxX:-1,minZ:-17,maxZ:-1};
+  const edge={...query,dimension:'overworld',structureGroup:'dungeons',dungeonReuse:[{area,centres:[]}]};
+  const request=()=>pool.request('predictStructures',edge,{viewportStructure:true});
+  const first=request(),second=request();
+  assert.equal(pool.clients.length,1);
+  answer(workers[0],[]);await first;
+  assert.equal(workers[0].client.pending.size,1);
+  answer(workers[0],[]);await second;
+});
+
 test('serial resource and dungeon regions reuse a warm worker across spatial hash boundaries',async t=>{
   const {pool,workers,answer}=affinityFixture(t,4);
   while(workers.length<4)pool.addClient();

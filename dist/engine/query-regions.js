@@ -1,5 +1,14 @@
 import {validateBounds} from './native.js';
 
+// RWG2 rolls centres 8..23 blocks from a source chunk's origin. Convert
+// half-open block bounds to inclusive source coordinates, including negatives.
+export function dungeonSourceBounds(b) {
+  return {
+    minX:Math.floor((b.minX-8)/16), maxX:Math.floor((b.maxX-9)/16),
+    minZ:Math.floor((b.minZ-8)/16), maxZ:Math.floor((b.maxZ-9)/16),
+  };
+}
+
 export function queryRegions(bounds, size, centreFirst) {
   validateBounds(bounds, 3600000000000000);
   if (!Number.isSafeInteger(size) || size<1) throw Error('Invalid query region size');

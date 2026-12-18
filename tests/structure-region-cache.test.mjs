@@ -15,6 +15,51 @@ function setup(predict){
 }
 const query={dimension:'overworld',seed:'-9223372036854775807',bounds:{minX:-1024,minZ:-1024,maxX:1024,maxZ:1024}};
 const viewport={viewportStructure:true};
+
+test('dungeon reuse only contains centres in overlapping sources of the same world and filters',async()=>{
+  const queries=[];
+  const state=setup((_,q)=>{
+    queries.push(q);
+    const items=[12,30].map(x=>({kind:DUNGEON_KIND,x,y:23,z:9,source:'not sent'}));
+    return {items:items.filter(m=>m.x>=q.bounds.minX),thaumcraftOresEnabled:true};
+  });
+  state.config={overworldGenerator:'rwg2-smooth-291'};
+  const scan=(x,seed='5')=>collectDungeonView(
+    (a,q,o)=>state.request(a,q,{...o,...viewport}),
+    {...query,seed,bounds:{minX:x,maxX:x+32,minZ:8,maxZ:24}},{concurrency:2});
+  await scan(8);
+  await scan(24);
+  assert.deepEqual(queries[1].dungeonReuse,[{area:{minX:0,maxX:1,minZ:0,maxZ:0},centres:[[30,23,9]]}]);
+  assert.equal(state.view.thaumcraftOresEnabled,true);
+  await scan(24,'6');
+  state.view.filtered.add('VILLAGE');await scan(24);
+  state.config={...state.config,mineshaftsEnabled:false};await scan(8);
+  state.regionWorldRevision++;await scan(24);
+  state.structureRegions.clear();await scan(8);
+  assert.equal(queries.length,7);
+  assert.ok(queries.slice(2).every(q=>!q.dungeonReuse));
+});
+
+test('empty dungeon areas are reusable but cancelled, truncated and evicted replies provide no coverage',async()=>{
+  for(const scenario of ['empty','cancelled','truncated','evicted','legacy']){
+    const cache=createStructureRegionCache({maxRegions:1});
+    const config={overworldGenerator:scenario==='legacy'?'rwg2-smooth':'rwg2-smooth-291'};
+    const region=i=>({...query,config,structureGroup:'dungeons',
+      dungeonSources:{minX:i,maxX:i+1,minZ:0,maxZ:0},bounds:{minX:8+i*16,maxX:40+i*16,minZ:8,maxZ:24}});
+    const controller=new AbortController();
+    const first=cache.predict(1,region(0),controller.signal,()=>{
+      if(scenario==='cancelled')controller.abort();
+      return scenario==='truncated'?Object.assign([],{truncated:true}):[];
+    });
+    if(scenario==='cancelled')await assert.rejects(first,/CANCELLED/);
+    else await first;
+    if(scenario==='evicted')await cache.predict(1,region(10),null,()=>[]);
+    let reuse;
+    await cache.predict(1,region(1),null,q=>{reuse=q.dungeonReuse;return [];});
+    assert.deepEqual(reuse,scenario==='empty'?[{area:region(0).dungeonSources,centres:[]}]:undefined,scenario);
+  }
+});
+
 async function runView(request,base){
   const scan=(action,q,options)=>request(action,q,{...options,...viewport});
   const terrain=await collectStagedStructureView(scan,{...base,excludedKinds:[DUNGEON_KIND]},{centreFirst:true,concurrency:4});

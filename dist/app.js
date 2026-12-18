@@ -92,6 +92,7 @@ const resourceRegions=createResourceRegionCache();
 let nextFilterUpdate = 0;
 const viewportScan = createViewportScan({
   request, holdRefinement:signal => workerClient.holdRefinement(signal),
+  dungeonConcurrency:()=>workerClient.dungeonConcurrency,
   onBusy(busy) {
     $('progress').hidden = !busy;
     if (busy) {

@@ -6,7 +6,7 @@ import {collectStagedStructureView, collectStructureView} from './engine/structu
 
 const markerLimit = 20000;
 
-export function createViewportScan({request, holdRefinement, onBusy, onBatch, onComplete, onError, now = Date.now}) {
+export function createViewportScan({request, holdRefinement, dungeonConcurrency=()=>1, onBusy, onBatch, onComplete, onError, now = Date.now}) {
   let active, loadedBounds = null;
 
   function invalidate() {
@@ -71,7 +71,8 @@ export function createViewportScan({request, holdRefinement, onBusy, onBatch, on
         if (scanDungeons && !result.truncated) {
           landmarks = result.items;
           const dungeons = await collectDungeonView(requestRegion, query, {
-            isCancelled, limit:markerLimit - landmarks.length,
+            signal, isCancelled, limit:markerLimit - landmarks.length,
+            concurrency:overworldGenerator==='rwg2-smooth-291' ? dungeonConcurrency() : 1,
             onBatch(items, progress) {
               completedDungeons = items;
               if (shouldPublish(progress)) publish([...landmarks, ...items], {...progress, phase:'dungeons'});
