@@ -51,6 +51,59 @@ test('static cycles and accidental startup imports of optional data are reported
   assert.match(result.stderr,/startup.*vegetation-catalog\.js/i);
 });
 
+test('examples, strings, regular expressions and computed paths are not module references',async t=>{
+  const valid=await check(t,{
+    'app.js':[
+      "// import('./comment.js');",
+      "/* new URL('./also-commented.js', import.meta.url) */",
+      "const text=\"import('./quoted.js')\";",
+      "const template=`new URL('./template.js',import.meta.url)`;",
+      "const pattern=/import('regex.js')/;",
+      "const object={import(){}}; object.import('./method.js');",
+      "const folder=new URL('./',import.meta.url);",
+      "new URL('https://example.invalid/app.js',import.meta.url);",
+      "new URL('data:text/plain,hello',import.meta.url);",
+      "new URL('computed.js',folder); import(`./${text}.js`);",
+      "import('./lazy.js?chunk=1#start'); new URL('icons/data.json',import.meta.url);",
+    ].join('\n'),
+    'lazy.js':'export {};','icons/data.json':'{}',
+  });
+  assert.equal(valid.status,0,valid.stderr);
+});
+
+test('literal templates, escaped paths, nested expressions and URL filenames are checked as syntax',async t=>{
+  const result=await check(t,{'app.js':[
+    "import(`./lazy.js`);",
+    "import /* lazy */ (/* chunk */ './esc\\u0061ped.js', {});",
+    "const text=`text ${import('./nested.js')}`;",
+    "new URL('worker.js',import.meta.url);",
+    "new /* lazy */ URL(`../catalog.json`, /* base */ import.meta.url);",
+  ].join('\n')});
+  assert.notEqual(result.status,0);
+  for(const file of ['lazy.js','escaped.js','nested.js','worker.js','catalog.json'])
+    assert.ok(result.stderr.includes(file),result.stderr);
+});
+
+test('release modules cannot silently depend on a different retained generation or a flat legacy script',async t=>{
+  const site={
+    'index.html':'<script src="./r/current/app.js"></script>',
+    'r/current/app.js':"import './lib/main.js';",
+    'r/current/lib/main.js':"new URL('../../../assets/image.png',import.meta.url);",
+    'assets/image.png':'image',
+    'r/old/entry.js':'export {};','legacy.js':'export {};',
+  };
+  const valid=await check(t,site);
+  assert.equal(valid.status,0,valid.stderr);
+  for(const source of [
+    "import '../../../r/old/entry.js';","import('../../old/entry.js?old');",
+    "new URL('../../../legacy.js',import.meta.url);",
+  ]){
+    const result=await check(t,{...site,'r/current/lib/main.js':source});
+    assert.notEqual(result.status,0,source);
+    assert.match(result.stderr,/generation.*(entry|legacy)\.js/i);
+  }
+});
+
 test('a retained flat runtime may have a legal ESM cycle but still needs working links',async t=>{
   const site={
     'index.html':'<script src="./r/current/app.js"></script>',

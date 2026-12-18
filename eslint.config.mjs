@@ -1,6 +1,6 @@
 // Keep browser checks independent of Node globals and generated third-party code.
 export default [
-  {ignores: ['dist/packs/*/selection.js', 'tests/fixtures/**']},
+  {ignores: ['dist/packs/*/selection.js', 'tests/fixtures/**', 'tools/vendor/acorn/acorn.mjs']},
   {
     files: ['dist/**/*.{js,mjs}', 'tests/**/*.mjs', 'tools/**/*.mjs', 'eslint.config.mjs'],
     rules: {

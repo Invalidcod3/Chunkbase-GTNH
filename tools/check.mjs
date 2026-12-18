@@ -1,9 +1,10 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { isBuiltin } from "node:module";
 import vm from "node:vm";
+import { parse } from "./vendor/acorn/acorn.mjs";
 
 // Parse and link the whole browser graph in one Node process. No module is
 // evaluated, so DOM, Worker and provider startup side effects cannot run.
@@ -28,14 +29,53 @@ async function walk(dir) {
 const files = await walk(dist), names = new Set(files), errors = [];
 const modules = new Map(), edges = new Map();
 const relative = file => path.relative(dist,file).split(path.sep).join("/");
-function checkLink(from, reference) {
-  if (!/^\.{1,2}\//.test(reference)) return;
-  const name = reference.split(/[?#]/,1)[0];
-  if (name.endsWith("/")) return;
-  const target = path.resolve(path.dirname(from),name);
+const generation = file => relative(file).match(/^r\/([^/]+)\//)?.[1];
+function checkLink(from, reference, kind="import") {
+  const absolute=reference.startsWith("/");
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(reference)) return;
+  if (kind==="import" && !absolute && !/^\.{1,2}\//.test(reference)) return;
+  const url=absolute ? new URL("."+reference,pathToFileURL(dist+path.sep)) : new URL(reference,pathToFileURL(from));
+  if (url.pathname.endsWith("/")) return;
+  const target=fileURLToPath(url);
   // Check spelling against the directory listing even on Windows.
   if (!names.has(target)) errors.push(relative(from) + " → " + reference);
+  // index.html chooses the generation. Shared images may live at the root,
+  // but a retained page must use its own modules, workers and data files.
+  else if (/\.m?js$/i.test(from) && /\.(?:m?js|json)$/i.test(target) && generation(from)!==generation(target))
+    errors.push("Cross-generation reference: " + relative(from) + " → " + reference);
   return target;
+}
+
+function literal(node) {
+  if (node?.type==="Literal" && typeof node.value==="string") return node.value;
+  if (node?.type==="TemplateLiteral" && !node.expressions.length) return node.quasis[0].value.cooked;
+}
+function importMetaURL(node) {
+  return node?.type==="MemberExpression" && node.object.type==="MetaProperty" &&
+    node.object.meta.name==="import" && node.object.property.name==="meta" &&
+    (node.computed ? literal(node.property) : node.property.name)==="url";
+}
+// The VM linker only sees static imports. Read the other literal paths from
+// the syntax tree without evaluating expressions in the inspected module.
+function checkLazyLinks(file,source) {
+  if (!source.includes("import")) return;
+  const pending=[parse(source,{ecmaVersion:"latest",sourceType:"module"})];
+  while (pending.length) {
+    const node=pending.pop();
+    if (node.type==="ImportExpression") {
+      const path=literal(node.source);
+      if (path!==undefined) checkLink(file,path);
+    } else if (node.type==="NewExpression" && node.callee.type==="Identifier" &&
+        node.callee.name==="URL" && importMetaURL(node.arguments[1])) {
+      const path=literal(node.arguments[0]);
+      if (path!==undefined) checkLink(file,path,"url");
+    }
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) {
+        for (const child of value) if (child?.type) pending.push(child);
+      } else if (value?.type) pending.push(value);
+    }
+  }
 }
 for (const file of files) {
   if (/\.m?js$/.test(file)) {
@@ -59,12 +99,8 @@ for (const file of files) {
       else errors.push(relative(file) + ": unsupported browser import " + specifier);
     }
     edges.set(file,dependencies);
-    // Literal lazy entries and Worker/data URLs do not appear in the static
-    // import graph. Base directories and URLs built at runtime are separate.
-    for (const match of source.matchAll(/\bimport\s*\(\s*(['"])([^'"\r\n]+)\1\s*[,)]/g))
-      checkLink(file,match[2]);
-    for (const match of source.matchAll(/\bnew\s+URL\s*\(\s*(['"])([^'"\r\n]+)\1\s*,\s*import\.meta\.url\s*\)/g))
-      checkLink(file,match[2]);
+    try {checkLazyLinks(file,source);}
+    catch (error) {errors.push(relative(file) + ": " + error.message);}
   } else if (file.endsWith(".json")) JSON.parse(await readFile(file, "utf8"));
 }
 const html = await readFile(path.join(dist, "index.html"), "utf8");
