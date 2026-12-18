@@ -10,12 +10,16 @@ export async function checkPlantCatalog(app,el,until) {
   event('focus');type('bamboo');
   await until('vegetation failure notice',()=>!status.hidden && status.textContent.includes('加载失败'));
   if(rows().length!==1 || rows()[0].dataset.key!=='fixture:bamboo')throw Error('Biome-only fallback failed');
-  event('blur');event('focus');type('cherry');key('ArrowDown');key('Enter');
-  // A new search invalidates a queued selection. Resolve the latest query
-  // with the current language, including keys pressed before the reply.
+  event('blur');event('focus');type('fixture:bamboo');
+  el('biomes-all').click();
+  el('biome-highlight').click();
+  if(!rows()[0].querySelector('input').checked)throw Error('Visible biomes waited for the catalog');
+  type('');el('biomes-none').click();el('biome-highlight').click();
+  type('cherry');key('ArrowDown');key('Enter');
+  // Replay submitted choices in order. Blur closes the popup, not the selection.
   type('ic2 rubber');
   el('language').click();
-  key('ArrowUp');key('Enter');
+  key('ArrowUp');key('Enter');event('blur');
   await fetch('/release-plants',{method:'POST'});
   await until('queued English plant search',()=>input.value==='Rubber tree' && list.hidden &&
     status.textContent.includes('IndustrialCraft 2') && el('biome-highlight').checked);

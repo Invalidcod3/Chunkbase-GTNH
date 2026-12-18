@@ -6,16 +6,16 @@ const loadIcons = catalogLoader(new URL('./assets/vegetation/catalog.js',import.
 
 export function createBiomeSearchUI({input, popup, status, onFilter, onChoose}) {
   let index, lang = 'zh', chosen = null, results, active = -1, open = false, scope;
-  let catalog, icons, iconRequest, loading = false, failed = false, pendingFilter;
-  let pendingIndex, pendingEnter = false;
-  function resetNavigation() {
-    pendingIndex = undefined;
-    pendingEnter = false;
-  }
+  let catalog, icons, iconRequest, loading = false, failed = false, pendingIndex;
+  // Navigation belongs to the popup. A submitted action belongs to the query
+  // and world at the time of submission, even after focus or text changes.
+  const pending = [];
+  function cancelFilter() {pending.length = 0; pendingIndex = undefined;}
+  const wrap = (i,count) => ((i % count) + count) % count;
   const label = entry => entry[lang] || entry.en;
   function close() {
     open = false; popup.hidden = true; active = -1;
-    resetNavigation();
+    pendingIndex = undefined;
     input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
   }
   function highlight(next) {
@@ -88,27 +88,35 @@ export function createBiomeSearchUI({input, popup, status, onFilter, onChoose}) 
     } catch {failed = true;}
     loading = false;
     render(true);
-    const apply = pendingFilter;
-    pendingFilter = undefined;
-    apply?.(results.keys);
+    if (failed) {
+      pendingIndex = undefined;
+      return; // Keep submitted actions for an explicit retry.
+    }
+    // Replay in order: a later exclusion can overlap an earlier plant match.
+    for (const action of pending.splice(0)) {
+      const matches = index.search(action.text);
+      if (action.apply) action.apply(matches.keys);
+      else if (matches.candidates.length) {
+        const entry = matches.candidates[wrap(action.cursor,matches.candidates.length)];
+        choose(entry, input.value === action.text, action.highlight);
+      }
+    }
     const count = results.candidates.length;
     if (open && pendingIndex !== undefined && count) {
-      const i = ((pendingIndex%count)+count)%count;
-      highlight(i);
-      if (pendingEnter) choose(i);
+      highlight(wrap(pendingIndex,count));
     }
-    resetNavigation();
+    pendingIndex = undefined;
   }
-  function choose(i) {
-    const entry = results?.candidates[i];
+  function choose(entry, updateText = true, highlight = true) {
     if (!entry) return;
-    pendingFilter = undefined;
-    chosen = {id:entry.id, kind:entry.kind}; input.value = label(entry);
-    close(); render(); onChoose(entry);
+    if (updateText) {
+      chosen = {id:entry.id, kind:entry.kind}; input.value = label(entry);
+      close(); render();
+    }
+    onChoose(entry,highlight);
   }
   input.oninput = () => {
-    chosen = null; open = true; pendingFilter = undefined;
-    resetNavigation();
+    chosen = null; open = true; pendingIndex = undefined;
     if (!failed) requestVegetation();
     render();
   };
@@ -118,11 +126,11 @@ export function createBiomeSearchUI({input, popup, status, onFilter, onChoose}) 
   popup.onpointerdown = event => event.preventDefault();
   popup.onclick = event => {
     const row = event.target.closest('[data-index]');
-    if (row && popup.contains(row)) choose(Number(row.dataset.index));
+    if (row && popup.contains(row)) choose(results.candidates[Number(row.dataset.index)]);
   };
   input.onkeydown = event => {
     if (event.isComposing || event.keyCode === 229) return;
-    if (event.key === 'Escape') {event.preventDefault(); event.stopPropagation(); close();}
+    if (event.key === 'Escape') {event.preventDefault(); event.stopPropagation(); cancelFilter(); close();}
     else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (!open) {open = true; requestVegetation(); render();}
@@ -130,13 +138,15 @@ export function createBiomeSearchUI({input, popup, status, onFilter, onChoose}) 
       if (count) highlight(active < 0 ? (event.key === 'ArrowDown' ? 0 : count - 1) : (active + (event.key === 'ArrowDown' ? 1 : -1) + count) % count);
       else if (loading) pendingIndex = event.key === 'ArrowDown' ? (pendingIndex ?? -1)+1 : (pendingIndex ?? 0)-1;
     } else if (event.key === 'Enter' && open && loading && pendingIndex !== undefined) {
-      event.preventDefault(); pendingEnter = true;
-    } else if (event.key === 'Enter' && open && active >= 0) {event.preventDefault(); choose(active);}
+      event.preventDefault();
+      pending.push({text:input.value,cursor:pendingIndex,highlight:true});
+      pendingIndex = undefined;
+    } else if (event.key === 'Enter' && open && active >= 0) {event.preventDefault(); choose(results.candidates[active]);}
   };
   return {
     sync(search, language, nextScope) {
       const changedScope = scope !== undefined && scope !== nextScope;
-      if (changedScope) {pendingFilter = undefined; resetNavigation();}
+      if (changedScope) cancelFilter();
       scope = nextScope;
       index = search; lang = language;
       if (catalog) index.addVegetation(catalog);
@@ -152,11 +162,15 @@ export function createBiomeSearchUI({input, popup, status, onFilter, onChoose}) 
       render();
       if (changedScope && results.selection?.kind === 'vegetation') onChoose(results.selection);
     },
-    applyFilter(callback) {
-      if (loading && !chosen) pendingFilter = callback;
-      else callback(results.keys);
+    applyFilter(apply) {
+      if (loading && !chosen) {
+        pending.push({text:input.value,apply});
+        if (!results.keys.size) return;
+      }
+      apply(results.keys);
     },
-    cancelFilter() {pendingFilter = undefined;},
+    cancelFilter,
+    keepHighlightSetting() {for (const action of pending) action.highlight = false;},
     get keys() {return results?.keys || new Set();},
     get filtered() {return !!input.value.trim();},
   };

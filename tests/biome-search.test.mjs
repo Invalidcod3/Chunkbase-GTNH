@@ -30,7 +30,7 @@ test('a closed search keeps filtering without creating any suggestion images', (
   assert.equal(popup.hidden,true);
 });
 
-test('an early select-all follows the current query without reopening a blurred popup',async()=>{
+test('an early select-all follows the submitted query without reopening a blurred popup',async()=>{
   const input={value:'ic2 rubber',setAttribute(){},removeAttribute(){}};
   const popup={hidden:true,setAttribute(){},replaceChildren(){assert.fail('opened after blur');}};
   const ui=createBiomeSearchUI({input,popup,status:{},onFilter(){}});
@@ -45,6 +45,78 @@ test('an early select-all follows the current query without reopening a blurred 
   assert.ok(ui.keys.size>0);
   ui.sync(basic,'en','overworld');
   assert.equal(basic.search(input.value).candidates.length,1);
+});
+
+test('visible biomes commit immediately and queued searches keep their own text and order',async()=>{
+  const sample=biomes.find(b=>b.en==='Meadow');
+  const input={value:sample.key,setAttribute(){},removeAttribute(){}};
+  const ready=Promise.withResolvers(), selection=new BiomeSelection();
+  const ui=createBiomeSearchUI({input,popup:{setAttribute(){}},status:{},onFilter(keys,loading){if(!loading)ready.resolve();}});
+  const basic=createBiomeSearch(biomes,'overworld','rwg2-smooth');
+  const search=text=>{input.value=text;ui.sync(basic,'zh','overworld');};
+  search(sample.key);
+  ui.applyFilter(keys=>selectSearchResults(selection,keys,true));
+  assert.ok(selection.isSelected(sample.key),'the visible row must not wait for plants');
+  search('ic2 rubber');
+  ui.applyFilter(keys=>selectSearchResults(selection,keys,true));
+  search(sample.key);
+  ui.applyFilter(keys=>selectSearchResults(selection,keys,false));
+  search('no-such-plant');
+  await ready.promise;
+  const expected=index.search('ic2 rubber').keys;
+  expected.delete(sample.key);
+  assert.deepEqual(selection.exceptions,expected);
+  assert.equal(ui.keys.size,0);
+});
+
+test('a failed catalog can be retried without losing an earlier submission or undoing a cancellation',async()=>{
+  for(const cancel of [false,true]){
+    const basic=createBiomeSearch(biomes,'overworld','rwg2-smooth');
+    const failed=Promise.withResolvers(), retried=Promise.withResolvers();
+    const input={value:'ic2 rubber',setAttribute(){},removeAttribute(){}};
+    const popup={setAttribute(){},replaceChildren(){}};
+    let attempts=0,selected;
+    const ui=createBiomeSearchUI({input,popup,status:{},onFilter(keys,loading){
+      if(!loading)(attempts===1?failed:retried).resolve();
+    }});
+    ui.sync({search:basic.search,addVegetation(catalog){
+      if(++attempts===1)throw Error('temporary failure');
+      basic.addVegetation(catalog);
+    }},'zh','overworld');
+    ui.applyFilter(keys=>{selected=keys;});
+    await failed.promise;
+    if(cancel)ui.cancelFilter();
+    input.onfocus();input.onblur();
+    await retried.promise;
+    assert.deepEqual(selected,cancel?undefined:index.search(input.value).keys);
+  }
+});
+
+test('blur keeps a confirmed keyboard choice but not navigation alone, Escape or a different world',async()=>{
+  for(const action of ['confirm','move','escape','scope','manual','type','highlight']){
+    const input={value:'ic2 rubber',setAttribute(){},removeAttribute(){}};
+    const popup={children:[],setAttribute(){},replaceChildren(...rows){assert.equal(rows.length,0);}};
+    const chosen=[], ready=Promise.withResolvers();
+    const ui=createBiomeSearchUI({input,popup,status:{},onChoose:(entry,highlight)=>chosen.push([entry.id,highlight]),
+      onFilter(keys,loading){if(!loading)ready.resolve();}});
+    ui.sync(createBiomeSearch(biomes,'overworld','rwg2-smooth'),'zh','overworld');
+    const press=key=>input.onkeydown({key,preventDefault(){},stopPropagation(){}});
+    input.onfocus();
+    press('ArrowDown');
+    if(action!=='move')press('Enter');
+    if(action==='escape')press('Escape');
+    if(action==='scope')ui.sync(createBiomeSearch(biomes,'moon','rwg2-smooth'),'zh','moon');
+    if(action==='manual')ui.cancelFilter();
+    if(action==='highlight')ui.keepHighlightSetting();
+    if(action==='type'){input.value='no-such-plant';input.oninput();}
+    input.onblur();
+    await ready.promise;
+    assert.equal(popup.hidden,true);
+    assert.deepEqual(chosen,['confirm','type','highlight'].includes(action)
+      ? [[index.search('ic2 rubber').candidates[0].id,action!=='highlight']]:[],action);
+    if(action==='confirm')assert.equal(input.value,'橡胶树');
+    if(action==='type')assert.equal(input.value,'no-such-plant');
+  }
 });
 
 test('a delayed bulk choice cannot change another dimension or override a manual edit',async()=>{

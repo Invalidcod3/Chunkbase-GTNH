@@ -64,5 +64,10 @@ export function createBiomeSearch(biomes, dimension, generator) {
 }
 
 export function selectSearchResults(selection, keys, selected) {
-  for (const key of keys) if (selection.isSelected(key) !== selected) selection.toggle(key);
+  let changed = false;
+  for (const key of keys) if (selection.isSelected(key) !== selected) {
+    selection.toggle(key);
+    changed = true;
+  }
+  return changed;
 }

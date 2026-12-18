@@ -247,20 +247,25 @@ export function createThemeUI({view, getState, onResourceChange, onResourceIcons
   }
   let biomeRows=[];
   let biomeIndex;
-  function changeBiomes() {biomeSearch.cancelFilter();refreshBiomeChecks();view.recolorTiles();onBiomeChange();}
+  function changeBiomes() {refreshBiomeChecks();view.recolorTiles();onBiomeChange();}
   const biomeSearch = createBiomeSearchUI({input:$('biome-search'),popup:$('biome-suggestions'),status:$('biome-search-status'),onFilter:filterBiomes,
-    onChoose:entry=>{
+    onChoose:(entry,highlight=true)=>{
       if(entry.kind!=='vegetation')return;
       view.biomeSelection.selectAll(false);
       selectSearchResults(view.biomeSelection,entry.keys,true);
-      view.biomeSelection.enabled=true;changeBiomes();
+      if(highlight)view.biomeSelection.enabled=true;
+      changeBiomes();
     }});
-  $('biome-highlight').onchange=e=>{view.biomeSelection.enabled=e.target.checked;changeBiomes();};
+  $('biome-highlight').onchange=e=>{
+    biomeSearch.keepHighlightSetting();
+    view.biomeSelection.enabled=e.target.checked;
+    changeBiomes();
+  };
   function selectBiomes(value) {
     if(biomeSearch.filtered)return biomeSearch.applyFilter(keys=>{
-      selectSearchResults(view.biomeSelection,keys,value);
-      changeBiomes();
+      if(selectSearchResults(view.biomeSelection,keys,value))changeBiomes();
     });
+    biomeSearch.cancelFilter();
     view.biomeSelection.selectAll(value);
     changeBiomes();
   }
@@ -280,7 +285,8 @@ export function createThemeUI({view, getState, onResourceChange, onResourceIcons
       biomeLanguage=lang;
       $('biome-filters').replaceChildren(...biomeRows.map(b=>{
         const row=document.createElement('label');row.className='filter-row';row.dataset.key=b.key;row.title=b.key;
-        const input=document.createElement('input');input.type='checkbox';input.onchange=()=>{view.biomeSelection.toggle(b.key);changeBiomes();};
+        const input=document.createElement('input');input.type='checkbox';
+        input.onchange=()=>{biomeSearch.cancelFilter();view.biomeSelection.toggle(b.key);changeBiomes();};
         const swatch=document.createElement('span');swatch.className='biome-swatch';swatch.style.backgroundColor=b.color;swatch.setAttribute('aria-hidden','true');
         const name=document.createElement('span');name.className='filter-name';name.textContent=b[lang] || b.en;
         row.append(input,swatch,name);return row;
