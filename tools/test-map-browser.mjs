@@ -4,6 +4,9 @@ import {createLocalServer} from '../dist/start-local.mjs';
 import {runChromeFixture} from './run-chrome-fixture.mjs';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
+const webgpu = process.argv.includes('--webgpu');
+const route = webgpu ? '/smoke?webgpu' : '/smoke';
+const mines = webgpu && await readFile(new URL('../tests/fixtures/mineshaft-starts-291.json',import.meta.url));
 const script = await readFile(new URL('../tests/browser/map-smoke.mjs', import.meta.url));
 const notices = await readFile(new URL('../tests/browser/startup-notices.mjs', import.meta.url));
 const recovery = await readFile(new URL('../tests/browser/startup-recovery.mjs', import.meta.url));
@@ -35,12 +38,14 @@ const result = Promise.withResolvers();
 const startMap = Promise.withResolvers();
 server.removeListener('request', serve);
 server.on('request', (req, res) => {
-  if (req.url === '/smoke') {
+  if (req.url === route) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.end('<!doctype html><iframe title="Map" width="390" height="720" src="/"></iframe><script type="module" src="/smoke.mjs"></script>');
   } else if (req.url === '/smoke.mjs') {
     res.setHeader('Content-Type', 'text/javascript');
     res.end(script);
+  } else if (webgpu && req.url === '/mineshaft-starts-291.json') {
+    res.writeHead(200,{'Content-Type':'application/json'}).end(mines);
   } else if (req.url === '/startup-notices.mjs') {
     res.setHeader('Content-Type', 'text/javascript');
     res.end(notices);
@@ -99,5 +104,6 @@ server.on('request', (req, res) => {
     });
   } else serve(req, res);
 });
-await runChromeFixture(server, '/smoke', result.promise);
+await runChromeFixture(server, route, result.promise);
+if (webgpu) console.log('WebGPU matched CPU flags and 214 saved mineshafts over 89,517 chunks.');
 console.log('Browser passed startup notices, environment failure and recovery, delayed settings, registry and tile recovery, zoom and pan, freeze/resume, layer cache, filters, profile warnings, dungeon failure, world switching, exports, compute preferences, read-only seed history, blocked IndexedDB, persistent tile reuse, isolation and eviction checks.');

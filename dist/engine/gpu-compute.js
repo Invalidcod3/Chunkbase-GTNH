@@ -26,7 +26,12 @@ export class GpuCompute {
   }
   get minSamples(){return this.level===4?256:1024;}
   release() {
-    const d=this.device;this.device=null;this.initializing=null;this.pipelines=null;this.verified.clear();d?.destroy();
+    const device=this.device;
+    this.device=null;
+    this.initializing=null;
+    this.pipelines=null;
+    this.verified.clear();
+    device?.destroy();
   }
   fail(state='failed') {this.generation++;this.release();this.status(state);}
   async ready() {
@@ -99,8 +104,12 @@ export class GpuCompute {
     const bytes=plan.count*4,buffers=[];
     // WebGPU usage flags: MAP_READ=1, COPY_SRC=4, COPY_DST=8, STORAGE=128.
     const buffer=(size,usage)=>{const b=d.createBuffer({size,usage});buffers.push(b);return b;};
-    d.pushErrorScope('out-of-memory');d.pushErrorScope('internal');d.pushErrorScope('validation');
+    let values,cleanupError,scopes=0;
     try {
+      for(const filter of ['out-of-memory','internal','validation']){
+        d.pushErrorScope(filter);
+        scopes++;
+      }
       if(Math.max(bytes,plan.input.byteLength,plan.params.byteLength)>Math.min(d.limits.maxBufferSize,d.limits.maxStorageBufferBindingSize)
         ||Math.ceil(plan.count/64)>d.limits.maxComputeWorkgroupsPerDimension)throw new Error('GPU limits');
       const params=buffer(plan.params.byteLength,136),input=buffer(plan.input.byteLength,136),output=buffer(bytes,132),read=buffer(bytes,9);
@@ -111,14 +120,24 @@ export class GpuCompute {
       pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(plan.count/64));pass.end();
       encoder.copyBufferToBuffer(output,0,read,0,bytes);d.queue.submit([encoder.finish()]);
       await deadline(read.mapAsync(1));
-      const values=new Uint32Array(read.getMappedRange()).slice();read.unmap();
+      values=new Uint32Array(read.getMappedRange()).slice();
+      read.unmap();
       if(values.length!==plan.count||values.some(v=>!(plan.validate?plan.validate(v):validComputeValue(plan.kernel,v))))throw new Error('Invalid GPU output');
-      return values;
     } finally {
-      for(const b of buffers)b.destroy();
-      const errors=await Promise.all([d.popErrorScope(),d.popErrorScope(),d.popErrorScope()]);
-      if(errors.some(Boolean))throw new Error('GPU dispatch failed');
+      // Drain every scope even on partial setup or device loss. Report a
+      // cleanup failure only if there was no original dispatch error.
+      for(const buffer of buffers){
+        try {buffer.destroy();}
+        catch(error){cleanupError ??= error;}
+      }
+      try {
+        const errors=await deadline(Promise.all(Array.from({length:scopes},async()=>d.popErrorScope())));
+        const cause=errors.find(Boolean);
+        if(cause)cleanupError ??= new Error('GPU dispatch failed',{cause});
+      } catch(error){cleanupError ??= error ?? new Error('GPU cleanup failed');}
     }
+    if(cleanupError)throw cleanupError;
+    return values;
   }
   async run(plan,{signal}={}) {
     check(signal);
@@ -144,7 +163,7 @@ export class GpuCompute {
         this.verified.add(plan.kernel);
       }
       this.status('active');return data;
-    } catch(error) {
+    } catch {
       check(signal);
       if(generation===this.generation)this.fail();
       return null;

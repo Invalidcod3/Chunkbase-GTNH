@@ -130,6 +130,44 @@ function harness(options={}) {
   const compute=new GpuCompute({getGpu,onStatus:s=>states.push(s)});
   return {compute,devices,states,calls,get adapterCalls(){return adapterCalls;}};
 }
+test('dispatch drains all scopes and preserves the map error when cleanup also fails',async()=>{
+  const options={},h=harness(options);
+  h.compute.setEnabled(true);
+  assert.equal(await h.compute.ready(),true);
+  const device=h.devices[0],first=device.buffers.length;
+  let pops=0;
+  device.popErrorScope=async()=>{
+    if(++pops===1)throw Error('scope rejected');
+    return {message:'validation failure'};
+  };
+  options.mapFailure=true;
+  await assert.rejects(h.compute.dispatch(endPlan(endQuery)),/^Error: map$/);
+  assert.equal(pops,3);
+  assert.equal(device.buffers.length-first,4);
+  assert.ok(device.buffers.every(b=>b.destroyed));
+  assert.ok(h.compute.enabled);
+  options.mapFailure=false;
+  assert.equal(await h.compute.sampleEnd(endQuery),null);
+  assert.equal(pops,6);
+  assert.equal(h.compute.state,'failed');
+  assert.equal(device.destroyed,true);
+});
+
+test('partial GPU setup only releases the scopes opened for that dispatch',async()=>{
+  const h=harness();
+  h.compute.setEnabled(true);
+  assert.equal(await h.compute.ready(),true);
+  const device=h.devices[0];
+  const opened=[];
+  device.pushErrorScope=name=>{
+    if(name==='validation')throw Error('scope failed');
+    opened.push(name);
+  };
+  device.popErrorScope=async()=>{assert.ok(opened.pop());return null;};
+  await assert.rejects(h.compute.dispatch(endPlan(endQuery)),/scope failed/);
+  assert.deepEqual(opened,[]);
+});
+
 test('disabled, tiny and unsupported queries do not request a device',async()=>{
   const h=harness();assert.equal(await h.compute.sampleEnd(endQuery),null);
   assert.deepEqual(await h.compute.structures(mineQuery),predictStructures(mineQuery));

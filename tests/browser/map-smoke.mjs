@@ -19,6 +19,36 @@ async function checkRasterBudgets(){
   }
 }
 
+async function checkWebGpuMineshafts(){
+  const {GpuCompute}=await import('/engine/gpu-compute.js');
+  const {mineshaftPlan}=await import('/engine/gpu-compute-plans.js');
+  const samples=await (await fetch('/mineshaft-starts-291.json')).json();
+  const gpu=new GpuCompute();
+  gpu.setLevel(4);
+  try {
+    if(!await gpu.ready())throw Error('WebGPU unavailable or self-test failed: '+gpu.state);
+    let chunks=0,hits=0;
+    for(const {seed,bounds,starts} of samples){
+      const expected=new Set(starts.map(point=>point.join(':')));
+      for(const [x,z,right,end] of bounds){
+        const plan=mineshaftPlan({seed,dimension:'overworld',config:{overworldGenerator:'rwg2-smooth-291'},
+          bounds:{minX:x*16,minZ:z*16,maxX:right*16,maxZ:end*16}});
+        // Dispatch directly so small ranges cannot silently take the CPU path.
+        const actual=await gpu.dispatch(plan),reference=plan.reference();
+        if(actual.some((flag,i)=>flag!==reference[i]))throw Error('GPU mine flags differ for '+seed);
+        for(const point of plan.markers(actual)){
+          const key=(point.x-8)/16+':'+(point.z-8)/16;
+          if(!expected.delete(key))throw Error('Unexpected mine '+seed+' '+key);
+          hits++;
+        }
+        chunks+=plan.count;
+      }
+      if(expected.size)throw Error('Missing mine starts for '+seed);
+    }
+    if(chunks!==89517 || hits!==214)throw Error('Incomplete GPU mine fixture');
+  } finally {gpu.setLevel(0);}
+}
+
 async function checkResourceTerrainRelease(){
   const worker=new Worker('/engine/worker.js',{type:'module'});
   let releases=0;
@@ -696,6 +726,7 @@ async function run() {
   await checkStartupRecovery(until);
   const {checkFluidPixels}=await import('./fluid-frame.mjs');
   checkFluidPixels();
+  if(location.search==='?webgpu')await checkWebGpuMineshafts();
 }
 
 try {

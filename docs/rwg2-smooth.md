@@ -88,6 +88,8 @@ Java 适配器重放群系混合、地形、河流、地表替换、洞穴、火
 
 可运行 `node --test tests/mineshafts.test.mjs tests/gpu-compute.test.mjs tests/rwg2-dungeon-verification.test.mjs`。随源码提供的[回归样本](../tests/fixtures/mineshaft-starts-291.json)只含筛种器测试世界的范围和起点，覆盖 89,517 个区块和 214 个去重起点。启动器存档和游戏文件不随源码分发。
 
+在支持 WebGPU 的机器上运行 `node tools/test-map-browser.mjs --webgpu` 可直接向设备提交这批样本的 429 个矩形，逐区块比较 CPU 标志，再独立核对存档起点。设备不可用或自检失败时该命令会报错。常规浏览器测试无需 WebGPU。
+
 自定义环境关闭 Hodgepodge `fastRandom` 时，在环境 JSON 中使用 `"mineshaftFastRandom": false`。环境采集工具会读取 `hodgepodge.cfg` 的该项。`mineshaftsEnabled` 仍控制是否生成矿井。隐藏图层只影响显示，地牢避让仍考虑世界中的矿井。未指定生成器和随机规则的底层原生查询保留原有 Java 参考算法。
 
 ## 按需采样与性能（2026-11-01）
