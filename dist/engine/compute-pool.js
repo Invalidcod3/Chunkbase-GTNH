@@ -152,22 +152,45 @@ export class ComputePool {
     this.epoch++;for(const job of this.jobs)this.finish(job,new Error('CANCELLED'));
     this.queue=[];for(const c of this.clients)c.reset(options);this.retire();this.reportCapacity();
   }
+  async retryPacks(query,{onRegistryReady,...options}) {
+    if(this.changingRegistry)throw Error('CANCELLED');
+    if(!this.clients.some(c=>!c.failure&&!c.closed))this.retryCapacity();
+    const clients=this.clients.filter(c=>!c.failure&&!c.closed);
+    if(!clients.length)throw Error('无法重建计算线程，请重试或刷新页面');
+    // A new helper would read the previous registry. Hold dispatch until every
+    // worker, including draining ones, and the page agree on the new palette.
+    const installing=Array.isArray(query?.descriptors), epoch=this.epoch;
+    if(installing)this.changingRegistry=true;
+    try {
+      const results=await Promise.all(clients.map(c=>c.request('retryPacks',query,options)));
+      const errors=[...new Map(results.flat().map(e=>[e.id,e])).values()];
+      if(installing) {
+        if(epoch!==this.epoch || options.signal?.aborted || this.closed)throw Error('CANCELLED');
+        const failure=errors.find(e=>e.id==='registry');
+        if(failure)throw Error(failure.error);
+        onRegistryReady?.(query.descriptors);
+      }
+      return errors;
+    } catch(error) {
+      if(installing && !this.closed) {
+        // Some workers may already have registered the new indices. Start
+        // fresh from the page's last committed registry on the next request.
+        for(const client of this.clients)client.close();
+        this.clients=[];
+        this.states.clear();
+        this.sleeping=true;
+      }
+      throw error;
+    } finally {
+      if(installing)this.changingRegistry=false;
+      for(const c of clients)if(!c.pending.size&&!this.running.has(c))this.idleSince.set(c,this.now());
+      this.retire();this.reportCapacity();this.pump();this.scheduleIdleTrim();
+    }
+  }
   async request(action,query,options={}) {
     if(this.closed)throw new Error('CANCELLED');
     if(options.signal?.aborted)throw new Error('CANCELLED');
-    // Recovery must reach every loaded module graph, including draining ones.
-    if(action==='retryPacks') {
-      if(!this.clients.some(c=>!c.failure&&!c.closed))this.retryCapacity();
-      const clients=this.clients.filter(c=>!c.failure&&!c.closed);
-      if(!clients.length)throw new Error('无法重建计算线程，请重试或刷新页面');
-      try {
-        const results=await Promise.all(clients.map(c=>c.request(action,query,options)));
-        return [...new Map(results.flat().map(e=>[e.id,e])).values()];
-      } finally {
-        for(const c of clients)if(!c.pending.size&&!this.running.has(c))this.idleSince.set(c,this.now());
-        this.retire();this.reportCapacity();this.pump();this.scheduleIdleTrim();
-      }
-    }
+    if(action==='retryPacks')return this.retryPacks(query,options);
     const key=[action,query.seed,query.dimension,Math.floor((query.x??query.bounds?.minX??0)/512),Math.floor((query.z??query.bounds?.minZ??0)/512)].join('/');
     let hash=0;for(const c of key)hash=(Math.imul(hash,31)+c.charCodeAt(0))>>>0;
     return new Promise((resolve,reject)=>{
@@ -205,7 +228,7 @@ export class ComputePool {
     return `${job.action}/${job.query.dimension}/${job.query.config?.overworldGenerator||''}/${job.action==='sampleBiomes'?(job.query.preview?'preview':job.workClass):job.query.structureGroup||''}`;
   }
   pump() {
-    if(this.closed||this.paused||this.pumping)return;
+    if(this.closed||this.paused||this.pumping||this.changingRegistry)return;
     this.pumping=true;
     try {
       this.queue=this.queue.filter(job=>!job.done).sort((a,b)=>a.priority-b.priority);

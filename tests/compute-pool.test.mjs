@@ -263,6 +263,62 @@ test('GPU status reports partial fallback and recovery reaches all live workers'
   const retry=pool.request('retryPacks',{});workers.forEach(w=>answer(w,[{id:'same',error:'example'}]));assert.equal((await retry).length,1);
   pool.close();await assert.rejects(pool.request('predictStructures',query),/CANCELLED/);
 });
+test('registry recovery holds new workers and queued requests until the page has installed its palette',async t=>{
+  const {pool,workers,answer}=fixture();
+  t.after(()=>pool.close());
+  let committed=false;
+  const retry=pool.request('retryPacks',{descriptors:[]},{onRegistryReady(){
+    assert.equal(workers.length,1);
+    assert.equal(pool.running.size,0);
+    committed=true;
+    pool.reset();
+  }});
+  pool.setParallelism(4);
+  const old=pool.request('sampleBiomes',query);
+  const cancelled=assert.rejects(old,/CANCELLED/);
+  assert.equal(workers.length,1,'a new helper would inherit the failed registry');
+  answer(workers[0],[]);
+  await retry;
+  await cancelled;
+  assert.equal(committed,true);
+  const fresh=[pool.request('predictStructures',query),pool.request('predictStructures',query)];
+  assert.equal(workers.length,2);
+  workers.forEach(w=>answer(w,[]));
+  await Promise.all(fresh);
+});
+test('a partially installed registry cannot leak into the next world after interruption',async t=>{
+  const {pool,workers,answer}=fixture();
+  t.after(()=>pool.close());
+  pool.setParallelism(2);
+  const initial=[pool.request('predictStructures',query),pool.request('predictStructures',query)];
+  workers.forEach(w=>answer(w,[]));
+  await Promise.all(initial);
+  const old=workers.slice();
+  const retry=pool.request('retryPacks',{descriptors:[]},{onRegistryReady(){assert.fail('interrupted install');}});
+  answer(old[0],[]);
+  pool.reset();
+  const next=pool.request('predictStructures',query);
+  await assert.rejects(retry,/CANCELLED/);
+  assert.ok(old.every(w=>w.closed));
+  answer(workers.at(-1),['native']);
+  assert.deepEqual(await next,['native']);
+  const recovered=pool.request('retryPacks',{descriptors:[]});
+  answer(workers.at(-1),[]);
+  assert.deepEqual(await recovered,[]);
+});
+test('an invalid worker registry leaves the page uncommitted and a later retry uses a fresh worker',async t=>{
+  const {pool,workers,answer}=fixture();
+  t.after(()=>pool.close());
+  const retry=pool.request('retryPacks',{descriptors:[]},{onRegistryReady(){assert.fail('invalid registry');}});
+  answer(workers[0],[{id:'registry',error:'invalid palette'}]);
+  await assert.rejects(retry,/invalid palette/);
+  let ready=false;
+  const second=pool.request('retryPacks',{descriptors:[]},{onRegistryReady(){ready=true;}});
+  assert.equal(workers.length,2);
+  answer(workers[1],[{id:'optional',error:'optional pack failed'}]);
+  assert.deepEqual(await second,[{id:'optional',error:'optional pack failed'}]);
+  assert.equal(ready,true);
+});
 test('a failed auxiliary worker falls back to primary, but cancellation or reset never retries obsolete work',async()=>{
   const {pool,workers,answer}=fixture();pool.setParallelism(2);
   const jobs=[pool.request('predictStructures',query),pool.request('predictStructures',query)];

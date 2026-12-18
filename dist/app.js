@@ -624,31 +624,14 @@ $("retry-map").onclick = async () => {
   if(!preferencesReady)return;
   $("retry-map").disabled=true;
   try {
-    const {descriptors,errors}=await retryPacks();
-    let restored;
-    if(descriptors){
-      restored=installWorld(descriptors,installedConfig(),viewBeforeRegistryRetry);
-      clearTimeout(resourceFilterChanged.timer);
-      if(restored){
-        $('seed').value=seed;
-        loadWorld({config,dimension});
-      } else {
-        // Native fallback samples and in-progress exports used the old providers.
-        mapExportJob.cancel();
-        viewportScan.invalidate();
-        regionWorldRevision=++worldRevision;
-        workerClient.reset();
-      }
-      syncOverworldControls();applyLanguage();
-      persistPreferences();
-    }
+    const {descriptors,errors,restored}=await retryPacks();
     if(errors.length)toast(errors.map(e=>e.id+': '+e.error).join('\n'));
     // loadWorld already reset the tile queue and scheduled the restored view.
     if(!restored) {
       view.retryFailedTiles({sourceChanged:!!descriptors});
       refreshStructures(view.bounds());
     }
-  }catch(error){toast(error.message);}finally{$("retry-map").disabled=false;}
+  }catch(error){if(error.message!=='CANCELLED')toast(error.message);}finally{$("retry-map").disabled=false;}
 };
 $("detail-close").onclick = () => {
   $("detail").hidden = true;
@@ -680,16 +663,32 @@ $("config-download").onclick = () =>
 const mapExportJob = bindMapExports({$, view, viewportScan, getWorld, getLanguage:()=>language, request, toast});
 async function retryPacks() {
   const descriptors=registryFailed?await readRegistry():null;
-  // Keep recovery available if a world change interrupts the worker retry.
-  const errors=await request('retryPacks',descriptors?{descriptors}:{}, {priority:0});
-  if(descriptors){
-    const failure=errors.find(e=>e.id==='registry');
-    if(failure)throw Error(failure.error);
-    registryRequest=Promise.resolve(descriptors);
-    installPacks(descriptors);
-    registryFailed=false;
-  }
-  return {descriptors,errors};
+  let restored;
+  const errors=await request('retryPacks',descriptors?{descriptors}:{}, {
+    priority:0,
+    onRegistryReady(packs) {
+      // No queued work can start until both the palette and the world are ready.
+      registryRequest=Promise.resolve(packs);
+      installPacks(packs);
+      registryFailed=false;
+      if(!preferencesReady)return;
+      restored=installWorld(packs,installedConfig(),viewBeforeRegistryRetry);
+      clearTimeout(resourceFilterChanged.timer);
+      if(restored){
+        $('seed').value=seed;
+        loadWorld({config,dimension});
+      } else {
+        // Native fallback samples and in-progress exports used the old providers.
+        mapExportJob.cancel();
+        viewportScan.invalidate();
+        regionWorldRevision=++worldRevision;
+        workerClient.reset();
+      }
+      syncOverworldControls();applyLanguage();
+      persistPreferences();
+    },
+  });
+  return {descriptors,errors,restored};
 }
 function installPacks(packs) {
   for (const pack of packs) {

@@ -16,6 +16,8 @@ UI 不依赖 GTNH Java 类；Provider 不依赖 DOM。更换 Illustrator 设计�
 
 故障期间主动导入的新配置优先。导入时先校验维度 ID，目录恢复后再按已注册的维度筛选，最后更新地图、缓存和偏好。[偏好合并](../dist/preferences.js) · [浏览器故障回归](../tests/browser/startup-recovery.mjs)
 
+把新目录发送到已有 Worker 后，线程池暂停派发排队任务和扩容，直到页面也安装好调色板并切换世界。若重试中断，部分 Worker 可能已经注册了新索引。线程池会丢弃这批 Worker，下次从页面最后确认的目录重新开始。只重试某个已知函数包时，不更换目录。[线程池回归](../tests/compute-pool.test.mjs)
+
 ## 地图
 
 - 默认每方块 0.25 屏幕像素，8 级缩放相差两倍；缩放中心固定在鼠标位置。

@@ -14,13 +14,18 @@ export async function checkStartupRecovery(until) {
   const frames=[];
   async function open(fault) {
     const frame=document.createElement('iframe'), calls=[];
-    const page={fault,calls,attempts:0,frame,el:id=>frame.contentDocument.getElementById(id)};
+    const page={fault,calls,attempts:0,registrations:[],frame,el:id=>frame.contentDocument.getElementById(id)};
     const gate=Promise.withResolvers();
     page.release=gate.resolve;
     window.probeStartup=win=>{
       const fetch=win.fetch.bind(win), post=win.Worker.prototype.postMessage;
       win.Worker.prototype.postMessage=function(message,...args) {
-        if(message.action==='initPacks')page.registered=true;
+        if(message.action==='initPacks')page.registrations.push(message);
+        if(page.fault==='delay-retry' && message.action==='retryPacks') {
+          page.retryPending=true;
+          gate.promise.then(()=>post.call(this,message,...args));
+          return;
+        }
         if(message.action==='sampleBiomes'||message.action.startsWith('predict'))calls.push(message);
         return post.call(this,message,...args);
       };
@@ -46,7 +51,7 @@ export async function checkStartupRecovery(until) {
     frame.srcdoc=html;
     document.body.append(frame);
     frames.push(frame);
-    await until('startup probe worker directory',()=>page.registered);
+    await until('startup probe worker directory',()=>page.registrations.length);
     return page;
   }
   const ready=page=>until('restored map and first structure request',()=>page.el('map-loading').hidden &&
@@ -106,12 +111,27 @@ export async function checkStartupRecovery(until) {
       page.frame.remove();
     }
     await fetch('/fail-next-registry',{method:'POST'});
-    const interrupted=await open(null);
+    const interrupted=await open('delay-retry');
     await until('unavailable directory',()=>!interrupted.el('retry-map').hidden);
+    const threads=interrupted.el('compute-parallelism');
+    threads.value='1';
+    threads.dispatchEvent(new Event('change'));
     interrupted.el('retry-map').click();
+    await until('pending registry broadcast',()=>interrupted.retryPending);
+    const workersBefore=interrupted.registrations.length;
+    interrupted.calls.length=0;
+    threads.value='4';
+    threads.dispatchEvent(new Event('change'));
+    interrupted.el('home').click();
+    await sleep(350);
+    if(interrupted.registrations.length!==workersBefore || interrupted.calls.length)
+      throw Error('Started a worker or sampled the temporary view during registry installation');
+    interrupted.release();
     await until('registry restores the saved world',()=>interrupted.el('map-loading').hidden &&
       interrupted.calls.some(m=>m.action==='sampleBiomes' && m.query.seed==='9007199254740993'));
     if(interrupted.el('overworld-generator').value!=='rwg2-smooth')throw Error('Lost generator on registry recovery');
+    if(interrupted.registrations.slice(workersBefore).some(m=>m.error) ||
+        interrupted.calls.some(m=>m.query.seed!=='9007199254740993'))throw Error('A helper inherited the failed registry or native view');
 
     // An intentional import can be identical to the old fallback. The source of
     // this configuration must survive subsequent edits and another page load.
