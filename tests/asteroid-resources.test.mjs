@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {selectAsteroidResource,validateAsteroidResources,createFreshEndClassifier} from '../dist/engine/asteroid-resources.js';
 import {createProspectingProvider} from '../dist/engine/prospecting.js';
-import {createAsteroidProvider} from '../dist/engine/asteroids.js';
+import {createAsteroidProvider,selectAsteroid} from '../dist/engine/asteroids.js';
 import {validateResources,resourceMatches,resourcePoints} from '../dist/engine/resources.js';
 import {journeyMap,resourceCsv} from '../dist/export.js';
 const display=small=>({id:small?'asteroid.small:ore.small.iron':'asteroid.vein:ore.mix.naquadah',name:'Iron',materials:'Iron',color:'#abcdef'});
@@ -50,6 +50,27 @@ test('End routes island veins and void asteroids with explicit fresh-state certa
   const resources=new Map(result.filter(d=>d.kind==='ASTEROID_VEIN').map(d=>[`${d.x}:${d.z}`,d]));
   const asteroids=structures.filter(d=>d.kind==='END_NAQUADAH_ASTEROID');assert.ok(asteroids.length>0);
   for(const s of asteroids){const d=resources.get(`${s.x}:${s.z}`);assert.ok(d);assert.equal(s.y,d.y);assert.equal(s.size,d.size);}
+});
+test('distant End chunks use GT int routing for both map layers and long distance for the desktop selector',async()=>{
+  const noIslands={...end,heeEnabled:false};
+  const isVoid=createFreshEndClassifier(0n,noIslands);
+  // DimensionDef.getEffectiveDefForChunk uses imul, imul, iadd, then a signed comparison.
+  for(const [x,z,expected] of [[16,0,false],[16,1,true],[46340,0,true],[46341,0,false],
+    [-46341,0,false],[32768,32768,false],[65536,16,false],[65536,17,true],[-65536,-17,true]])
+    assert.equal(isVoid(x,z),expected,`${x},${z}`);
+  const desktop={schemaVersion:1,algorithm:'galacticgreg-current',enabled:true,probability:4,minY:50,maxY:100,
+    materials:[[{name:'ore.mix.naquadah',weight:1}]],...noIslands};
+  const resourceProfile={...ap,end:noIslands};
+  const structures=createAsteroidProvider(desktop,{resourceProfile});
+  const resources=provider({asteroidProfile:resourceProfile});
+  // Two surviving seed-0 selections from the desktop JVM oracle. Its long
+  // exclusion radius must not replace GT's wrapped result in the full pack.
+  for(const [cx,cz,x,z] of [[70678,986236,1130858,15779780],[1229087,-118368,19665406,-1893880]]) {
+    assert.deepEqual(selectAsteroid(0n,cx,cz,desktop),{kind:'END_NAQUADAH_ASTEROID',x,z});
+    const query={...q,dimension:'end',bounds:{minX:cx*16,minZ:cz*16,maxX:cx*16+16,maxZ:cz*16+16}};
+    assert.equal((await structures.predictStructures(query)).some(m=>m.kind.endsWith('_ASTEROID')),false);
+    assert.equal((await resources.predictResources(query)).some(m=>m.kind.startsWith('ASTEROID_')),false);
+  }
 });
 test('asteroid validation, height filtering and exports retain clipped envelope and centre',async()=>{
   const d={...display(true),kind:'ASTEROID_SMALL',source:'PREDICTED',x:-258,z:364,y:250,size:12,minY:237,maxY:254,certainty:'EXACT_FRESH_END'};

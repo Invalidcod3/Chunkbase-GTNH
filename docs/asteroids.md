@@ -1,6 +1,6 @@
 # 末地矿物小行星
 
-已接入 `END_NAQUADAH_ASTEROID`、`END_SCHEELITE_ASTEROID`、`END_PLATINUM_ASTEROID`，保留原 Worker 的矿物筛选范围、图标、过滤和导出方式。实际矿物配置仅安装在私有静态预览中；浏览器不连接游戏，不上传种子。
+完整校准包的兴趣点图层包含 `END_NAQUADAH_ASTEROID`、`END_SCHEELITE_ASTEROID`、`END_PLATINUM_ASTEROID`。矿脉图层覆盖完整矿组。直接运行仓库的 `dist/` 时没有这份矿表。计算在浏览器内完成，无需连接游戏或上传种子。
 
 ## GTNH 2.9.0+ 右键核查
 
@@ -76,6 +76,8 @@ Windows 无头 Chrome 159，本地完整校准包，先打开末地矿脉地图�
 ## 桌面参考与岛屿避让
 
 `AsteroidCapture` 读取 GalacticGreg 的末地小行星配置。浏览器保留原 Worker 的 64 位种子、XSTR、随机数副本、完整权重表和坐标抽取顺序。下列桌面对照使用原有的包含上限规则，完整包中的 2.9.0+ 末地实际生成结果以存档回归为准。
+
+远处区块的距离判断也有两套规则。GTNH 2.9.x 的 `DimensionDef.getEffectiveDefForChunk` 以 Java 有符号 32 位整数计算区块坐标平方和，与 256 比较。完整包的兴趣点和矿脉图层共用这一判断。旧桌面 `EndAsteroidPredictor` 先转为 `long`，兼容选择器保留这一行为。例如区块 (65536, 0) 的平方和在游戏中溢出为 0，桌面结果为 4294967296。把桌面选择器也改为 32 位会丢掉本机 10,240 条 JVM 对照中的 12 个有效候选。[边界与两图层回归](../tests/asteroid-resources.test.mjs)
 
 结果标为“全新末地位置”，不标为存档记录。中央 16 区块半径内排除；HEE 排除范围按输入种子的岛屿起始区块重建，包含起点至正方向第 14 区块的正方形；混沌岛使用原 DE 最近中心规则和 GT 排除半径。HEE 配色图层的圆形示意不能用于小行星避让。界面的混沌岛开关／间距同时影响显示和避让。
 

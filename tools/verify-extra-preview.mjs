@@ -10,14 +10,28 @@ globalThis.fetch=async url=>{
 };
 try{
   const {loadProviders,findProvider}=await import(new URL('engine/packs.js',root));
-  const {dimensions,registerDimension,biomeRegistry}=await import(new URL('engine/catalog.js',root));
+  const {dimensions:builtIn,biomeRegistry}=await import(new URL('engine/catalog.js',root));
+  const {withPackDimensions,withOverworldGenerator}=await import(new URL('page-dimensions.js',root));
+  const {overworldGenerators}=await import(new URL('engine/overworld.js',root));
   const {validateConfig}=await import(new URL('engine/config.js',root));
   const installed=await loadProviders();
   assert.ok(!installed.registryError);assert.ok(installed.every(p=>!p.error),'Every installed provider must load');
-  for(const {descriptor} of installed)for(const entry of descriptor.dimensions){
-    const d=registerDimension(entry);d.map||=entry.capabilities.includes('biomes');d.structures||=entry.capabilities.includes('structures');d.resources||=entry.capabilities.includes('resources');
+  // Use the actual page menu. Unioning capabilities in the global catalog
+  // could hide an unavailable layer in one of the generation modes.
+  const packs=installed.map(p=>p.descriptor);
+  const dimensions=packs.reduce(withPackDimensions,builtIn);
+  for(const generator of overworldGenerators) {
+    const menu=withOverworldGenerator(dimensions,packs,generator);
+    assert.equal(menu.length,42,generator);
+    assert.equal(menu.filter(d=>d.map).length,42,generator);
+    assert.deepEqual(menu.filter(d=>!d.resources).map(d=>d.key),['deep_dark'],generator);
+    for(const d of menu.filter(d=>d.resources)) {
+      assert.ok(d.resourceModes?.includes('ORES'),generator+' '+d.key);
+      for(const mode of d.resourceModes)assert.ok(d.resourceOptions?.[mode]?.length,generator+' '+d.key+' '+mode);
+    }
+    assert.equal(menu.filter(d=>d.resourceModes?.includes('FLUID')).length,22,generator);
   }
-  const config=validateConfig({...JSON.parse(await readFile(new URL('environment.json',root),'utf8')),overworldGenerator:'rwg-alpha'});
+  const config=validateConfig({...JSON.parse(await readFile(new URL('environment.json',root),'utf8')),overworldGenerator:'rwg-alpha'},dimensions);
   const spawn=await findProvider(installed,'overworld','predictSpawn',config).predictSpawn({seed:'9223372036854775807',dimension:'overworld',config});assert.equal(spawn.status,'ESTIMATED');assert.deepEqual([spawn.x,spawn.z],[41,-41]);assert.equal(spawn.y,undefined);
   const around=await findProvider(installed,'overworld','predictStructures',config).predictStructures({seed:'9223372036854775807',dimension:'overworld',config,excludedKinds:['VANILLA_SPAWNER_DUNGEON','THAUMCRAFT_AURA_NODE','THAUMCRAFT_ELDRITCH_ALTAR'],bounds:{minX:-64,minZ:-64,maxX:64,maxZ:64}});assert.deepEqual(around.filter(m=>m.kind==='WORLD_SPAWN').map(m=>[m.x,m.z]),[[41,-41]]);
   if(installed.some(p=>p.descriptor.overworldGenerators?.includes('rwg2-smooth'))){
@@ -38,7 +52,6 @@ try{
     assert.ok(markers.some(m=>m.kind==='WORLD_SPAWN'&&m.x===0&&m.z===0));
     assert.ok(markers.some(m=>m.kind==='THAUMCRAFT_AURA_NODE'&&m.x===26&&m.z===22));
   }
-  assert.equal(dimensions.length,42);assert.equal(dimensions.filter(d=>d.resources).length,41);assert.equal(dimensions.filter(d=>d.map).length,42);
   for(const d of dimensions)assert.ok(Number.isInteger(config.dimensionIds[d.key]));
   assert.notEqual(config.dimensionIds.mehen,config.dimensionIds.makemake);
   assert.notEqual(config.dimensionIds.deep_dark,config.dimensionIds.everglades);
@@ -67,5 +80,5 @@ try{
     assert.equal(findProvider(installed,d.key,'predictStructures'),undefined);
     assert.ok(findProvider(installed,d.key,'predictResources'));
   }
-  console.log('Installed preview verified: 42 biome maps, 41 resource dimensions, 24 configured constant biome maps, existing structure routing preserved.');
+  console.log('Installed preview verified across all generators: 42 biome maps, 41 ore and 22 fluid layers, 24 configured constant biome maps, existing structure routing preserved.');
 }finally{globalThis.fetch=originalFetch;}
