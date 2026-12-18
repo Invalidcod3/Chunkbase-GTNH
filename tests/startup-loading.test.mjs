@@ -36,6 +36,12 @@ test('only legacy deployments may omit environment settings, and a failed reques
     {schemaVersion:2}),{error:'invalid'});
   assert.deepEqual(await read({...build,environmentId:'c0feb8185eada0652d0bbc0bcb2078ad40a2d115c01cbc722c447db23e1e5510'},
     environment),{error:'invalid'});
+  const profile='f0b0327e3bb4f869ea11a8d0d2b46c4001bdaf7e121b7879dc153d5658dd3c02';
+  assert.deepEqual(await read({...build,viewProfileId:profile},environment),{error:'invalid'});
+  for(const viewProfileId of [null,[profile],'','wrong'])
+    assert.deepEqual(await read({...build,viewProfileId},environment),{error:'invalid'});
+  const custom={...build,viewProfileId:'a'.repeat(64)};
+  assert.deepEqual(await read(custom,environment),{build:custom,environment});
 });
 
 test('installation deadline includes an interrupted response body and retry starts a fresh request',async t=>{

@@ -14,6 +14,14 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def view_profile_id(root):
+    # Same ordered, LF-normalized inputs as release-runtime.mjs. Calibration
+    # reports also hash the application source, which changes independently.
+    inputs = json.loads((ROOT/'tools/view-profile.json').read_text(encoding='utf-8'))
+    hashes = [hashlib.sha256((root/name).read_bytes().replace(b'\r\n', b'\n')).hexdigest() for name in inputs]
+    return hashlib.sha256(''.join(hashes).encode('ascii')).hexdigest()
+
+
 def colors(descriptors):
     # Execute the reference Amidst's unchanged default-color methods on the JVM.
     source = ROOT/'tools/desktop-display/GtnhBiomeColorPalette.java'
@@ -314,7 +322,13 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
     bundled_ids={p['id'] for p in bundled}
     packs=[p for p in packs if p['id'] not in bundled_ids]+bundled
     (out/'packs/registry.json').write_text(json.dumps({'schemaVersion':1,'packs':packs},ensure_ascii=False,indent=2),'utf-8')
-    (out/'build-info.json').write_text(json.dumps({'schemaVersion':1,'type':'private-calibrated','environment':'GTNH 2.9.0-beta-3 / captured local instance','environmentId':environment_id,'options':{'resources':resources,'surface':surface,'endAsteroids':asteroids,'twilight':twilight,'dungeons':dungeons,'space':space}},indent=2),'utf-8')
+    options = {'resources':resources, 'surface':surface, 'endAsteroids':asteroids,
+               'twilight':twilight, 'dungeons':dungeons, 'space':space}
+    info = {'schemaVersion':1, 'type':'private-calibrated', 'environment':'GTNH 2.9.0-beta-3 / captured local instance',
+            'environmentId':environment_id, 'options':options}
+    if all(options.values()):
+        info['viewProfileId'] = view_profile_id(out)
+    (out/'build-info.json').write_text(json.dumps(info,indent=2),'utf-8')
     (out/'cpu-optimization.json').write_text(json.dumps({'schemaVersion':1,'engines':optimized},indent=2),'utf-8')
     report={'scope':'local-only calibration preview; redistribution not reviewed','engineSha256':actual,'profileSha256':digest(pack/'profile.json'),
             'colorSourceSha256':palette_hash,'workerPixels':sum(r['pixels'] for r in reports),'jvm':oracle,'villages':villages,'surfaceStructures':surface_report,

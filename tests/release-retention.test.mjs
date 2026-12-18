@@ -4,11 +4,30 @@ import test from 'node:test';
 import {cp,mkdtemp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {alphaSourceInputs,verifyAlphaCalibration,verifyGitSource,versionRelease} from '../tools/release-runtime.mjs';
+import {alphaSourceInputs,verifyAlphaCalibration,verifyGitSource,versionRelease,viewProfileId,verifyViewProfile} from '../tools/release-runtime.mjs';
 
 // git ls-tree -rz HEAD for the bytes "hello\n" in SHA-1 and SHA-256 repositories.
 const hello='ce013625030ba8dba906f756967f9e9ca394464a';
 const blob=(name,id=hello)=>`100644 blob ${id}\t${name}\0`;
+
+test('only complete calibrated inputs can identify a shared view profile',async()=>{
+  const options={resources:true,surface:true,endAsteroids:true,twilight:true,dungeons:true,space:true};
+  const read=file=>Buffer.from(file+'\n');
+  const profile=await viewProfileId(options,read);
+  assert.match(profile,/^[a-f0-9]{64}$/);
+  assert.equal(await verifyViewProfile({options},read),profile);
+  assert.equal(await verifyViewProfile({options,viewProfileId:profile},read),profile);
+  await assert.rejects(verifyViewProfile({options,viewProfileId:'stale'},read),/Stale view profile/);
+  await assert.rejects(verifyViewProfile({options:{...options,space:false},viewProfileId:profile},read),/Stale view profile/);
+  assert.equal(await viewProfileId(options,file=>Buffer.from(file+'\r\n')),profile);
+  for(const name of ['environment.json','packs/rwg/provider.js','packs/extra/runtime-profile.json',
+    'packs/spawn/selection.js','packs/resources/profile.json']){
+    assert.notEqual(await viewProfileId(options,file=>file===name?Buffer.from('changed'):read(file)),profile);
+    await assert.rejects(viewProfileId(options,file=>file===name?null:read(file)),/Missing view profile input/);
+  }
+  for(const key of Object.keys(options))
+    assert.equal(await viewProfileId({...options,[key]:false},()=>assert.fail('partial packs must stay isolated')),undefined);
+});
 
 test('source verification compares Git blobs by path and excludes the runtime attachment',()=>{
   const name='docs/样本 1.md';

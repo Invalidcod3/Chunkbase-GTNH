@@ -16,6 +16,14 @@ const standardReleaseCaptures=[
   '21c7dbc073ae721455c32397eb296dc003cfdef3485a4f105799ecc815707782',
   '8f4b9dae96d48f15d4627002da0794db6e5e972b241827b1713030e2326fe49a',
 ];
+// The full preview and the public site share calibrated inputs but have always
+// used separate storage keys. Only known profiles can bridge calibration IDs.
+const standardViewProfile='f0b0327e3bb4f869ea11a8d0d2b46c4001bdaf7e121b7879dc153d5658dd3c02';
+const previewCapture='3b35e9964f3df86dfbb7bf5068e85a40f13485ce485d0155523bc3b6ffef9bb9';
+function standardRelease(build) {
+  return build?.type==='calibrated-static' && (build.viewProfileId===undefined
+    ? standardReleaseCaptures.includes(build.environmentId) : build.viewProfileId===standardViewProfile);
+}
 
 // Fetch the two parts of the installation identity together. A 404 can mean an
 // older, unversioned site. Network failures must never create a preference key.
@@ -35,11 +43,14 @@ export async function readInstallationSettings({timeoutMs=10000}={}) {
     } else {
       if(build?.schemaVersion!==1 || typeof build.type!=='string' || !build.type)return {error:'invalid'};
       if(environment===undefined)return {error:'unavailable'};
-      if(['calibrated-static','private-calibrated'].includes(build.type) &&
-          (typeof build.environmentId!=='string' || !build.environmentId))return {error:'invalid'};
+      if(['calibrated-static','private-calibrated'].includes(build.type)) {
+        if(typeof build.environmentId!=='string' || !build.environmentId)return {error:'invalid'};
+        if(build.viewProfileId!==undefined && (typeof build.viewProfileId!=='string' ||
+            !/^[0-9a-f]{64}$/.test(build.viewProfileId)))return {error:'invalid'};
+      }
       // The stock payload always lists every mod setting. Treat a partial object
       // as a broken download, not as an instruction to turn off missing layers.
-      if(build.type==='calibrated-static' && standardReleaseCaptures.includes(build.environmentId) &&
+      if(standardRelease(build) &&
           Object.keys(modDefaults).some(key=>!Object.hasOwn(environment?.modStructures??{},key)))return {error:'invalid'};
     }
     // A failed registry request can leave some of these dimensions unknown
@@ -64,8 +75,10 @@ export function viewPreferenceStore({directory,build,packs,config,previousGenera
   const exact=legacyKey(registry,config);
   const environmentId=build?.schemaVersion===1 && typeof build.environmentId==='string' && build.environmentId;
   const native=build?.schemaVersion===1 && build.type==='native-static';
-  const standard=build?.type==='calibrated-static' && standardReleaseCaptures.includes(environmentId);
-  const captures=standard ? standardReleaseCaptures : [environmentId];
+  const standard=environmentId && standardRelease(build);
+  const preview=build?.type==='private-calibrated' && build.viewProfileId===standardViewProfile;
+  const compatible=standard ? standardReleaseCaptures : preview ? [previewCapture] : [];
+  const captures=[...new Set([...compatible,environmentId])];
   // Without a build identity a custom deployment can only be matched exactly.
   const scope=environmentId?[build.type,captures[0]]:native?['native']:['custom',registry,config];
   const key='amidst-view-v2:'+JSON.stringify([directory,...scope]);

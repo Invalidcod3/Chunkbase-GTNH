@@ -6,6 +6,7 @@ import {lstatSync} from 'node:fs';
 import {mkdir,readFile,readdir,unlink,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import layout from './source-layout.json' with {type:'json'};
+import viewInputs from './view-profile.json' with {type:'json'};
 
 export const {directories:sourceDirectories,files:sourceFiles}=layout;
 
@@ -46,6 +47,28 @@ export async function releaseFiles(dir,prefix=''){
 }
 
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
+
+// The preview builder records the same digest. Use actual installed profiles
+// and engines, never report timings, UI source hashes or a caller-supplied ID.
+export async function viewProfileId(options,readPack){
+  if(!['resources','surface','endAsteroids','twilight','dungeons','space'].every(key=>options?.[key]===true))
+    return undefined;
+  const hashes=[];
+  for(const file of viewInputs){
+    const data=await readPack(file);
+    assert.ok(data?.length,'Missing view profile input: '+file);
+    hashes.push(sha256(data.toString('utf8').replaceAll('\r\n','\n')));
+  }
+  return sha256(hashes.join(''));
+}
+
+export async function verifyViewProfile(info,readPack){
+  const actual=await viewProfileId(info.options,readPack);
+  // Older calibrated inputs predate this field. Never forward a stale claim.
+  if(info.viewProfileId!==undefined)
+    assert.equal(info.viewProfileId,actual,'Stale view profile. Rebuild the calibrated preview.');
+  return actual;
+}
 
 // The calibrator and release checks must agree on the complete public input set.
 export const alphaSourceInputs=[

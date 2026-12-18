@@ -8,7 +8,7 @@ import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {zipStore} from '../dist/export.js';
 import {writeReleaseAssets} from './release-assets.mjs';
-import {releaseFiles as files,sourceDirectories,sourceFiles,verifyAlphaCalibration,versionRelease} from './release-runtime.mjs';
+import {releaseFiles as files,sourceDirectories,sourceFiles,verifyAlphaCalibration,versionRelease,verifyViewProfile} from './release-runtime.mjs';
 import {mergePackRegistries} from './merge-pack-registry.mjs';
 import {NAMED_DISPLAY_COLORS} from '../dist/engine/biome-display-colors.js';
 
@@ -67,6 +67,7 @@ await writeFile(path.join(payload,'display-revision.json'),JSON.stringify(displa
 await copyTree(path.join(root,'dist'),web);
 await copyTree(payload,web);
 const info={...runtimeInfo,type:'calibrated-static',environment:'GTNH 2.9.0-beta-3',version:pkg.version,sourceRepository:'https://github.com/Invalidcod3/Chunkbase-GTNH'};
+info.viewProfileId=await verifyViewProfile(runtimeInfo,file=>readFile(path.join(web,file)));
 info.villagePrediction={revision:'vn-2026-10-10',algorithm:villageProfile.algorithm,configCommit:villageProfile.provenance.configCommit,scope:'candidate selection; native JAR controlled comparison; building assembly not replayed'};
 info.overworldGenerators=['rwg2-smooth-291','rwg2-smooth','rwg-alpha'];
 await writeFile(path.join(web,'build-info.json'),JSON.stringify(info,null,2)+'\n');

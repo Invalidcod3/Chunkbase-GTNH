@@ -17,6 +17,26 @@ def module(name):
 
 
 class RuntimeToolsTest(unittest.TestCase):
+    def test_preview_and_release_use_the_same_calibrated_inputs_for_views(self):
+        builder = module('build-rwg-preview')
+        inputs = json.loads((ROOT/'tools/view-profile.json').read_text(encoding='utf-8'))
+        self.assertEqual(len(inputs), len(set(inputs)))
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            for name in inputs:
+                path = folder/name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes((name+'\r\n').encode('utf-8'))
+            profile = builder.view_profile_id(folder)
+            result = subprocess.run(['node', '--input-type=module', '-e', """
+                import {viewProfileId} from './tools/release-runtime.mjs';
+                const options={resources:true,surface:true,endAsteroids:true,twilight:true,dungeons:true,space:true};
+                console.log(await viewProfileId(options,file=>Buffer.from(file+'\\n')));
+            """], cwd=ROOT, check=True, text=True, capture_output=True)
+            self.assertEqual(profile, result.stdout.strip())
+            (folder/'environment.json').write_bytes(b'{"dimensionIds":{"moon":77}}')
+            self.assertNotEqual(profile, builder.view_profile_id(folder))
+
     def test_alpha_build_rejects_missing_or_inactive_dungeon_sampling(self):
         compiler = module('compile-spawn')
         run = compiler.run

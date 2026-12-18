@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {recoverRegistryView,viewPreferenceStore,writePreferences} from '../dist/preferences.js';
 import {validateConfig} from '../dist/engine/config.js';
+import {recentViews,rememberView} from '../dist/view-history.js';
 
 const build={schemaVersion:1,type:'calibrated-static',environmentId:'instance-A'};
 const packs=[{id:'local-rwg-calibrated',environmentId:'instance-A'},
@@ -118,6 +119,33 @@ test('the public 0.2.1 capture migrates to the rebuilt release without linking u
   assert.deepEqual(setup(updated).read(s,dims),{value:{version:1,...saved},migrated:true});
   assert.equal(setup(release('custom-capture')).read(s,dims),null);
   assert.equal(setup({...updated,build:{...updated.build,type:'private-calibrated'}}).read(s,dims),null);
+});
+
+test('a code-only recalibration keeps the released and local histories under their own original v2 keys',()=>{
+  const profile='f0b0327e3bb4f869ea11a8d0d2b46c4001bdaf7e121b7879dc153d5658dd3c02';
+  const current='0a6120a6ec5e82c2d339b71b81cb30ef3204fce83c708db07ce6d7e94907e534';
+  const s=storage();
+  for(const [type,original,seed] of [
+    ['calibrated-static','041af20538180b0c6c3d034f0ce57278aa4502d3f773444f0576e8659aa609f7','-9223372036854775808'],
+    ['private-calibrated','3b35e9964f3df86dfbb7bf5068e85a40f13485ce485d0155523bc3b6ffef9bb9','9007199254740993'],
+  ]){
+    const key='amidst-view-v2:'+JSON.stringify(['/map/',type,original]);
+    const view={...saved,seed};
+    writePreferences(s,key,view);
+    rememberView(s,key,view);
+    const next={...build,type,environmentId:current,viewProfileId:profile};
+    for(const environmentId of [current,'another-source-revision']){
+      const store=setup({build:{...next,environmentId},packs:[{id:'local-rwg-calibrated',environmentId}]});
+      assert.equal(store.key,key);
+      assert.deepEqual(store.read(s,dims),{value:{version:1,...view},migrated:false});
+      assert.deepEqual(recentViews(s,store.key).map(v=>[v.seed,v.x,v.z]),[[seed,view.x,view.z]]);
+    }
+    for(const other of [setup({build:next,directory:'/second/'}),setup({build:{...next,viewProfileId:undefined}}),
+      setup({build:{...next,viewProfileId:'a'.repeat(64)}})]){
+      assert.equal(other.read(s,dims),null);
+      assert.deepEqual(recentViews(s,other.key),[]);
+    }
+  }
 });
 
 test('retiring a previously registered dimension preserves the view and uses installed IDs for newly available dimensions',()=>{

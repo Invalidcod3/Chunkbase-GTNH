@@ -3,6 +3,8 @@ import {predictModStructures} from '/engine/mod-structures.js';
 
 const build={schemaVersion:1,type:'calibrated-static',environment:'Fixture',
   environmentId:'c0feb8185eada0652d0bbc0bcb2078ad40a2d115c01cbc722c447db23e1e5510'};
+const recalibrated={...build,environmentId:'0a6120a6ec5e82c2d339b71b81cb30ef3204fce83c708db07ce6d7e94907e534',
+  viewProfileId:'f0b0327e3bb4f869ea11a8d0d2b46c4001bdaf7e121b7879dc153d5658dd3c02'};
 const key=viewPreferenceStore({build,packs:[],config:{},directory:'/'}).key;
 const saved=()=>JSON.parse(localStorage.getItem(key));
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -35,7 +37,7 @@ export async function checkStartupRecovery(until) {
         if(url.pathname?.endsWith('/build-info.json')){
           if(page.fault==='delay-build')await gate.promise;
           if(page.fault==='build')return new win.Response(null,{status:503});
-          return win.Response.json(build);
+          return win.Response.json(page.fault==='recalibrated'?recalibrated:build);
         }
         if(url.pathname?.endsWith('/environment.json')){
           page.attempts++;
@@ -92,11 +94,14 @@ export async function checkStartupRecovery(until) {
     first.el('overworld-generator').dispatchEvent(new Event('change',{bubbles:true}));
     await until('first tab saves the active world',()=>saved().seed==='9007199254740993'&&saved().config.overworldGenerator==='rwg2-smooth');
     first.frame.remove();
-    second.fault=null;
+    second.fault='recalibrated';
     second.el('retry-map').click();
     await ready(second);
     if(second.calls[0].query.seed!=='9007199254740993'||second.calls[0].query.config.overworldGenerator!=='rwg2-smooth')
       throw Error('Recovery ignored a view saved by another tab');
+    second.el('settings-open').click();
+    if(![...second.el('seed-history').options].some(o=>o.text.startsWith(seed+' · ')))
+      throw Error('Recalibration lost the previous seed history');
     second.frame.remove();
 
     for(const fault of ['delay-build','delay-environment']){

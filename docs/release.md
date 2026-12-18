@@ -15,6 +15,8 @@
 
 构建不会改写或删除采集工作区。它使用当前 `dist/`，附加指定浏览器包的 `packs/`、环境配置、构建标识与校准来源；不会复制旧 UI、诊断页面、游戏 JAR 或原始采集目录。新 staging 目录及两个 ZIP 的路径记录在 `artifacts/release-report.json`。
 
+完整包构建及验包时按 [view-profile.json](../tools/view-profile.json) 的顺序，将每个文件的 CRLF 转为 LF，分别计算 SHA-256，再对拼接的小写十六进制字符串计算 SHA-256。所得 `viewProfileId` 用于[兼容历史视图](map-memory-management.md#首次安装与恢复)。旧包可缺少该字段，已有值与实际输入不符会停止构建。校准输入发生变动后，先复核维度 ID、生成器和资源配置，再决定是否在 [preferences.js](../dist/preferences.js) 里将新指纹加入兼容范围。不要以版本号或环境名称代替校验。
+
 发布包同时包含 RWG2 Smooth 与 RWG-Alpha。构建合并 `dist/packs/` 与指定运行时的目录，同 ID 采用当前仓库版本；旧运行时不能覆盖新增的 Smooth 入口。设置中的默认模式是 Smooth，旧存档可手动选择 Alpha。RWG2 的固定环境与支持范围见 [模式说明](rwg2-smooth.md)。
 
 ### 保留上一版与回滚

@@ -5,7 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {parseArgs} from 'node:util';
-import {runtimeHash,runtimePrefix,isRuntimeFile,sourceDirectories,sourceFiles,verifyAlphaCalibration,verifyGitSource} from './release-runtime.mjs';
+import {runtimeHash,runtimePrefix,isRuntimeFile,sourceDirectories,sourceFiles,verifyAlphaCalibration,verifyGitSource,verifyViewProfile} from './release-runtime.mjs';
 import {crc32} from '../dist/export.js';
 import {dimensions} from '../dist/engine/catalog.js';
 const root=fileURLToPath(new URL('../',import.meta.url)),out=path.join(root,'artifacts');
@@ -39,7 +39,7 @@ function runtimeEntries(archive,prefix){
 }
 const sensitiveName=/(?:^|\/)(?:\.git|\.env(?:\.[^/]*)?|node_modules|\.wrangler|runtime-session|diagnostics|logs|saves)(?:\/|$)|\.(?:jar|class|dat|mca|log|pyc)$/i;
 const credentials=/(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{60,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
-let deployedAlpha,sourceAlpha;
+let deployedAlpha,sourceAlpha,deployedProfile,sourceProfile;
 for(const [name,summary] of Object.entries(report.archives)){
   const bytes=await readFile(path.join(out,name)),files=entries(bytes);
   assert.ok(hashes.includes(`${createHash('sha256').update(bytes).digest('hex')}  ${name}`));
@@ -68,16 +68,20 @@ for(const [name,summary] of Object.entries(report.archives)){
       else if(isRuntimeFile(name))assert.ok(layout.previous?.flat,'Unexpected flat runtime file: '+name);
     }
     for(const file of ['index.html','404.html','_headers','LICENSE.txt','NOTICE.md'])assert.ok(files.has(file),file);
-    assert.equal(JSON.parse(runtime.get('build-info.json')).version,report.version,'Deployment version must match the release');
+    const info=JSON.parse(runtime.get('build-info.json'));
+    assert.equal(info.version,report.version,'Deployment version must match the release');
+    assert.equal(info.environmentId,report.environmentId,'Deployment calibration must match the release');
+    deployedProfile=await verifyViewProfile(info,file=>runtime.get(file));
+    assert.equal(info.viewProfileId,deployedProfile,'Missing deployment view profile');
     assert.ok(files.size<=1000,'Pages dashboard upload supports up to 1,000 files');
     for(const [file,data] of files)assert.ok(data.length<=25*1024*1024,'Pages asset too large: '+file);
     for(const file of ['app.js','packs/registry.json'])assert.ok(runtime.has(file),file);
-    assert.equal(JSON.parse(runtime.get('build-info.json')).villagePrediction.revision,'vn-2026-10-10');
+    assert.equal(info.villagePrediction.revision,'vn-2026-10-10');
     assert.equal(JSON.parse(runtime.get('data/village-profile.json')).algorithm,'village-names-4');
     assert.match(runtime.get('packs/rwg/provider.js').toString(),/villageProfile/);
     assert.match(runtime.get('engine/rwg-provider.js').toString(),/options.villageProfile/);
     const registry=JSON.parse(runtime.get('packs/registry.json'));
-    assert.deepEqual(JSON.parse(runtime.get('build-info.json')).overworldGenerators,['rwg2-smooth-291','rwg2-smooth','rwg-alpha']);
+    assert.deepEqual(info.overworldGenerators,['rwg2-smooth-291','rwg2-smooth','rwg-alpha']);
     assert.ok(registry.packs.some(p=>p.overworldGenerators?.includes('rwg2-smooth')));
     const smooth=registry.packs.find(p=>p.overworldGenerators?.includes('rwg2-smooth')).dimensions[0];
     const modern=registry.packs.find(p=>p.overworldGenerators?.includes('rwg2-smooth-291'));
@@ -144,6 +148,9 @@ for(const [name,summary] of Object.entries(report.archives)){
     for(const [file,record] of Object.entries(display.files))
       assert.equal(createHash('sha256').update(files.get('tools/desktop-display/'+file)).digest('hex'),record.sha256,'Archived display snapshot changed: '+file);
     sourceAlpha=await verifyAlphaCalibration(file=>files.get('runtime/'+file),file=>files.get(file));
+    const info=JSON.parse(files.get('runtime/build-info.json'));
+    assert.equal(info.environmentId,report.environmentId,'Source calibration must match the release');
+    sourceProfile=await verifyViewProfile(info,file=>files.get('runtime/'+file));
     if(values['check-git']){
       const tree=execFileSync('git',['ls-tree','-r','-z','HEAD','--',...sourceDirectories,...sourceFiles],{cwd:root,encoding:'utf8'});
       console.log(`Source ZIP matches Git HEAD: ${verifyGitSource(files,tree)} files (runtime/ excluded).`);
@@ -152,3 +159,4 @@ for(const [name,summary] of Object.entries(report.archives)){
   console.log(`${name}: ${files.size} files, hashes/CRC/path and content checks passed.`);
 }
 assert.equal(deployedAlpha,sourceAlpha,'RWG-Alpha calibration differs between the active deployment and source ZIP');
+assert.equal(deployedProfile,sourceProfile,'View profile differs between the active deployment and source ZIP');
