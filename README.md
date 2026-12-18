@@ -50,6 +50,8 @@ npm test
 
 开发服务器默认地址为 `http://127.0.0.1:4173/`，默认使用 `dist/` 中的基础引擎。请通过 HTTP 打开，不支持直接双击 HTML。
 
+`node tools/check.mjs` 在独立 Node 进程中解析并链接静态模块，不执行页面或函数包。它还核对字面量动态导入、相对模块 URL 和文件名大小写，检查当前运行版本的静态循环依赖和可选目录是否误入首屏。运行时拼接路径和实际交互由浏览器测试覆盖。可传入解压后的站点目录复查发布包。
+
 `npm run test:browser` 使用临时 Chrome 配置和本机 HTTP 服务检查缩放、图层切换和结构筛选。测试使用固定地图样本，经页面和真实 Worker 运行。可用 `RWG_TEST_CHROME` 指定 Chrome 可执行文件。
 
 完整的 Python 回归在 Windows、Python 3.12 和 JDK 21 上验证，覆盖 JVM 附加、中文路径和采集流程。先按 Maven 目录布局把 ASM 9.8 的 `asm` 和 `asm-commons` 放入 `.test-work/noise-compiler/repository/org/ow2/asm/`，例如 `asm/9.8/asm-9.8.jar`。在项目根目录运行以下命令。
