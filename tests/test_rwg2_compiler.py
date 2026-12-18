@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -95,6 +96,28 @@ class Rwg2CompilerTest(unittest.TestCase):
                 changed = source.replace('BOOKKEEPING', '\n'.join([block] * count))
                 with self.assertRaisesRegex(ValueError, f'mapColumnNoise .*expected 2, found {count}'):
                     compiler.map_column_methods(changed)
+
+    def test_rebuilding_one_pack_preserves_registry_and_profile_bytes(self):
+        registry = (ROOT/'dist/packs/registry.json').read_bytes()
+        for pack in ('rwg2', 'rwg2-209'):
+            with self.subTest(pack=pack), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                output = root/'dist/packs'/pack
+                output.mkdir(parents=True)
+                (root/'dist/data').mkdir()
+                village = Path('dist/data/village-profile.json')
+                (root/village).write_bytes((ROOT/village).read_bytes())
+                target = root/'dist/packs/registry.json'
+                target.write_bytes(registry)
+                profile = json.loads((compiler.ADAPTER/'profile.json').read_bytes())
+                if pack == 'rwg2-209':
+                    profile.update(json.loads((compiler.ADAPTER/'version-2.0.9.json').read_bytes()))
+                expected = (ROOT/'dist/packs'/pack/'profile.json').read_bytes()
+                data = json.loads(expected)
+                with patch.object(compiler, 'ROOT', root):
+                    compiler.package_profile(profile, list(map(int,data['keys'])), data['spawn']['blocks'], output)
+                self.assertEqual(target.read_bytes(), registry)
+                self.assertEqual((output/'profile.json').read_bytes(), expected)
 
     def test_unmatched_biome_id_stops_before_writing_the_pack(self):
         with tempfile.TemporaryDirectory() as directory:

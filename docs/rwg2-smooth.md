@@ -252,6 +252,8 @@ node tools/verify-release.mjs
 
 地牢单点核查的洞穴记录点在已校验的 `MapGenCaves` 字节码中定位。范围分支匹配失败时构建终止。TeaVM 通过 `Rwg2Exports` 导出地形和湖泊接口，编译器在复制 `selection.js` 前检查这些导出，并对比一次单点对象完成后的掩码与整块掩码。[编译入口](../tools/compile-rwg2.py) · [洞穴适配器](../tools/rwg2-compiler/CaveAdapter.java)
 
+单独重编一个版本时，编译器原位更新 `registry.json` 中的对应条目。配置、版本清单与来源记录使用仓库规定的 LF，JVM 参考文件保留原有 CRLF，以便逐字节校验。洞穴适配器和 `DungeonReach.java` 也用于 [RWG-Alpha](spawn-sync.md)，修改这两个文件后需要复测两条编译路径。
+
 ## 性能待办
 
 - [x] 在 RWG2 Smooth 2.9.1+ 的地牢初筛中复用已完成的来源区块，核对双线程首扫、平移、取消和辅助线程回收。[地牢分区复用](dungeon-performance.md#291-地牢分区复用2026-12-18)

@@ -195,10 +195,10 @@ def package_profile(profile, ids, blocks, output):
     pack_profile={'keys':keys,'villages':villages,'surface':surface,'structures':structures,'spawn':spawn}
     if profile['version']=='2.0.9':
         pack_profile['defaultOreMap']=True
-    (output/'profile.json').write_text(json.dumps(pack_profile,ensure_ascii=False,indent=2)+'\n','utf-8')
-    descriptor={'id':'rwg2-smooth-2.0.6','apiVersion':1,'browserExecutable':True,'entry':'./rwg2/provider.js',
+    (output/'profile.json').write_text(json.dumps(pack_profile,ensure_ascii=False,indent=2)+'\n','utf-8',newline='\n')
+    descriptor={'id':'rwg2-smooth-2.0.6','workerBiomeFields':'key-en','apiVersion':1,'browserExecutable':True,'entry':'./rwg2/provider.js',
         'parallelInputs':{'factory':'./rwg2/factory.js','engine':'./rwg2/selection.js','profile':'./rwg2/profile.json'},
-        'environmentId':profile['sourceSha256'], 'overworldGenerators':['rwg2-smooth'], 'workerBiomeFields':'key-en',
+        'environmentId':profile['sourceSha256'], 'overworldGenerators':['rwg2-smooth'],
         'dimensions':[{'key':'overworld','capabilities':['biomes','structures','spawn'],'biomePreview':'progressive',
             'structureKinds':['WORLD_SPAWN','STRONGHOLD','MINESHAFT','VILLAGE','OCEAN_MONUMENT',
                 'RWG2_NETHER_PORTAL','RWG2_TWILIGHT_PORTAL','LOOTGAMES_DUNGEON_NORMAL','RWG2_LAVA_CAVE_GAME','RWG2_RIVER_CHAMBER_GAME',
@@ -216,8 +216,14 @@ def package_profile(profile, ids, blocks, output):
         entry['biomeKeys']=[b['key'] for b in descriptor.pop('biomes')]
     registry_path=ROOT/'dist/packs/registry.json'
     registry=json.loads(registry_path.read_text('utf-8'))
-    registry['packs']=[p for p in registry['packs'] if p['id']!=descriptor['id']]+[descriptor]
-    registry_path.write_text(json.dumps(registry,ensure_ascii=False,indent=2)+'\n','utf-8')
+    # Rebuilding one generator must not reorder the other installed packs.
+    for index, pack in enumerate(registry['packs']):
+        if pack['id'] == descriptor['id']:
+            registry['packs'][index] = descriptor
+            break
+    else:
+        registry['packs'].append(descriptor)
+    registry_path.write_text(json.dumps(registry,ensure_ascii=False,indent=2)+'\n','utf-8',newline='\n')
 
 
 def prepare(archive, profile):
@@ -502,13 +508,14 @@ def main(argv=None):
     runtime_cp = str(WORK/'target/classes')+os.pathsep+str(WORK/'input.jar')
     terrain_args = ['terrain',args.version]
     oracle = run(['java', '-cp', runtime_cp, 'amidst.web.Rwg2Exports', *terrain_args], capture_output=True, text=True)
-    reference.write_text(oracle.stdout, 'utf-8')
+    # The two pinned JVM fixtures include their original CRLF terminator.
+    reference.write_text(oracle.stdout, 'utf-8', newline='\r\n')
     catalog = run(['java', '-cp', runtime_cp, 'amidst.web.Rwg2Exports', 'catalog'], capture_output=True, text=True)
     (WORK/'catalog.json').write_text(catalog.stdout, 'utf-8')
     blocks=run(['java','-cp',runtime_cp,'amidst.web.Rwg2Exports','blocks'],capture_output=True,text=True)
     package_profile(profile, json.loads(catalog.stdout), json.loads(blocks.stdout), output)
     structures=run(['java','-cp',runtime_cp,'amidst.web.Rwg2Exports','structures'],capture_output=True,text=True)
-    structures_reference.write_text(structures.stdout,'utf-8')
+    structures_reference.write_text(structures.stdout,'utf-8',newline='\r\n')
     if args.native_jar:
         run(['javac','-cp',cave_cp,'-d',WORK/'oracle-tool',ADAPTER/'NativeOracle.java'])
         native_output=Path(tempfile.mkdtemp(prefix='native-oracle-',dir=WORK))
@@ -540,7 +547,7 @@ def main(argv=None):
     provenance['structuresReferenceSha256']=hashlib.sha256(structures_reference.read_bytes()).hexdigest()
     provenance['caveClasses']=cave_pins
     provenance['scope']='Final biome, surface, cave and landmark replay before Forge events and world population; fixed GTNH configuration. Spawn is a seed estimate, structures are candidates.'
-    (output/'provenance.json').write_text(json.dumps(provenance,indent=2)+'\n','utf-8')
+    (output/'provenance.json').write_text(json.dumps(provenance,indent=2)+'\n','utf-8',newline='\n')
     print('RWG2 compiled. Run the reference and provider tests before packaging.')
 
 
