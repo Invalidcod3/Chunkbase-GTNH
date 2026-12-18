@@ -25,6 +25,24 @@ export async function checkPlantCatalog(app,el,until) {
     status.textContent.includes('IndustrialCraft 2') && el('biome-highlight').checked);
   if(rows().length!==1 || rows()[0].dataset.key!=='fixture:bamboo' || !rows()[0].querySelector('input').checked)
     throw Error('Wrong candidate biomes after catalog recovery');
+  await until('saved delayed plant selection',()=>Object.keys(app.localStorage).some(key=>{
+    if(!key.startsWith('amidst-view-v2:'))return false;
+    const selection=JSON.parse(app.localStorage.getItem(key)).biomeSelection;
+    return selection?.enabled && !selection.defaultSelected && selection.exceptions.join()==='fixture:bamboo';
+  }));
+  // Keep the original window alive so it cannot save on exit to mask a lost
+  // change notification from the asynchronous catalog callback.
+  const reopened=document.createElement('iframe');
+  reopened.width=640;reopened.height=460;reopened.src='/';
+  document.body.appendChild(reopened);
+  try {
+    const doc=()=>reopened.contentDocument;
+    await until('reopen delayed plant selection',()=>doc().getElementById('map-loading')?.hidden);
+    const checked=doc().querySelectorAll('#biome-filters input:checked');
+    if(!doc().getElementById('biome-highlight').checked || checked.length!==1 ||
+        checked[0].closest('[data-key]').dataset.key!=='fixture:bamboo')
+      throw Error('Reopening changed the confirmed plant selection or highlighting');
+  } finally {reopened.remove();}
   el('language').click();
   if(input.value!=='橡胶树')throw Error('The selected plant did not follow the language');
   type('橡胶树');
