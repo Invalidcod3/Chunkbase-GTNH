@@ -41,6 +41,12 @@ node tools/build-release.mjs --previous-deploy <B 部署包的解压目录>
 node tools/verify-release.mjs
 ```
 
+有三份解压好的标准部署包时，可用临时 Chrome 配置在同一回环地址演练升级与回滚。三个参数分别是原站、候选版本和按上面步骤重建的回滚包，均须带版本目录。测试会在切换后让旧页面首次核查下界矿脉，回滚后让新版页面首次搜索植被，检查两次延迟加载的版本目录与种子恢复。
+
+```sh
+node tools/test-release-browser.mjs <原站目录> <候选包目录> <回滚包目录>
+```
+
 相同站点路径和环境的视图偏好随版本保留。磁盘瓦片沿用运行版本、环境和调色板隔离。只对包内版本目录下的 JS 设置一年浏览器缓存，首页、JSON 和平铺地址均重新验证。Pages 对重叠规则按顺序处理，生成的规则先移除通用缓存头，再设置 `immutable`。[Cloudflare 响应头规则](https://developers.cloudflare.com/pages/configuration/headers/)
 
 ### RWG-Alpha 校准
