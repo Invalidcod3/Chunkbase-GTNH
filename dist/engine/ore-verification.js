@@ -35,10 +35,11 @@ async function terrainProbe(q,seed,biome,getBiomeProvider,signal) {
   }
   if(q.dimension==='overworld')
     return loadOptionalOreTerrain(()=>biome?.oreHostProbe?.(q),signal);
-  const height=(await biome?.oreTerrainSampler?.(q))?.column;
+  const sampler=await biome?.oreTerrainSampler?.(q);
+  const height=sampler?.column;
   if(!height)return null;
   const heights=new Map();
-  return {rocks(x,z,lo,hi) {
+  return {hasDeadrock:sampler.hasDeadrock,soilDepth:3,rocks(x,z,lo,hi) {
     const key=x+','+z;
     if(!heights.has(key))heights.set(key,Math.floor(height(x,z)));
     return Math.max(0,Math.min(hi,heights.get(key))-lo+1);
@@ -69,12 +70,16 @@ function placesInSmallOverlap(draw,dx,dz,x0,x1,z0,z1,rocks) {
   return false;
 }
 
-function placementTest(draw,left,top,dx,dz,{rocks,hostColumn}) {
+function placementTest(draw,left,top,dx,dz,{rocks,hostColumn,soilDepth}) {
   const x0=Math.max(draw.west,left+2), x1=Math.min(draw.east,left+18);
   const z0=Math.max(draw.north,top+2), z1=Math.min(draw.south,top+18);
   if(x0>=x1 || z0>=z1) {
-    const accepted=hostColumn ? hostColumn(left+7,top+9,draw.base)
-      : rocks(left+7,top+9,draw.base,draw.base+8)>=5;
+    if(hostColumn)return {accepted:hostColumn(left+7,top+9,draw.base)};
+    const count=rocks(left+7,top+9,draw.base,draw.base+8);
+    // Only marginal Twilight columns can lose the five-block minimum when
+    // the alternative estimate discounts three surface blocks.
+    const accepted=count>=5;
+    if(soilDepth && accepted && count-soilDepth<5)return {accepted,replay:()=>false};
     return {accepted};
   }
   // Only calibrated Nether draws have a density. Defer the extra rolls until
@@ -111,8 +116,7 @@ export async function verifyOreOrders({q,seed,id,x,z,signal,biome,getBiomeProvid
     const trials=previous ? previous.slice() : [];
     for(let chunk=0;chunk<25;chunk++) {
       const checks=checksByChunk[chunk]??=[];
-      // Without a small overlap on this chunk's original draw sequence,
-      // replay reaches the same outcome and never needs a new terrain probe.
+      // Only rerun first chunks whose original draws can change.
       if(previous && !checks.some(test=>test.replay))continue;
       const dx=chunk%5-2,dz=Math.floor(chunk/5)-2;
       trials[chunk]=null;
@@ -133,7 +137,12 @@ export async function verifyOreOrders({q,seed,id,x,z,signal,biome,getBiomeProvid
   // A successful invisible candidate has no marker; null means no vein was placed.
   if(trials.includes(undefined))return null;
   const options=rankPointOutcomes(trials),originalCount=options.length;
-  if(q.dimension==='nether' && originalCount<5) {
+  // Deadrock can prevent all eight placements. Keep the original choices:
+  // even a highlands centre can contain a vein near a biome boundary.
+  const twilight=q.dimension==='twilight';
+  const deadrock=twilight && originalCount<5 && !options.includes(null) && probe.hasDeadrock?.(x,z);
+  if(deadrock)options.push(null);
+  if((q.dimension==='nether'||twilight) && options.length<5) {
     const alternatives=rankPointOutcomes((await evaluate(trials)).filter(marker=>marker!==undefined));
     for(const alternative of alternatives) {
       // Ore options share a coordinate. null is the no-generation outcome.
@@ -142,5 +151,9 @@ export async function verifyOreOrders({q,seed,id,x,z,signal,biome,getBiomeProvid
     }
   }
   const supplementalCount=options.length-originalCount;
+  if(supplementalCount && twilight) {
+    const supplementalSource=deadrock ? (supplementalCount===1?'deadrock':'deadrockAndSoil') : 'soil';
+    return {basis:'terrain',options,supplementalCount,supplementalSource};
+  }
   return supplementalCount ? {basis:'terrain',options,supplementalCount} : {basis:'terrain',options};
 }

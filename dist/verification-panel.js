@@ -174,8 +174,13 @@ export function createVerificationPanel(panel,view,{request,copy,getWorld,getLan
       status.textContent=(descriptions[result.basis]??descriptions.seed)[zh?0:1];
       if(result.supplementalCount) {
         const n=result.supplementalCount;
-        status.textContent=zh ? `按 25 种首区块情形估算，末尾 ${n} 项由逐格试放补充`
-          : `Estimated across 25 possible first chunks, with ${n} additional ${n===1?'outcome':'outcomes'} from block-by-block placement.`;
+        const source={
+          deadrock:['死岩分布','deadrock distribution'],
+          soil:['表土厚度估算','estimated topsoil depth'],
+          deadrockAndSoil:['死岩分布和表土厚度估算','deadrock distribution and estimated topsoil depth'],
+        }[result.supplementalSource]??['逐格试放','block-by-block placement'];
+        status.textContent=zh ? `按 25 种首区块情形估算，末尾 ${n} 项由${source[0]}补充`
+          : `Estimated across 25 possible first chunks, with ${n} additional ${n===1?'outcome':'outcomes'} from ${source[1]}.`;
       }
       const hasCandidate=result.options.some(point=>point!==null);
       for(const [index,point] of result.options.entries()) {
@@ -201,7 +206,7 @@ export function createVerificationPanel(panel,view,{request,copy,getWorld,getLan
           if(active.mode==='STRUCTURE' && (point.x!==marker.x || point.z!==marker.z))displaced.push(point);
         } else if(result.basis==='dungeonWater')row.textContent=zh?'加载顺序未知，刷怪笼可能被地下湖覆盖':'Unknown load order · underground lake may overwrite spawner';
         else if(result.basis==='dungeonNoRoom')row.textContent=zh?'本次重放未找到房间':'No room found in this replay';
-        else if(hasCandidate)row.textContent=zh?'概率不刷新':'May not generate';
+        else if(hasCandidate)row.textContent=zh?(result.supplementalSource?'可能未生成':'概率不刷新'):'May not generate';
         else row.textContent=zh?'不刷新':'Does not generate';
         if(!point && count)row.textContent=(zh?'未生成':'No vein')+' · '+count+'/25';
         list.append(item);
