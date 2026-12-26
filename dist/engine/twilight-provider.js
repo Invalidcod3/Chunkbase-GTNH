@@ -3,7 +3,7 @@ import {validateBounds} from './native.js';
 import {biomeRegistry,markerTypeKey} from './catalog.js';
 import {createBiomeRasterCache} from './biome-raster-cache.js';
 
-export function createTwilightProvider(engine,input,keys,{registry=biomeRegistry,yieldTask=()=>new Promise(r=>setTimeout(r,0)),now=()=>performance.now(),rasterCacheBytes=8*1024*1024}={}) {
+export function createTwilightProvider(engine,input,keys,{registry=biomeRegistry,yieldTask=()=>new Promise(r=>setTimeout(r,0)),now=()=>performance.now(),rasterCacheBytes}={}) {
   const profile=structuredClone(input),palette={...keys};
   const rasters=createBiomeRasterCache(rasterCacheBytes);
   if(typeof profile.oldMapGen!=='boolean'||!Number.isInteger(profile.dimensionId))throw new Error('暮色配置无效');
@@ -24,7 +24,9 @@ export function createTwilightProvider(engine,input,keys,{registry=biomeRegistry
     return {data,width:w};
   }
   let oreSampler,oreSeed;
-  return {apiVersion:1,defaultOreMap:!profile.oldMapGen,async oreTerrainSampler(q) {
+  return {apiVersion:1,defaultOreMap:!profile.oldMapGen,
+    releaseCaches() { rasters.clear(); oreSampler=undefined; oreSeed=undefined; },
+    async oreTerrainSampler(q) {
     const {createTwilightOreTerrain}=await import('./twilight-ore-terrain.js');
     configure(q);
     if(oreSeed!==currentSeed){

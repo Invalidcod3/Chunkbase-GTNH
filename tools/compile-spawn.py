@@ -4,6 +4,27 @@ import hashlib, json, os, shutil, subprocess, zipfile, importlib.util, re
 ROOT=Path(__file__).resolve().parents[1]
 def run(args,**kw): return subprocess.run(list(map(str,args)),check=True,**kw)
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def verify_dungeon_exports(engine,air_id,generate_caves):
+ run(['node','--input-type=module','-e','''
+import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
+const engine = await import(pathToFileURL(process.argv[1]));
+assert.equal(typeof engine.dungeonPointChunk, 'function', 'Missing compiled Alpha export: dungeonPointChunk');
+engine.configureSeed('0');
+const palette = Uint8Array.from({length:256}, (_,i)=>255-i);
+palette[Number(process.argv[2])] = 1;
+const full = Uint8Array.from(engine.structureBlocks(0,0), id=>palette[id]);
+assert.equal(full.length, 65536);
+const point = engine.dungeonPointChunk(0,0,palette);
+// This reference column has a reachable cave step, solid bedrock and clear sky.
+if (process.argv[3] === 'true') assert.equal(point.sample(0,63,0), undefined, 'Missing Alpha cave reach');
+assert.equal(point.sample(0,0,0), full[0], 'Invalid direct Alpha material');
+assert.equal(point.sample(0,255,0), full[255]);
+engine.surfaceBlocks(1,0);
+assert.deepEqual(point.complete(), full);
+assert.deepEqual(engine.dungeonPointChunk(0,0,palette).complete(), full);
+''',engine.resolve(),air_id,str(generate_caves).lower()])
+
 def build():
  work=ROOT/'.test-work/spawn-compiler';work.mkdir(parents=True,exist_ok=True)
  cache=ROOT/'.test-work/noise-compiler';source=ROOT/'private-packs/runtime-session'
@@ -23,7 +44,8 @@ def build():
   for name,h in cavepins.items():
    if hashlib.sha256(z.read(name+'.class')).hexdigest()!=h:raise ValueError('Changed cave bytecode '+name)
  cp=os.pathsep.join(str(cache/f'repository/org/ow2/asm/{n}/9.8/{n}-9.8.jar') for n in ['asm','asm-tree','asm-commons'])
- run(['javac','-cp',cp,'-d',work,ROOT/'tools/spawn-reference/SpawnSlice.java',ROOT/'tools/worldgen-compiler/Slice.java',ROOT/'tools/worldgen-compiler/GenerationSlice.java'])
+ adapter=ROOT/'tools/rwg2-compiler'
+ run(['javac','-cp',cp,'-d',work,ROOT/'tools/spawn-reference/SpawnSlice.java',ROOT/'tools/worldgen-compiler/Slice.java',ROOT/'tools/worldgen-compiler/GenerationSlice.java',adapter/'CaveAdapter.java'])
  java=['java','-cp',str(work)+os.pathsep+cp]
  run(java+['Slice','terrain',raw,work/'terrain.jar'])
  with (work/'surface-deps.txt').open('w') as log:run(java+['SpawnSlice',raw,work/'surface-input.jar'],stdout=log)
@@ -38,6 +60,7 @@ def build():
  def code(n,s):(src/n).write_text(s,'utf-8')
  for n in ['FloatPrecision.java','ChunkCoordIntPair.java','TLongObjectHashMap.java']:shutil.copyfile(ROOT/'tools/worldgen-compiler/src'/n,src/n)
  shutil.copyfile(ROOT/'tools/worldgen-compiler/JavaRandom.java',src/'JavaRandom.java')
+ shutil.copyfile(adapter/'src/amidst/web/DungeonReach.java',src/'DungeonReach.java')
  deps=(work/'surface-deps.txt').read_text()+(work/'cave-deps.txt').read_text()
  blockfields=dict(re.findall(r'net/minecraft/init/Blocks\.(\w+):L([^;]+);',deps))
  for field,v in profile['blocks'].items():
@@ -127,14 +150,20 @@ def build():
  distro=cache/'apache-maven-3.9.9';launcher=next((distro/'boot').glob('plexus-classworlds-*.jar'))
  maven=['java',f'-Dmaven.home={distro}',f'-Dmaven.multiModuleProjectDirectory={work}',f'-Dclassworlds.conf={distro}/bin/m2.conf','-cp',launcher,'org.codehaus.plexus.classworlds.launcher.Launcher','-o','-B','-ntp',f'-Dmaven.repo.local={cache}/repository','-f',work/'pom.xml']
  run(maven+['compiler:compile'],cwd=work)
- output=ROOT/'private-packs/spawn-browser';output.mkdir(parents=True,exist_ok=True)
+ output=work/'staged';output.mkdir(exist_ok=True)
  with (output/'reference.json').open('w') as log:run(['java','-cp',str(work/'target/classes')+os.pathsep+str(work/'selection-input.jar'),'amidst.gtnh.worker.DesktopReplayOracle'],stdout=log)
- run(java+['SpawnSlice',work/'selection-input.jar',work/'rounded.jar','round']);shutil.copyfile(work/'rounded.jar',work/'selection-input.jar')
+ # Keep the JVM oracle independent. Only the browser slice observes cave steps.
+ run(java+['SpawnSlice',work/'selection-input.jar',work/'rounded.jar','round'])
+ run(java+['CaveAdapter',work/'rounded.jar',work/'selection-input.jar','--reach-only'])
  run(java+['Slice','round-directory',work/'target/classes'])
  run(maven+['org.teavm:teavm-maven-plugin:0.15.0:compile'],cwd=work)
  shutil.copyfile(work/'target/browser/selection.js',output/'selection.js')
  run(['node',ROOT/'tools/optimize-generated.mjs',output/'selection.js','--cell-noise'])
+ verify_dungeon_exports(output/'selection.js',indices['minecraft:air'],profile['generateCaves'])
  (output/'profile.json').write_text(json.dumps({'schemaVersion':2,'provider':profile['provider'],'spawnBiomes':profile['spawnBiomes'],'blocks':names,'generateCaves':profile['generateCaves'],'caveClass':profile['caveClass'],'runtimeProfileSha256':digest(source/'spawn-runtime-profile.json'),'terrainProfileSha256':digest(ROOT/'private-packs/rwg-terrain-browser/profile.json')},indent=2),'utf-8')
  (output/'manifest.json').write_text(json.dumps({'schemaVersion':1,'stage':'seed-only-spawn','inputClasses':{**pins,**cavepins},'engineSha256':digest(output/'selection.js'),'profileSha256':digest(output/'profile.json'),'excluded':['Forge ReplaceBiomeBlocks events','population','structures','saved-world coordinates'],'validation':'pending'},indent=2),'utf-8')
+ destination=ROOT/'private-packs/spawn-browser';destination.mkdir(parents=True,exist_ok=True)
+ for name in ('reference.json','profile.json','selection.unoptimized.js','cpu-optimization.json','selection.js','manifest.json'):
+  shutil.copyfile(output/name,destination/name)
  print('Compiled independent spawn replay; validate JVM/browser output before installing.')
 if __name__=='__main__':build()

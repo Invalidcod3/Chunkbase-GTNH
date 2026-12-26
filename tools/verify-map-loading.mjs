@@ -24,7 +24,10 @@ for(const x of [0,1536,-2048]) {
     values.push({data,width,step,calls,ms:Math.round((performance.now()-start)*100)/100});
   }
   for(let row=0;row<64;row++)for(let col=0;col<64;col++)assert.equal(values[1].data[row*64+col],values[0].data[row*2*128+col*2]);
-  assert.equal(values[1].calls,4);
+  // Full tiles use 32-row strips. At stride two a 128 x 64 source rectangle
+  // covers 64 x 32 preview pixels. Check both batch counts and the unsplit map.
+  assert.deepEqual(values.map(v=>v.calls),[4,2]);
+  assert.deepEqual(values[0].data,Uint16Array.from(twilight.biomes(x/4,0,128,128,true)));
   report.twilight.push({x,samples:values.map(({data,...v})=>v)});console.log(JSON.stringify(report.twilight.at(-1)));
 }
 // Compare every sparse stride against the original per-point entry, with negative unaligned origins.
@@ -58,7 +61,9 @@ const dungeonParts=await collectDungeonView((_,query)=>provider.predictStructure
 assert.ok(standard.items.every(m=>m.kind!==DUNGEON_KIND));
 assert.deepEqual(canonical([...standard.items,...dungeonParts.items]),canonical(full));
 report.rwgStructures.independentGroupsMatch=true;
-for(const path of ['dist/map.js','dist/app.js','dist/engine/worker.js','dist/engine/worker-client.js','dist/engine/structure-query.js','dist/engine/twilight-provider.js','dist/engine/dungeon-query.js','dist/engine/dungeons.js','dist/engine/rwg-provider.js'])
+for(const path of ['dist/map.js','dist/map-viewport.js','dist/tile-scheduler.js','dist/app.js','dist/engine/worker.js','dist/engine/worker-queue.js','dist/engine/worker-client.js','dist/engine/structure-query.js','dist/engine/twilight-provider.js','dist/engine/dungeon-query.js','dist/engine/dungeons.js','dist/engine/rwg-provider.js',
+  'dist/engine/query-regions.js','dist/engine/resource-query.js','dist/viewport-scan.js','dist/preferences.js','dist/biome-tile-store.js',
+  'dist/compute-controls.js','dist/engine/prospecting.js','dist/engine/resources.js','dist/structure-region-cache.js','dist/resource-view.js'])
   report.hashes[path]=createHash('sha256').update(await readFile(new URL(path,root))).digest('hex');
 await mkdir(new URL('.test-work/',root),{recursive:true});
 await writeFile(new URL('.test-work/map-loading-verification.json',root),JSON.stringify(report,null,2));

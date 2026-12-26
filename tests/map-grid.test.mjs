@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {coordinateGridStep,drawCoordinateGrid} from '../dist/map-grid.js';
-import {MapView} from '../dist/map.js';
+import {MapViewport} from '../dist/map-viewport.js';
 
 test('coordinate grid follows desktop spacing at close, default and distant zooms',()=>{
   for(const [scale,expected]of [[8,512],[.5,512],[.25,1024],[.125,1536],[.0625,2560],[.03125,4608]])assert.equal(coordinateGridStep(scale),expected);
 });
-function render({x=0,z=0,scale=.25,width=1000,height=600}={}){
+function render({x=0,z=0,level=0,width=1000,height=600}={}){
   const labels=[],lines=[];
-  const view={x,z,scale,width,height,world:MapView.prototype.world,screen:MapView.prototype.screen,bounds:MapView.prototype.bounds};
+  const view=new MapViewport({x,z,level,width,height});
   const context={save(){},restore(){},beginPath(){},moveTo:(...p)=>lines.push(p),lineTo(){},stroke(){},strokeText(){},fillText:(...p)=>labels.push(p),measureText:text=>({width:text.length*9})};
   const step=drawCoordinateGrid(view,context);return {labels,lines,step};
 }
@@ -20,7 +20,7 @@ test('grid labels are anchored to signed world coordinates and follow panning wi
   }
 });
 test('distant world-edge grids remain sparse and long coordinate labels do not overlap',()=>{
-  const result=render({x:29999000,z:-29999000,scale:.03125});
+  const result=render({x:29999000,z:-29999000,level:24});
   assert.ok(result.lines.length>0&&result.lines.length<20);
   for(let i=0;i<result.labels.length;i++)for(let j=i+1;j<result.labels.length;j++) {
     const a=result.labels[i],b=result.labels[j];

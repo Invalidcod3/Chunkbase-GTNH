@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {biomeExportQuery,clipBiomeQuery} from '../dist/engine/biome-query.js';
 import {createTwilightProvider} from '../dist/engine/twilight-provider.js';
 import {createRwgProvider} from '../dist/engine/rwg-provider.js';
-import {MapView} from '../dist/map.js';
+import {mapHarness} from './helpers/map-view.mjs';
 
 test('Twilight exports align after positive or negative panning and preserve correct pixel coordinates',async()=>{
   const engine={configure(){},biomes:(x,z,w,h)=>Int32Array.from({length:w*h},(_,i)=>Math.abs(x+i%w+z+Math.floor(i/w))%2)};
@@ -34,17 +34,24 @@ test('cropped boundary tiles load without retries and keep coordinate lookup and
   globalThis.document={createElement:()=>({getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4),width:w,height:h}),putImageData:(image,x,z)=>paints.push({image,x,z})})})};
   t.after(()=>{globalThis.document=previous;});
   const rwg=createRwgProvider({configure(){},finalChunk:()=>new Int32Array(256).fill(1)},{groups:{snow:[],cold:[],hot:[],wet:[],small:[]}},{1:'test:biome'},{registry:{get:()=>({index:0})},yieldTask:async()=>{}});
+  const {map}=mapHarness(t,{width:1,height:1});
+  map.progressive=false;
   for(const dimension of ['overworld','twilight'])for(const step of [1,2,4,8,32])for(const [sx,sz]of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
     const x=sx<0?-30000000:29999990,z=sz<0?-30000000:29999990;
     let calls=0,errors=0;
-    const map=Object.assign(Object.create(MapView.prototype),{dimension,seed:'0',width:1,height:1,showBiomes:true,scale:1/step,x,z,generation:1,tiles:new Map(),pending:new Set(),failedTiles:new Map(),step:()=>step,bounds:()=>({minX:x,minZ:z,maxX:x+1,maxZ:z+1}),onError:()=>errors++,request:async(action,q)=>{
+    map.setWorld('0',dimension);
+    // The provider's sample boundary extends beyond the permitted camera centre.
+    map.bounds=()=>({minX:x,minZ:z,maxX:x+1,maxZ:z+1});
+    map.step=()=>step;
+    map.onError=()=>errors++;
+    map.request=async(action,q)=>{
       calls++;assert.equal(action,'sampleBiomes');
       const clip=clipBiomeQuery(q);assert.deepEqual(clip.query,q);
       return dimension==='overworld'?rwg.sampleBiomes(q):new Uint16Array(q.width*q.height);
-    }});
-    map.ensureTiles();while(map.pending.size)await new Promise(setImmediate);
+    };
+    map.ensureTiles();while(map.tileScheduler.pendingCount)await new Promise(setImmediate);
     assert.equal(errors,0);assert.equal(map.isFullyLoaded(),true);map.ensureTiles();
-    assert.ok(calls<=1);assert.equal(map.failedTiles.size,0);
+    assert.ok(calls<=1);
     const tile=[...map.tiles.values()][0];
     if(tile.data){assert.equal(map.biomeAt(tile.query.x,tile.query.z),0);const paint=paints.at(-1);assert.equal(paint.image.width,tile.query.width);assert.equal(paint.x,(tile.query.x-tile.tx*128*step)/step);}
     if(tile.query)assert.equal(map.biomeAt(tile.query.x-step,tile.query.z),undefined);

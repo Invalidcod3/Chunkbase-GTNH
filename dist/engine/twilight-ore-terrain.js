@@ -94,5 +94,16 @@ export function createTwilightOreTerrain(seed,palette,biomes,features) {
   }
   // Point checks use a single native 4-block column, with the same landmark allowance.
   ceiling.column=(x,z)=>ceiling(Math.floor(x/4)*4,Math.floor(z/4)*4,Infinity,[0]);
+  const deadrock=id=>palette[id]==='twilightforest:highlands_center'||palette[id]==='twilightforest:thornlands';
+  ceiling.hasDeadrock=(x,z)=>{
+    // Voronoi selects one of four parent cells at (block - 2) / 4. For
+    // centres x±32, z±32 their union fits in the parent range -9..+8.
+    if(!biomes(x/4-9,z/4-9,18,18,true).some(deadrock))return false;
+    // Check the 25 full-resolution centres, padding 65 to a multiple of four.
+    const ids=biomes(x-32,z-32,68,68,false);
+    for(let dz=0;dz<=64;dz+=16)for(let dx=0;dx<=64;dx+=16)
+      if(deadrock(ids[dz*68+dx]))return true;
+    return false;
+  };
   return ceiling;
 }

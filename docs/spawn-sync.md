@@ -30,6 +30,8 @@
 
 纯种子结果仍是估算：未执行第三方 `ReplaceBiomeBlocks` 事件、结构、地物填充及后续存档修改。世界出生点、玩家床和首次进入时的随机站立点是不同概念；需要确认真实世界出生点时，仍可导入 `level.dat`。
 
-编译：`tools/compile-spawn.py`，使用已有 RWG/cave 提取包与授权只读采集的 `spawn-runtime-profile.json`；独立输出到 `private-packs/spawn-browser`。更换 RWG/cave 类、噪声或气候组时必须重新审查及校准。
+运行 `python tools/compile-spawn.py` 时，需要已有的 RWG 和洞穴提取包，以及只读采集的 `spawn-runtime-profile.json`。更换 RWG 或洞穴类、噪声或气候组时必须重新审查及校准。
 
-复测：`node tools/verify-spawn-sync.mjs`、`node tools/calibrate-spawn.mjs`、`node tools/validate-cpu-replacement.mjs`、`node --test tests/*.test.mjs`。校准报告记录源码、引擎、原生配置及参考结果哈希，过期报告阻止本地打包。未进行浏览器界面操作验收。
+编译器先独立运行 JVM 参考程序，再对浏览器副本使用 [CaveAdapter](../tools/rwg2-compiler/CaveAdapter.java) 的 `--reach-only` 模式。它保留 Alpha 的类名、方法名和方块类型，只给原生洞穴步进加上 [范围记录](../tools/rwg2-compiler/src/amidst/web/DungeonReach.java)。TeaVM 从 [Java 适配层](../tools/spawn-reference/SpawnMethods.java.fragment) 导出 `dungeonPointChunk`。如果洞穴分支无法唯一定位，或导出、取样和整块回放检查失败，构建会在替换 `private-packs/spawn-browser` 前停止。
+
+重编后运行 `node tools/verify-spawn-sync.mjs` 和 `node tools/calibrate-spawn.mjs`。后者验证直接读点、先读点再补全、直接完成整块三条路径，并记录两份共享 Java 源码、适配层、引擎、原生配置及参考结果的哈希。过期报告会阻止打包。全量回归可再运行 `node tools/validate-cpu-replacement.mjs` 和 `node --test tests/*.test.mjs`。

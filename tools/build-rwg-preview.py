@@ -14,6 +14,14 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def view_profile_id(root):
+    # Same ordered, LF-normalized inputs as release-runtime.mjs. Calibration
+    # reports also hash the application source, which changes independently.
+    inputs = json.loads((ROOT/'tools/view-profile.json').read_text(encoding='utf-8'))
+    hashes = [hashlib.sha256((root/name).read_bytes().replace(b'\r\n', b'\n')).hexdigest() for name in inputs]
+    return hashlib.sha256(''.join(hashes).encode('ascii')).hexdigest()
+
+
 def colors(descriptors):
     # Execute the reference Amidst's unchanged default-color methods on the JVM.
     source = ROOT/'tools/desktop-display/GtnhBiomeColorPalette.java'
@@ -48,6 +56,19 @@ def checked_report(name):
     return report
 
 
+def calibrated_resource_bytes(validation):
+    session=Path('private-packs/runtime-session')
+    enriched=(session/'resource-preview-profile.json').as_posix()
+    hashes=validation['hashes']
+    if (ROOT/session/'ore-generation').exists() and enriched not in hashes:
+        raise ValueError('Ore generation capture needs calibration: run tools/calibrate-resources.mjs')
+    path=enriched if enriched in hashes else (session/'resource-profile.json').as_posix()
+    data=(ROOT/path).read_bytes()
+    if hashlib.sha256(data).hexdigest()!=hashes[path]:
+        raise ValueError('Resource profile differs from its calibration: '+path)
+    return data
+
+
 def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=False,space=False):
     # Validate every optional input before replacing any currently served preview files.
     optimized={}
@@ -74,7 +95,8 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
     names_by_key={v[0]:v for v in dimension_names.values()}
     environment=json.loads((ROOT/'dist/environment.json').read_text('utf-8'))
     if resources:
-        resource_profile=json.loads((ROOT/'private-packs/runtime-session/resource-profile.json').read_text('utf-8'))
+        resource_bytes=calibrated_resource_bytes(validation)
+        resource_profile=json.loads(resource_bytes)
         for d in resource_profile['dimensions']:
             if d['name'] not in dimension_names:raise ValueError('Review new resource dimension name: '+d['name'])
             key=dimension_names[d['name']][0]
@@ -203,7 +225,7 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
         (asteroid_output/'provenance.json').write_text(json.dumps(asteroid_report,indent=2),'utf-8')
         packs.append({'id':'local-asteroids-calibrated','apiVersion':1,'browserExecutable':True,'entry':'./asteroids/provider.js',
             'dimensions':[{'key':'end','capabilities':['structures'],'structureKinds':['END_NAQUADAH_ASTEROID','END_SCHEELITE_ASTEROID','END_PLATINUM_ASTEROID'],
-            'note':'已接入硅岩、白钨矿和铂小行星。按输入种子及全新末地计算，避开中央岛、HEE 岛屿范围和混沌岛；不读取存档或末影龙击杀记录。'}]})
+            'note':'硅岩、白钨矿和铂小行星随矿脉生成算法切换。2.8.4 独立抽取，2.9.0+ 按全新末地避开岛屿。'}]})
     elif asteroid_output.exists():
         expected=ROOT.resolve()/'private-packs/rwg-local-preview/packs/asteroids'
         if asteroid_output.is_symlink() or asteroid_output.resolve()!=expected:raise ValueError('Unexpected asteroid output path')
@@ -216,7 +238,6 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
         descriptor['dimensions'][0]['note']+=' 刷怪笼候选可勾选扫描，建议先放大地图；位置及 Y 已通过实例样本对照。'
     if space:descriptor['dimensions'][0].setdefault('structureKinds',[]).append('WORLD_SPAWN')
     if resources:
-        resource_profile=json.loads((ROOT/'private-packs/runtime-session/resource-profile.json').read_text('utf-8'))
         environment=json.loads((ROOT/'dist/environment.json').read_text('utf-8'))
         dimension_ids=dict(environment['dimensionIds'])
         dimension_names=json.loads((ROOT/'tools/dimension-names.json').read_text('utf-8'))
@@ -244,13 +265,15 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
             capabilities[-1]['resourceOptions']=resource_options
             if asteroid_def:
                 if 'ORES' not in capabilities[-1]['resourceModes']:capabilities[-1]['resourceModes'].append('ORES')
-                if asteroid_def['routing']=='end':capabilities[-1]['note']='矿脉按全新末地的岛屿与虚空分流；未读取存档中的岛屿或末影龙状态。'
+                if asteroid_def['routing']=='end':
+                    capabilities[-1].update(note='2.8.4 矿脉算法单独抽取小行星，未核实起始点是否为空气。2.9.0+ 按全新末地的岛屿与虚空分流。',
+                        noteEn='The 2.8.4 ore algorithm rolls asteroids independently without checking for air. 2.9.0+ uses island and void regions in a fresh End.')
         environment['dimensionIds']=dimension_ids
         (out/'environment.json').write_text(json.dumps(environment,ensure_ascii=False,indent=2),'utf-8')
         installed_resources=out/'packs/resources';installed_resources.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(ROOT/'private-packs/runtime-session/asteroid-resource-profile.json',installed_resources/'asteroids.json')
         (installed_resources/'provider.js').write_text('import {createProspectingProvider} from "../../engine/prospecting.js";\nconst response=await fetch(new URL("./profile.json",import.meta.url)),asteroids=await fetch(new URL("./asteroids.json",import.meta.url));\nif(!response.ok||!asteroids.ok)throw new Error("Cannot load resource profile");\nexport const provider=createProspectingProvider(await response.json(),'+json.dumps(dimension_ids)+',{asteroidProfile:await asteroids.json()});\n','utf-8')
-        shutil.copyfile(ROOT/'private-packs/runtime-session/resource-profile.json',installed_resources/'profile.json')
+        (installed_resources/'profile.json').write_bytes(resource_bytes)
         (installed_resources/'provenance.json').write_text(json.dumps({'scope':'local-only; initialized GT and VP data and textures; no save records','validation':validation,'asteroidResources':asteroid_resources_report,'structures':live_structures},indent=2),'utf-8')
         packs.append({'id':'local-resources-calibrated','apiVersion':1,'browserExecutable':True,'entry':'./resources/provider.js','dimensions':capabilities})
     extra_output=out/'packs/extra'
@@ -290,14 +313,22 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
         if extra_output.is_symlink() or extra_output.resolve()!=ROOT.resolve()/'private-packs/rwg-local-preview/packs/extra':raise ValueError('Unexpected extra output path')
         shutil.rmtree(extra_output)
     environment_id=hashlib.sha256(json.dumps({'engine':actual,'reports':[r.get('hashes',{}) for r in [spawn_report,extra_report,uniform_report,validation] if r]},sort_keys=True).encode()).hexdigest()
-    for p in packs:p['environmentId']=environment_id
+    for p in packs:
+        p['environmentId']=environment_id
+        p['workerBiomeFields']='key-en'
     display_revision={'source':json.loads((ROOT/'tools/desktop-display/manifest.json').read_text('utf-8')),'paletteSha256':palette_hash,'namesSha256':digest(ROOT/'tools/dimension-names.json')}
     (out/'display-revision.json').write_text(json.dumps(display_revision,ensure_ascii=False,indent=2),'utf-8')
     bundled=json.loads((ROOT/'dist/packs/registry.json').read_text('utf-8'))['packs']
     bundled_ids={p['id'] for p in bundled}
     packs=[p for p in packs if p['id'] not in bundled_ids]+bundled
     (out/'packs/registry.json').write_text(json.dumps({'schemaVersion':1,'packs':packs},ensure_ascii=False,indent=2),'utf-8')
-    (out/'build-info.json').write_text(json.dumps({'schemaVersion':1,'type':'private-calibrated','environment':'GTNH 2.9.0-beta-3 / captured local instance','environmentId':environment_id,'options':{'resources':resources,'surface':surface,'endAsteroids':asteroids,'twilight':twilight,'dungeons':dungeons,'space':space}},indent=2),'utf-8')
+    options = {'resources':resources, 'surface':surface, 'endAsteroids':asteroids,
+               'twilight':twilight, 'dungeons':dungeons, 'space':space}
+    info = {'schemaVersion':1, 'type':'private-calibrated', 'environment':'GTNH 2.9.0-beta-3 / captured local instance',
+            'environmentId':environment_id, 'options':options}
+    if all(options.values()):
+        info['viewProfileId'] = view_profile_id(out)
+    (out/'build-info.json').write_text(json.dumps(info,indent=2),'utf-8')
     (out/'cpu-optimization.json').write_text(json.dumps({'schemaVersion':1,'engines':optimized},indent=2),'utf-8')
     report={'scope':'local-only calibration preview; redistribution not reviewed','engineSha256':actual,'profileSha256':digest(pack/'profile.json'),
             'colorSourceSha256':palette_hash,'workerPixels':sum(r['pixels'] for r in reports),'jvm':oracle,'villages':villages,'surfaceStructures':surface_report,
@@ -309,7 +340,7 @@ def build(resources=False,surface=False,asteroids=False,twilight=False,dungeons=
     if resources:notice+='\n本地资源包已接入当前环境的 41 个资源维度。GregTech / GalacticGreg 决定矿脉与地下流体，Visual Prospecting 提供显示名称、颜色和图标。已通过 41 维度的实例预测对照；所有结果仅为种子候选或初始产量，不包含存档当前余量。未配置流体的维度明确显示无配置。\n'
     if space:notice+='\n固定群系扩展：其余 24 个维度按当前星体配置和实际群系管理器关联 7 种注册群系，保留原始名称；1,536 个最终层实机像素匹配。多个星球共用 Space 时颜色一致，维度名独立显示。完整包共有 42 个群系底图。小行星带空心小行星及三类废弃基地位置已与原 Worker 校准；基地仅为兼容逻辑起点，当前整合包并无对应生成器。出生点可在设置中读取用户选择的 level.dat 文件快照；已接入独立的完整地表方块与洞穴后纯种子重放，按当前环境出生规则估算；存档记录优先，第三方事件和后续修改仍可能造成差异。\n'
     if surface:notice+='\nRoguelike 地牢、Thaumcraft 灵气节点和邪术祭坛已按当前实例初始化设置接入，并通过实际 Worker 样本校准。节点／祭坛需要勾选图层后扫描，默认关闭以减少密集地形计算。树木等会消耗不确定随机数的区块沿用原 Worker 规则省略。\n'
-    if asteroids:notice+='\n末地矿物小行星使用当前 GalacticGreg 初始化权重，在浏览器中复现原 Worker 选择器；避让范围以输入种子的全新末地重建。旧 Worker 的 HEE 避让依赖当前已加载世界，浏览器结果可能与其他存档或末影龙重生后的末地不同。\n'
+    if asteroids:notice+='\n末地小行星随矿脉生成算法切换。2.9.0+ 按 GalacticGreg 的权重和全新末地避让范围预测。2.8.4 按全局矿层表和每区块 1/300 的概率独立预测，未核实起始点是否为空气。\n'
     if twilight:notice+='\n暮色底图使用当前实例实际加载的 GenLayer 生成链，包含 Hodgepodge 优化；特征定位来自原 Worker。群系命名空间为本工具声明的旧群系别名。原版魔法地图图标来自旧项目，计算字节码只装入私有预览。\n'
     if dungeons:notice+='\n主世界刷怪笼候选已接入原 Worker 的洞穴、地表高度、地下湖泊及周边结构筛选，位置包含 Y 高度。真实生成还受湖泊和其他模组事件影响，结果仍为候选；勾选图层后才进行密集计算。\n'
     (out/'NOTICE.md').write_text(notice,'utf-8')

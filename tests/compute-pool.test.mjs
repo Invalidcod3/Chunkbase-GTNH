@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Worker} from 'node:worker_threads';
 import {readFile} from 'node:fs/promises';
-import vm from 'node:vm';
+import {bindComputeControls} from '../dist/compute-controls.js';
+import {readAllocation} from '../dist/compute-allocation.js';
 import {ComputePool} from '../dist/engine/compute-pool.js';
 import {WorkerClient} from '../dist/engine/worker-client.js';
 import {sampleBiomes} from '../dist/engine/native.js';
@@ -46,6 +47,138 @@ test('one worker alternates complete structure checks with refinement while seed
   await Promise.all(jobs);pool.close();
 });
 const tickPool=()=>new Promise(setImmediate);
+
+function affinityFixture(t,threads) {
+  const result=fixture();
+  t.after(()=>result.pool.close());
+  result.pool.getHints=()=>({hardwareConcurrency:16,deviceMemory:8});
+  result.pool.setParallelism(threads);
+  return result;
+}
+
+function dungeonRegion(pool,minX,maxX,{seed='5',...config}={}) {
+  return pool.request('predictStructures',{
+    seed,dimension:'overworld',structureGroup:'dungeons',bounds:{minX,maxX,minZ:-256,maxZ:0},
+    config:{overworldGenerator:'rwg2-smooth-291',...config},
+  },{viewportStructure:true,priority:1});
+}
+
+test('dungeon look-ahead respects the device budget, thread selection and live terrain queue',async t=>{
+  const {pool,workers,answer}=affinityFixture(t,8);
+  assert.equal(pool.dungeonConcurrency,2);
+  const desktop=pool.getHints;
+  for(const hints of [{deviceMemory:4},{deviceMemory:undefined},{coarsePointer:true},{hardwareConcurrency:3}]){
+    pool.getHints=()=>({...desktop(),...hints});
+    assert.equal(pool.dungeonConcurrency,1);
+  }
+  pool.getHints=desktop;pool.setParallelism(1);
+  assert.equal(pool.dungeonConcurrency,1);
+  pool.setParallelism(2);pool.setMapLoading(true);
+  const tasks=[dungeonRegion(pool,-256,0),dungeonRegion(pool,0,256)];
+  assert.equal(pool.running.size,1);
+  pool.setMapLoading(false);
+  assert.equal(pool.running.size,2);
+  for(const worker of workers)answer(worker,[]);
+  await Promise.all(tasks);
+});
+
+test('overlapping dungeon regions do not restart an idle helper just to serve a cached edge',async t=>{
+  const {pool,workers,answer}=affinityFixture(t,2);
+  pool.addClient();
+  pool.setPaused(true);pool.setPaused(false);
+  assert.equal(pool.clients.length,1);
+  const area={minX:-17,maxX:-1,minZ:-17,maxZ:-1};
+  const edge={...query,dimension:'overworld',structureGroup:'dungeons',dungeonReuse:[{area,centres:[]}]};
+  const request=()=>pool.request('predictStructures',edge,{viewportStructure:true});
+  const first=request(),second=request();
+  assert.equal(pool.clients.length,1);
+  answer(workers[0],[]);await first;
+  assert.equal(workers[0].client.pending.size,1);
+  answer(workers[0],[]);await second;
+});
+
+test('serial resource and dungeon regions reuse a warm worker across spatial hash boundaries',async t=>{
+  const {pool,workers,answer}=affinityFixture(t,4);
+  while(workers.length<4)pool.addClient();
+  for(const [action,patch] of [
+    ['predictResources',{mode:'ORES'}],['predictResources',{mode:'FLUID'}],
+    ['predictStructures',{structureGroup:'dungeons'}],['predictSpawn',{}],
+    ['predictStructures',{excludedKinds:['VANILLA_SPAWNER_DUNGEON']}],
+  ]){
+    for(let x=-1024;x<=1024;x+=512){
+      const job=pool.request(action,{seed:'5',dimension:'overworld',bounds:{minX:x,minZ:0,maxX:x+256,maxZ:256},...patch});
+      assert.equal(pool.running.get(workers[0].client)?.action,action);
+      answer(workers[0],[]);await job;
+    }
+  }
+  for(const worker of workers.slice(1))assert.equal(worker.messages.length,0);
+});
+
+test('two scan workers bound module copies while navigation, verification and terrain can use free helpers',async t=>{
+  const {pool,workers,answer}=affinityFixture(t,8);
+  const region={...query,dimension:'overworld',structureGroup:'dungeons'};
+  const scans=Array.from({length:6},()=>pool.request('predictStructures',region));
+  assert.equal(workers.length,2);assert.equal(pool.running.size,2);
+  for(const [action,q] of [
+    ['predictStructures',{...region,verifyStructure:{kind:'VANILLA_SPAWNER_DUNGEON'}}],
+    ['predictResources',{...query,verifyPoint:true,mode:'ORES'}],['predictSpawn',query],['sampleBiomes',query],
+  ]){
+    const next=pool.request(action,q);
+    assert.equal(pool.running.get(workers[2].client)?.action,action);
+    answer(workers[2],action==='sampleBiomes'?null:[]);await next;
+  }
+  while(pool.jobs.size){
+    for(const w of workers.slice(0,2))if(w.client.pending.size)answer(w,[]);
+    await tickPool();
+  }
+  await Promise.all(scans);
+  assert.equal(workers.length,3);
+});
+
+test('successful resource work on the fallback stays there when the primary becomes idle',async t=>{
+  const {pool,workers,answer}=affinityFixture(t,2);
+  const busy=pool.request('predictSpawn',query);
+  const first=pool.request('predictResources',{...query,mode:'ORES'});
+  answer(workers[1],[]);await first;answer(workers[0],{});await busy;
+  const second=pool.request('predictResources',{...query,mode:'FLUID'});
+  assert.equal(workers[1].client.pending.size,1);answer(workers[1],[]);await second;
+});
+
+test('spawn navigation reuses a helper that processed spawn inside a full overworld structure batch',async t=>{
+  const {pool,workers,answer}=affinityFixture(t,2);
+  const primary=pool.request('sampleBiomes',query);
+  const full=pool.request('predictStructures',{seed:'5',dimension:'overworld',bounds:{minX:0,minZ:0,maxX:256,maxZ:256}});
+  answer(workers[1],[]);await full;answer(workers[0],null);await primary;
+  const spawn=pool.request('predictSpawn',{seed:'5',dimension:'overworld'});
+  assert.equal(workers[1].client.pending.size,1);answer(workers[1],{});await spawn;
+});
+
+test('scan affinity follows the surviving primary and does not replay a retired point check',async t=>{
+  const {pool,workers,answer}=affinityFixture(t,3);
+  pool.addClient();pool.addClient();
+  const active=pool.request('predictResources',{...query,mode:'ORES'});
+  workers[0].onerror();await tickPool();
+  assert.equal(pool.clients[0],workers[1].client);
+  assert.equal(workers[1].client.pending.size,1);answer(workers[1],['ok']);assert.deepEqual(await active,['ok']);
+  const controller=new AbortController();
+  const point=pool.request('predictResources',{...query,mode:'ORES',verifyPoint:true},{signal:controller.signal});
+  const rejected=assert.rejects(point,/CANCELLED/);
+  workers[1].onerror();controller.abort();await rejected;await tickPool();
+  assert.equal(workers[2].client.pending.size,0);
+});
+
+test('point verification wakes a sleeping pool and a queued scan survives worker replacement',async t=>{
+  let now=0;
+  const {pool,workers,finish}=controlledPool({hints:{hardwareConcurrency:4,deviceMemory:2},now:()=>now});
+  t.after(()=>pool.close());
+  const first=pool.request('predictResources',{...query,mode:'ORES'});await finish();await first;
+  now+=60001;pool.trimIdleWorkers();assert.equal(pool.clients.length,0);
+  const check=pool.request('predictResources',{...query,mode:'ORES',verifyPoint:true});
+  const scan=pool.request('predictStructures',{...query,structureGroup:'dungeons'});
+  assert.equal(pool.clients[0],workers[1].client);
+  await finish();await Promise.all([check,scan]);
+  assert.deepEqual(workers[1].messages.filter(m=>m.id).map(m=>m.action),['predictResources','predictStructures']);
+});
 
 test('quick structure passes hold refinement across batch gaps, preserve coverage, and release on cancellation',async()=>{
   const {pool,workers,answer}=fixture();const controller=new AbortController();
@@ -130,6 +263,62 @@ test('GPU status reports partial fallback and recovery reaches all live workers'
   const retry=pool.request('retryPacks',{});workers.forEach(w=>answer(w,[{id:'same',error:'example'}]));assert.equal((await retry).length,1);
   pool.close();await assert.rejects(pool.request('predictStructures',query),/CANCELLED/);
 });
+test('registry recovery holds new workers and queued requests until the page has installed its palette',async t=>{
+  const {pool,workers,answer}=fixture();
+  t.after(()=>pool.close());
+  let committed=false;
+  const retry=pool.request('retryPacks',{descriptors:[]},{onRegistryReady(){
+    assert.equal(workers.length,1);
+    assert.equal(pool.running.size,0);
+    committed=true;
+    pool.reset();
+  }});
+  pool.setParallelism(4);
+  const old=pool.request('sampleBiomes',query);
+  const cancelled=assert.rejects(old,/CANCELLED/);
+  assert.equal(workers.length,1,'a new helper would inherit the failed registry');
+  answer(workers[0],[]);
+  await retry;
+  await cancelled;
+  assert.equal(committed,true);
+  const fresh=[pool.request('predictStructures',query),pool.request('predictStructures',query)];
+  assert.equal(workers.length,2);
+  workers.forEach(w=>answer(w,[]));
+  await Promise.all(fresh);
+});
+test('a partially installed registry cannot leak into the next world after interruption',async t=>{
+  const {pool,workers,answer}=fixture();
+  t.after(()=>pool.close());
+  pool.setParallelism(2);
+  const initial=[pool.request('predictStructures',query),pool.request('predictStructures',query)];
+  workers.forEach(w=>answer(w,[]));
+  await Promise.all(initial);
+  const old=workers.slice();
+  const retry=pool.request('retryPacks',{descriptors:[]},{onRegistryReady(){assert.fail('interrupted install');}});
+  answer(old[0],[]);
+  pool.reset();
+  const next=pool.request('predictStructures',query);
+  await assert.rejects(retry,/CANCELLED/);
+  assert.ok(old.every(w=>w.closed));
+  answer(workers.at(-1),['native']);
+  assert.deepEqual(await next,['native']);
+  const recovered=pool.request('retryPacks',{descriptors:[]});
+  answer(workers.at(-1),[]);
+  assert.deepEqual(await recovered,[]);
+});
+test('an invalid worker registry leaves the page uncommitted and a later retry uses a fresh worker',async t=>{
+  const {pool,workers,answer}=fixture();
+  t.after(()=>pool.close());
+  const retry=pool.request('retryPacks',{descriptors:[]},{onRegistryReady(){assert.fail('invalid registry');}});
+  answer(workers[0],[{id:'registry',error:'invalid palette'}]);
+  await assert.rejects(retry,/invalid palette/);
+  let ready=false;
+  const second=pool.request('retryPacks',{descriptors:[]},{onRegistryReady(){ready=true;}});
+  assert.equal(workers.length,2);
+  answer(workers[1],[{id:'optional',error:'optional pack failed'}]);
+  assert.deepEqual(await second,[{id:'optional',error:'optional pack failed'}]);
+  assert.equal(ready,true);
+});
 test('a failed auxiliary worker falls back to primary, but cancellation or reset never retries obsolete work',async()=>{
   const {pool,workers,answer}=fixture();pool.setParallelism(2);
   const jobs=[pool.request('predictStructures',query),pool.request('predictStructures',query)];
@@ -159,28 +348,150 @@ test('independent real worker threads produce identical biome data and remain co
   for(const [i,data] of result.entries())assert.deepEqual(data,sampleBiomes(queries[i]));
   pool.reset();assert.deepEqual(await pool.request('sampleBiomes',query),sampleBiomes(query));
 });
-test('slider input previews its label; releasing it applies and persists one setting change',async()=>{
-  const app=await readFile(new URL('../dist/app.js',import.meta.url),'utf8');
-  const start=app.indexOf("$('gpu-rendering').onchange="),end=app.indexOf('$("zoom-out").onclick',start);
-  const elements={'gpu-rendering':{value:'4'},'gpu-retry':{},'compute-parallelism':{value:'3'},'custom-threads':{value:'8',checkValidity:()=>true},'parallelism-retry':{},'compute-allocation':{value:'50'}},calls=[];
-  const context={$:id=>elements[id],gpuModeAtLevel,gpuComputeLevel,renderGpuLevel:()=>calls.push('gpuLabel'),renderParallelism:()=>calls.push('parallelLabel'),
-    renderAllocation:()=>calls.push('allocationLabel'),writeAllocation:(_,n)=>calls.push(['saveAllocation',n]),
-    view:{setGpuMode:m=>calls.push(['mode',m])},workerClient:{parallelism:1,setAllocation:n=>calls.push(['allocation',n]),setGpuCompute:n=>calls.push(['gpu',n]),setParallelism(n){this.parallelism=n;calls.push(['workers',n]);}},
-    localStorage:{},writeGpuPreference:(_,m)=>calls.push(['saveGpu',m]),writeParallelismSelection:(_,n)=>calls.push(['saveWorkers',n]),gpuComputeState:'off'};
-  vm.runInNewContext(app.slice(start,end),context);
-  elements['gpu-rendering'].oninput();elements['compute-parallelism'].oninput();
-  assert.deepEqual(calls,['gpuLabel','parallelLabel']);calls.length=0;
-  elements['gpu-rendering'].onchange();elements['compute-parallelism'].onchange();
-  assert.ok(calls.some(v=>v[0]==='gpu'&&v[1]===4));assert.ok(calls.some(v=>v[0]==='saveWorkers'&&v[1]===3));
-  assert.equal(calls.filter(v=>v[0]==='workers').length,1);
-  elements['compute-parallelism'].value='5';elements['custom-threads'].value='12';
-  elements['custom-threads'].onchange();assert.ok(calls.some(v=>v[0]==='workers'&&v[1]===12));
-  const before=calls.filter(v=>v[0]==='workers').length;
-  elements['custom-threads'].checkValidity=()=>false;elements['custom-threads'].reportValidity=()=>calls.push('invalid');
-  elements['custom-threads'].onchange();assert.equal(calls.filter(v=>v[0]==='workers').length,before);assert.ok(calls.includes('invalid'));
-  elements['compute-allocation'].oninput();assert.ok(calls.some(v=>v[0]==='allocation'&&v[1]==='50'));
-  assert.equal(calls.filter(v=>v[0]==='saveAllocation').length,0);
-  elements['compute-allocation'].onchange();assert.ok(calls.some(v=>v[0]==='saveAllocation'&&v[1]==='50'));
+function computeControlsFixture(t, values = new Map()) {
+  const runtime = fixture(), {pool} = runtime;
+  t.after(()=>pool.close());
+  pool.getHints = () => ({hardwareConcurrency:9,deviceMemory:8});
+  const storage = {getItem:key=>values.get(key) ?? null, setItem:(key,value)=>values.set(key,value)};
+  const elements = new Map();
+  const $ = id => {
+    if (!elements.has(id)) elements.set(id,{setAttribute(key,value){this[key]=value;}});
+    return elements.get(id);
+  };
+  const custom = $('custom-threads');
+  custom.value = '8';
+  custom.reportValidity = () => Number.isInteger(Number(custom.value)) && Number(custom.value)>=1 && Number(custom.value)<=64;
+  const view = {setGpuMode(mode){
+    this.gpuState = {mode, state:'off'};
+    this.onGpuStatus(this.gpuState);
+  }};
+  const controls = bindComputeControls({$,view,pool,storage,getLanguage:()=>'en'});
+  controls.restore();
+  return {...runtime,$,view,storage};
+}
+
+test('GPU and worker sliders preview without applying, while allocation is live and saved on commit',t=>{
+  const {pool,$,view,storage} = computeControlsFixture(t);
+  const workers = t.mock.method(pool,'setParallelism'), gpu = t.mock.method(pool,'setGpuCompute');
+  const allocation = t.mock.method(pool,'setAllocation'), writes = t.mock.method(storage,'setItem');
+  $('gpu-rendering').value = '4';
+  $('compute-parallelism').value = '3';
+  $('gpu-rendering').oninput();
+  $('compute-parallelism').oninput();
+  assert.equal($('gpu-rendering')['aria-valuetext'],'Extended compute');
+  assert.equal($('parallelism-label').textContent,'3 compute workers');
+  assert.equal(workers.mock.callCount()+gpu.mock.callCount()+writes.mock.callCount(),0);
+
+  $('gpu-rendering').onchange();
+  $('compute-parallelism').onchange();
+  assert.equal(gpu.mock.callCount(),1);
+  assert.equal(pool.computeLevel,4);
+  assert.equal(view.gpuState.mode,'maximum');
+  assert.equal(readGpuPreference(storage),'maximum');
+  assert.equal(workers.mock.callCount(),1);
+  assert.equal(pool.parallelism,3);
+  assert.equal(readParallelismSelection(storage).threads,3);
+
+  $('compute-allocation').value = '50';
+  $('compute-allocation').oninput();
+  assert.equal(view.allocation,50);
+  assert.equal($('allocation-label').textContent,'Clarity preference 50%');
+  assert.equal(readAllocation(storage),0);
+  $('compute-allocation').onchange();
+  assert.equal(allocation.mock.callCount(),1);
+  assert.equal(readAllocation(storage),50);
+  $('compute-allocation').value = '75';
+  $('compute-allocation').onchange();
+  assert.equal(view.allocation,75);
+  assert.equal(readAllocation(storage),75);
+});
+
+test('an invalid custom draft cannot replace the previous count when a preset is saved and restored',t=>{
+  const values = new Map([['amidst-compute-parallelism-v1','8']]);
+  const {pool,$} = computeControlsFixture(t,values);
+  assert.equal(Number($('compute-parallelism').value),5);
+  assert.equal(pool.parallelism,8);
+  const custom = $('custom-threads');
+  custom.value = '12';
+  custom.onchange();
+  for (const draft of ['', '2.5', '65']) {
+    custom.value = draft;
+    custom.oninput();
+    custom.onchange();
+    assert.equal(pool.parallelism,12);
+    assert.equal(custom.value,draft);
+    assert.equal(values.get('amidst-compute-custom-v1'),'12');
+  }
+  $('compute-parallelism').value = '2';
+  $('compute-parallelism').onchange();
+  assert.equal(pool.parallelism,2);
+  assert.equal(Number(custom.value),12);
+  const reloaded = computeControlsFixture(t,values);
+  assert.equal(reloaded.pool.parallelism,2);
+  assert.equal(Number(reloaded.$('custom-threads').value),12);
+  reloaded.$('compute-parallelism').value = '5';
+  reloaded.$('compute-parallelism').onchange();
+  assert.equal(reloaded.pool.parallelism,12);
+});
+
+test('blocked preference storage still permits changing settings and keeping the last valid custom count in memory',t=>{
+  const blocked = () => { throw Error('Storage unavailable'); };
+  const {pool,$} = computeControlsFixture(t,{get:blocked,set:blocked});
+  const custom = $('custom-threads'), slider = $('compute-parallelism');
+  slider.value = '5';
+  custom.value = '6';
+  slider.onchange();
+  assert.equal(pool.parallelism,6);
+  custom.value = '';
+  custom.onchange();
+  slider.value = '1';
+  slider.onchange();
+  slider.value = '5';
+  slider.onchange();
+  assert.equal(pool.parallelism,6);
+  assert.equal(Number(custom.value),6);
+});
+
+test('completed regions with unchanged capacity do not invalidate the map between published frames',async t=>{
+  const {pool,workers,answer,view} = computeControlsFixture(t);
+  pool.setParallelism(1);
+  pool.setAllocation(0);
+  view.dirty=false;
+  for(const action of ['predictStructures','predictResources']){
+    const pending=pool.request(action,query);
+    answer(workers[0],[]);
+    await pending;
+    assert.equal(view.dirty,false);
+  }
+  pool.setAllocation(50);
+  assert.equal(view.allocation,50);
+  assert.equal(view.dirty,true);
+  view.dirty=false;
+  pool.reportCapacity();
+  assert.equal(view.dirty,false);
+});
+
+test('changing the worker target in settings expands queued work and drains busy workers on a reduction',async t=>{
+  const {pool,workers,answer,view,$} = computeControlsFixture(t);
+  const slider = $('compute-parallelism');
+  slider.value = '1';
+  slider.onchange();
+  const jobs = Array.from({length:4},()=>pool.request('predictStructures',query));
+  slider.value = '4';
+  slider.oninput();
+  assert.equal(workers.length,1);
+  slider.onchange();
+  assert.equal(pool.running.size,4);
+  assert.equal(view.allocationWorkers,4);
+  slider.value = '1';
+  slider.onchange();
+  assert.equal(view.allocationWorkers,1);
+  assert.match($('parallelism-status').textContent,/Draining 3/);
+  workers.forEach(worker=>answer(worker,[]));
+  await Promise.all(jobs);
+  assert.equal(pool.clients.length,1);
+  assert.equal(pool.clients[0],workers[0].client);
+  assert.ok(workers.every(worker=>!worker.messages.some(m=>m.action==='cancel'||m.action==='reset')));
 });
 
 test('mixed queues reserve refinement capacity, adjust live, lend unused slots and keep the total worker cap',async()=>{
@@ -208,8 +519,8 @@ test('custom selection survives reload even below five workers, without changing
   }
   writeParallelismSelection(storage,3,32);assert.deepEqual(readParallelismSelection(storage),{level:3,custom:32,threads:3});
   assert.equal(parallelismBudget({hardwareConcurrency:16,deviceMemory:8}),15);
-  assert.equal(parallelismBudget({hardwareConcurrency:16,deviceMemory:2}),2);
-  assert.equal(parallelismBudget({hardwareConcurrency:16,deviceMemory:4}),4);
+  assert.equal(parallelismBudget({hardwareConcurrency:16,deviceMemory:2}),1);
+  assert.equal(parallelismBudget({hardwareConcurrency:16,deviceMemory:4}),2);
   assert.equal(parallelismBudget({hardwareConcurrency:1}),1);
   assert.equal(parallelismBudget({}),4);
 });
@@ -234,6 +545,45 @@ function controlledPool({failureAt=Infinity,startupTimeoutMs=0,primaryTimeoutMs=
   };
   return {pool,workers,statuses,finish,attempts:()=>attempts,allow:()=>failAt=Infinity};
 }
+test('a low-memory pool releases its last idle engine and resumes queued work on demand',async t=>{
+  let now=0;
+  const {pool,workers,finish,statuses}=controlledPool({hints:{hardwareConcurrency:8,deviceMemory:2},now:()=>now});
+  t.after(()=>pool.close());
+  pool.setParallelism(8);
+  pool.setGpuCompute(3);
+  const busy=pool.request('predictStructures',query);
+  now=120000;pool.trimIdleWorkers();
+  assert.equal(pool.clients.length,1,'an active query keeps its engine');
+  await finish();await busy;
+  now+=59999;pool.trimIdleWorkers();assert.equal(pool.clients.length,1);
+  now++;pool.trimIdleWorkers();
+  assert.equal(pool.clients.length,0);assert.equal(workers[0].closed,true);
+  assert.equal(statuses.at(-1).sleeping,true);assert.equal(pool.parallelism,8);
+  pool.setPaused(true);
+  const work=pool.request('predictStructures',query);
+  const abort=new AbortController(), cancelled=pool.request('predictStructures',query,{signal:abort.signal});
+  abort.abort();await assert.rejects(cancelled,/CANCELLED/);
+  assert.equal(workers.length,1);
+  pool.setPaused(false);
+  assert.equal(workers.length,2);assert.equal(pool.clients.length,1);
+  assert.ok(workers[1].messages.some(m=>m.action==='gpuCompute'&&m.level===3));
+  assert.equal(statuses.at(-1).sleeping,false);
+  await finish();assert.deepEqual(await work,[]);
+});
+
+test('a failed restart after idle can be retried without respawning on every request',async t=>{
+  let now=0;
+  const h=controlledPool({failureAt:2,hints:{hardwareConcurrency:2},now:()=>now});
+  t.after(()=>h.pool.close());
+  const first=h.pool.request('predictStructures',query);await h.finish();await first;
+  now=61000;h.pool.trimIdleWorkers();
+  await assert.rejects(h.pool.request('predictStructures',query),/没有可用/);
+  await assert.rejects(h.pool.request('predictStructures',query),/没有可用/);
+  assert.equal(h.attempts(),2);
+  h.allow();h.pool.retryCapacity();
+  const retry=h.pool.request('predictStructures',query);await h.finish();assert.deepEqual(await retry,[]);
+});
+
 test('custom requests above four use the device budget and can distribute eight independent jobs',async()=>{
   const h=controlledPool({hints:{hardwareConcurrency:9,deviceMemory:8}});h.pool.setParallelism(32);
   const jobs=Array.from({length:12},()=>h.pool.request('predictStructures',query));

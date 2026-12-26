@@ -1,19 +1,45 @@
 import {createNoticeDiagram} from './notice-diagram.js';
+import {bindNoticeDialogs} from './notice-dialogs.js';
 import {initialLanguage,translatePage} from './page-language.js';
 
 const $ = id => document.getElementById(id);
 let diagram;
-function showUsageNotes() {
+function prepareUsageNotes() {
   diagram ??= createNoticeDiagram($('notice-diagram'), () => document.documentElement.lang === 'en' ? 'en' : 'zh');
-  $('notice-dialog').showModal();
 }
 export function refreshNoticeLanguage() {
   diagram?.refresh();
 }
 
+// The update dialog can open before the map is ready to attach its tile store.
+export const diskCachePreference = {enabled: true, onChange: null};
+const diskCacheKey = 'amidst-map-disk-cache-v1';
+const diskCacheControls = document.querySelectorAll('#update-map-disk-cache, #map-disk-cache');
+function applyDiskCachePreference(enabled) {
+  for (const input of diskCacheControls) input.checked = enabled;
+  if (diskCachePreference.enabled === enabled) return;
+  diskCachePreference.enabled = enabled;
+  diskCachePreference.onChange?.();
+}
+function restoreDiskCachePreference() {
+  let enabled = true;
+  try { enabled = localStorage.getItem(diskCacheKey) !== 'off'; } catch {}
+  applyDiskCachePreference(enabled);
+}
+restoreDiskCachePreference();
+for (const input of diskCacheControls) {
+  input.addEventListener('change', () => {
+    applyDiskCachePreference(input.checked);
+    try { localStorage.setItem(diskCacheKey, input.checked ? 'on' : 'off'); } catch {}
+  });
+}
+window.addEventListener('storage', ({key}) => {
+  if (key === diskCacheKey || key === null) restoreDiskCachePreference();
+});
+
 // The calibrated environment and its saved generator may still be loading.
 export let startupGenerator = null;
-const generatorSelects = [$('notice-overworld-generator'), $('update-overworld-generator')];
+const generatorSelects = [$('notice-overworld-generator'), $('update-overworld-generator'), $('overworld-generator')];
 for (const select of generatorSelects) {
   select.onchange = () => {
     startupGenerator = select.value;
@@ -21,51 +47,6 @@ for (const select of generatorSelects) {
   };
 }
 
-const noticeSeenKey = "amidst-notice-seen";
-const updateSeenKey = "amidst-update-seen", updateVersion = "0.3.0";
-let firstVisitNotice = false;
-function acknowledgeUpdate() {
-  try { localStorage.setItem(updateSeenKey, updateVersion); } catch {}
-}
-function showUpdateNotes() {
-  let lastSeen = null;
-  try { lastSeen = localStorage.getItem(updateSeenKey); } catch {}
-  const readV022 = lastSeen === "0.2.2" || lastSeen === updateVersion;
-  $("update-v022").hidden = readV022;
-  const readV021 = lastSeen === "0.2.1" || readV022;
-  $("update-v021").hidden = readV021;
-  // v0.2.0 also used a generator-specific acknowledgement before numbered releases.
-  $("update-v020").hidden = readV021 || lastSeen === "0.2.0" || lastSeen === "rwg2-smooth-1";
-  $("update-dialog").showModal();
-}
-$("notice-dialog").addEventListener("close", () => {
-  try { localStorage.setItem(noticeSeenKey, "true"); } catch {}
-  // New visitors receive the usage notes instead of historical update prompts.
-  if (firstVisitNotice) acknowledgeUpdate();
-  firstVisitNotice = false;
-});
-$("update-dialog").addEventListener("close", acknowledgeUpdate);
-function showStartupNotice() {
-  let noticeSeen = false, updateSeen = false;
-  try {
-    noticeSeen = localStorage.getItem(noticeSeenKey) === "true";
-    updateSeen = localStorage.getItem(updateSeenKey) === updateVersion;
-  } catch {}
-  if (!noticeSeen) {
-    firstVisitNotice = true;
-    showUsageNotes();
-  } else if (!updateSeen) showUpdateNotes();
-}
-$("notice-open").onclick = (event) => {
-  event.preventDefault();
-  $("about-dialog").close();
-  showUsageNotes();
-};
-$("update-open").onclick = (event) => {
-  event.preventDefault();
-  $("about-dialog").close();
-  showUpdateNotes();
-};
 for (const dialog of document.querySelectorAll("dialog"))
   dialog.addEventListener("click", (e) => {
     if (e.target === dialog) {
@@ -81,4 +62,4 @@ for (const dialog of document.querySelectorAll("dialog"))
   });
 
 if (initialLanguage === 'en') translatePage(initialLanguage);
-showStartupNotice();
+bindNoticeDialogs({$, prepareUsageNotes});

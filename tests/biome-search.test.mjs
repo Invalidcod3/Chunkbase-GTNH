@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createBiomeSearch, vegetationMatches, selectSearchResults} from '../dist/biome-search.js';
-import {vegetation, biomeMetadata} from '../dist/data/vegetation-catalog.js';
+import {createBiomeSearch, createVegetationCatalog, selectSearchResults} from '../dist/biome-search.js';
+import * as data from '../dist/data/vegetation-catalog.js';
 import {BiomeSelection} from '../dist/biome-selection.js';
 import {vegetationIcons} from '../dist/assets/vegetation/catalog.js';
 import {createHash} from 'node:crypto';
@@ -10,7 +10,12 @@ import {createBiomeSearchUI} from '../dist/biome-search-ui.js';
 
 const registry = JSON.parse(await readFile(new URL('../dist/packs/registry.json', import.meta.url)));
 const biomes = registry.packs[0].biomes;
+const {vegetation,biomeMetadata} = data;
+const catalog = createVegetationCatalog(data);
+const vegetationMatches = (entry,biome,dimension,generator) =>
+  catalog.candidates([biome],dimension,generator)(entry).length === 1;
 const index = createBiomeSearch(biomes, 'overworld', 'rwg2-smooth');
+index.addVegetation(catalog);
 const plant = id => vegetation.find(v=>v.id === id);
 const match = (id, name, tags, generator = 'rwg2-smooth', dimension = 'overworld') =>
   vegetationMatches(plant(id), {en:name, tags}, dimension, generator);
@@ -23,6 +28,113 @@ test('a closed search keeps filtering without creating any suggestion images', (
   ui.sync(index,'zh','overworld');
   assert.equal(visibleKeys.size,biomes.length);
   assert.equal(popup.hidden,true);
+});
+
+test('an early select-all follows the submitted query without reopening a blurred popup',async()=>{
+  const input={value:'ic2 rubber',setAttribute(){},removeAttribute(){}};
+  const popup={hidden:true,setAttribute(){},replaceChildren(){assert.fail('opened after blur');}};
+  const ui=createBiomeSearchUI({input,popup,status:{},onFilter(){}});
+  const basic=createBiomeSearch(biomes,'overworld','rwg2-smooth');
+  ui.sync(basic,'zh','overworld');
+  input.onblur();
+  assert.equal(ui.keys.size,0);
+  const done=Promise.withResolvers();
+  ui.applyFilter(done.resolve);
+  assert.deepEqual(await done.promise,index.search(input.value).keys);
+  assert.equal(popup.hidden,true);
+  assert.ok(ui.keys.size>0);
+  ui.sync(basic,'en','overworld');
+  assert.equal(basic.search(input.value).candidates.length,1);
+});
+
+test('visible biomes commit immediately and queued searches keep their own text and order',async()=>{
+  const sample=biomes.find(b=>b.en==='Meadow');
+  const input={value:sample.key,setAttribute(){},removeAttribute(){}};
+  const ready=Promise.withResolvers(), selection=new BiomeSelection();
+  const ui=createBiomeSearchUI({input,popup:{setAttribute(){}},status:{},onFilter(keys,loading){if(!loading)ready.resolve();}});
+  const basic=createBiomeSearch(biomes,'overworld','rwg2-smooth');
+  const search=text=>{input.value=text;ui.sync(basic,'zh','overworld');};
+  search(sample.key);
+  ui.applyFilter(keys=>selectSearchResults(selection,keys,true));
+  assert.ok(selection.isSelected(sample.key),'the visible row must not wait for plants');
+  search('ic2 rubber');
+  ui.applyFilter(keys=>selectSearchResults(selection,keys,true));
+  search(sample.key);
+  ui.applyFilter(keys=>selectSearchResults(selection,keys,false));
+  search('no-such-plant');
+  await ready.promise;
+  const expected=index.search('ic2 rubber').keys;
+  expected.delete(sample.key);
+  assert.deepEqual(selection.exceptions,expected);
+  assert.equal(ui.keys.size,0);
+});
+
+test('a failed catalog can be retried without losing an earlier submission or undoing a cancellation',async()=>{
+  for(const cancel of [false,true]){
+    const basic=createBiomeSearch(biomes,'overworld','rwg2-smooth');
+    const failed=Promise.withResolvers(), retried=Promise.withResolvers();
+    const input={value:'ic2 rubber',setAttribute(){},removeAttribute(){}};
+    const popup={setAttribute(){},replaceChildren(){}};
+    let attempts=0,selected;
+    const ui=createBiomeSearchUI({input,popup,status:{},onFilter(keys,loading){
+      if(!loading)(attempts===1?failed:retried).resolve();
+    }});
+    ui.sync({search:basic.search,addVegetation(catalog){
+      if(++attempts===1)throw Error('temporary failure');
+      basic.addVegetation(catalog);
+    }},'zh','overworld');
+    ui.applyFilter(keys=>{selected=keys;});
+    await failed.promise;
+    if(cancel)ui.cancelFilter();
+    input.onfocus();input.onblur();
+    await retried.promise;
+    assert.deepEqual(selected,cancel?undefined:index.search(input.value).keys);
+  }
+});
+
+test('blur keeps a confirmed keyboard choice but not navigation alone, Escape or a different world',async()=>{
+  for(const action of ['confirm','move','escape','scope','manual','type','highlight']){
+    const input={value:'ic2 rubber',setAttribute(){},removeAttribute(){}};
+    const popup={children:[],setAttribute(){},replaceChildren(...rows){assert.equal(rows.length,0);}};
+    const chosen=[], ready=Promise.withResolvers();
+    const ui=createBiomeSearchUI({input,popup,status:{},onChoose:(entry,highlight)=>chosen.push([entry.id,highlight]),
+      onFilter(keys,loading){if(!loading)ready.resolve();}});
+    ui.sync(createBiomeSearch(biomes,'overworld','rwg2-smooth'),'zh','overworld');
+    const press=key=>input.onkeydown({key,preventDefault(){},stopPropagation(){}});
+    input.onfocus();
+    press('ArrowDown');
+    if(action!=='move')press('Enter');
+    if(action==='escape')press('Escape');
+    if(action==='scope')ui.sync(createBiomeSearch(biomes,'moon','rwg2-smooth'),'zh','moon');
+    if(action==='manual')ui.cancelFilter();
+    if(action==='highlight')ui.keepHighlightSetting();
+    if(action==='type'){input.value='no-such-plant';input.oninput();}
+    input.onblur();
+    await ready.promise;
+    assert.equal(popup.hidden,true);
+    assert.deepEqual(chosen,['confirm','type','highlight'].includes(action)
+      ? [[index.search('ic2 rubber').candidates[0].id,action!=='highlight']]:[],action);
+    if(action==='confirm')assert.equal(input.value,'橡胶树');
+    if(action==='type')assert.equal(input.value,'no-such-plant');
+  }
+});
+
+test('a delayed bulk choice cannot change another dimension or override a manual edit',async()=>{
+  for(const cancel of ['dimension','manual']){
+    const input={value:'ic2 rubber',setAttribute(){},removeAttribute(){}};
+    const popup={hidden:true,setAttribute(){}};
+    const ready=Promise.withResolvers();
+    const ui=createBiomeSearchUI({input,popup,status:{},onFilter(keys,loading){if(!loading)ready.resolve();}});
+    ui.sync(createBiomeSearch(biomes,'overworld','rwg2-smooth'),'zh','overworld');
+    let calls=0;
+    ui.applyFilter(()=>calls++);
+    if(cancel==='manual')ui.cancelFilter();
+    else ui.sync(createBiomeSearch(biomes,'moon','rwg2-smooth'),'zh','moon');
+    await ready.promise;
+    assert.equal(calls,0);
+    assert.equal(popup.hidden,true);
+    assert.equal(ui.keys.size,cancel==='dimension'?0:index.search(input.value).keys.size);
+  }
 });
 
 test('Chinese, English, mixed case, fullwidth and mod-qualified plant searches share results', () => {
@@ -66,7 +178,10 @@ test('Alpha and RWG2 pools, dimension rules and unsupported dimensions stay isol
   assert.equal(match('harvestcraft:apple','Twilight Forest',['FOREST'],'rwg-alpha','twilight'), true);
   assert.equal(match('harvestcraft:apple','Twilight Forest',['FOREST'],'rwg-alpha','moon'), false);
   assert.equal(match('harvestcraft:apple','Meadow',['FOREST'],'unknown'), false);
-  assert.equal(createBiomeSearch(biomes,'moon','rwg2-smooth').search('橡胶树').keys.size, 0);
+  const moon=createBiomeSearch(biomes,'moon','rwg2-smooth');
+  moon.addVegetation(catalog);
+  assert.equal(moon.search('橡胶树').keys.size, 0);
+  assert.equal(match('minecraft:flower:4','Flower Field',['PLAINS'],'rwg2-smooth-291'),true);
 });
 
 test('same-name Oasis uses captured instance tags; ambiguous or unknown tags are never guessed', () => {

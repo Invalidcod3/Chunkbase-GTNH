@@ -61,7 +61,13 @@ export class GpuBiomeRenderer {
       const gl=this.canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true,powerPreference:['on','aggressive','maximum'].includes(mode)?'high-performance':'default'});
       if(!gl){this.release();this.status('unavailable');return;}
       this.gl=gl;
-      this.lost=e=>{e.preventDefault();this.active=false;this.textures.clear();this.textureBytes=0;this.status('lost');};
+      this.lost=e=>{
+        e.preventDefault();
+        this.active=false;
+        this.textures.clear();
+        this.textureBytes=0;
+        this.status('lost');
+      };
       this.restored=()=>{if(this.mode!=='off')this.setMode(this.mode);};
       this.canvas.addEventListener('webglcontextlost',this.lost);
       this.canvas.addEventListener('webglcontextrestored',this.restored);
@@ -154,6 +160,12 @@ export class GpuBiomeRenderer {
     if(gl.getError()!==gl.NO_ERROR||pixels.some((v,i)=>v!==expected[i]))throw new Error('GPU pixel self-test failed');
     this.deleteTexture(tile);
   }
+  releaseOffscreenTextures(items) {
+    const visible = new Set(items.map(item => item.tile));
+    for (const tile of this.textures.keys()) {
+      if (!visible.has(tile)) this.deleteTexture(tile);
+    }
+  }
   render(tiles,view) {
     if(!this.active)return null;
     try {
@@ -163,7 +175,7 @@ export class GpuBiomeRenderer {
         const q=tile.query,p=view.screen(q.x,q.z),w=q.width*q.step*view.scale,h=q.height*q.step*view.scale;
         if(p.x<view.width&&p.y<view.height&&p.x+w>0&&p.y+h>0)items.push({tile,rect:[p.x,p.y,w,h]});
       }
-      const keep=new Set(items.map(item=>item.tile));for(const tile of this.textures.keys())if(!keep.has(tile))this.deleteTexture(tile);
+      this.releaseOffscreenTextures(items);
       return this.frame(items,view.canvas.width,view.canvas.height,view.width,view.height,view.smooth);
     } catch {
       // Loss can be observed before its DOM event is delivered. Keep listeners
@@ -183,6 +195,12 @@ export class GpuBiomeRenderer {
       for(const s of this.shaders||[])this.gl.deleteShader(s);
       this.gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
-    this.gl=null;this.canvas=null;this.program=null;this.paletteTexture=null;this.shaders=[];this.textures.clear();this.textureBytes=0;
+    this.gl=null;
+    this.canvas=null;
+    this.program=null;
+    this.paletteTexture=null;
+    this.shaders=[];
+    this.textures.clear();
+    this.textureBytes=0;
   }
 }

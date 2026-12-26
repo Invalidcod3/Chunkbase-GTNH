@@ -39,6 +39,7 @@ export async function verifyMapPoint(request,world,marker,mode,signal) {
   const rows=await request('predictStructures',query,options);
   if(rows===null || rows===undefined)return null;
   if(!Array.isArray(rows)) {
+    if(dungeon && rows.basis==='dungeonUnresolved' && Array.isArray(rows.options) && rows.options.length===0)return rows;
     if(!Array.isArray(rows.options) || !rows.options.length || rows.options.length>5
        || rows.options.some(p=>p!==null && (p?.kind!==kind || !Number.isSafeInteger(p.x) || !Number.isSafeInteger(p.z))))return null;
     return rows;

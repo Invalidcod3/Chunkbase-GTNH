@@ -28,5 +28,65 @@ try {
     }
     counts[dimension]={deposits:values.length,asteroids:asteroids.length,options:options.length};
   }
-  console.log(JSON.stringify({installedWorker:true,counts,mismatches:0}));
+  // One installed worker, without reloading the pack between versions.
+  const combinations=[['rwg2-smooth-291','gt-2.9'],['rwg-alpha','gt-2.9'],['rwg-alpha','gt-2.8.4'],
+    ['rwg2-smooth','gt-2.8.4'],['rwg2-smooth-291','gt-2.8.4'],['rwg2-smooth','gt-2.9']];
+  for (const [mode,oreGenerator] of combinations) {
+    const legacy=oreGenerator==='gt-2.8.4';
+    const point=(dimension,x,z)=>({dimension,mode:'ORES',seed:'3310148732949477122',
+      config:{...config,overworldGenerator:mode,oreGenerator,oreTerrainCheck:false},
+      bounds:{minX:x,minZ:z,maxX:x+1,maxZ:z+1}});
+    const mine=point('overworld',24,24);
+    const [ore]=await client.request('predictResources',mine);
+    assert.equal(ore.id,legacy?'ore.mix.copper':'ore.mix.lignite');
+    if(legacy) {
+      const check=await client.request('predictResources',{...mine,verifyPoint:true});
+      assert.equal(check.basis,'seed');
+      assert.equal(check.options[0].id,ore.id);
+    }
+    const rock=point('end',-1107,-1582);
+    const ores=await client.request('predictResources',rock);
+    const structures=await client.request('predictStructures',rock);
+    assert.deepEqual(ores.map(v=>[v.id,v.y]),legacy?[['asteroid.vein:ore.mix.tungstate',96]]:[]);
+    assert.deepEqual(structures.map(v=>[v.kind,v.y]),legacy?[['END_SCHEELITE_ASTEROID',96]]:[]);
+    if (legacy) {
+      const ore=await client.request('predictResources',{...rock,verifyPoint:true});
+      const poi=await client.request('predictStructures',{...rock,mode:'STRUCTURE',verifyStructure:{kind:structures[0].kind}});
+      assert.equal(ore.basis,'legacyAsteroid');
+      assert.deepEqual(poi.asteroid,ore.asteroid);
+      assert.deepEqual(ore.asteroid.materials.map(m=>m.count),[1463,453,427]);
+      assert.equal(ore.asteroid.peakY,95);
+    } else {
+      const site=point('end',-2036,1037);
+      const check=await client.request('predictResources',{...site,verifyPoint:true});
+      const poi=await client.request('predictStructures',{...site,mode:'STRUCTURE',verifyStructure:{kind:'END_NAQUADAH_ASTEROID'}});
+      assert.equal(check.basis,'endAsteroid');
+      assert.deepEqual(poi.asteroid,check.asteroid);
+      assert.equal(check.asteroid.peakY,82);
+      const rejected=point('end',-1695,1867);
+      assert.deepEqual(await client.request('predictResources',rejected),[]);
+      assert.deepEqual(await client.request('predictStructures',rejected),[]);
+    }
+  }
+  // Real Alpha terrain and 2.8.4 save observations, including an empty
+  // bottom layer and an exhausted neighbour followed by a seed-chunk retry.
+  for (const [x,z,first,placed,retries,alternatives,counts] of [
+    [-312,-312,'dolomite','garnettin',1,['soapstone'],[24,1]],
+    [168,120,'iron','apatite',1,['iron'],[1,24]],
+    [-72,-72,'coppertin','gold',2,[],[25]],
+  ]) {
+    const point={dimension:'overworld',mode:'ORES',seed:'3310148732949477122',
+      config:{...config,overworldGenerator:'rwg-alpha',oreGenerator:'gt-2.8.4',oreTerrainCheck:true},
+      bounds:{minX:x,minZ:z,maxX:x+1,maxZ:z+1}};
+    const items=await client.request('predictResources',point);
+    assert.deepEqual(items.map(m=>[m.id,m.heightRerolls]),[['ore.mix.'+placed,retries]]);
+    const check=await client.request('predictResources',{...point,verifyPoint:true});
+    assert.equal(check.basis,'legacyOreTerrain');
+    assert.deepEqual(check.options[0],items[0]);
+    assert.deepEqual(check.options.slice(1).map(m=>m.id),alternatives.map(name=>'ore.mix.'+name));
+    assert.deepEqual(check.orderCounts,counts);
+    point.config.oreTerrainCheck=false;
+    assert.deepEqual((await client.request('predictResources',point)).map(m=>m.id),['ore.mix.'+first]);
+  }
+  console.log(JSON.stringify({installedWorker:true,counts,combinations:combinations.length,mismatches:0}));
 } finally {client.close();await thread.terminate();}

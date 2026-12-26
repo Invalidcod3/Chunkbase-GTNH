@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {trimMapTiles,tileBytes} from '../dist/map-memory.js';
-import {MapView} from '../dist/map.js';
+import {mapHarness} from './helpers/map-view.mjs';
 const tile=(tx,step=32)=>({tx,tz:0,step,query:{x:tx*128*step,z:0,width:128,height:128,step},data:new Uint16Array(16384).fill(tx&65535),image:{width:128,height:128},imageVersion:0});
 const bounds={minX:0,minZ:0,maxX:4096,maxZ:4096};
 
@@ -28,7 +28,25 @@ test('GPU-only data creates its CPU canvas lazily after fallback, without anothe
   const sample=tile(0),original=sample.data,tiles=new Map([['32:0:0',sample]]);
   trimMapTiles(tiles,{bounds,visible:new Set(tiles.keys()),gpu:true});
   assert.equal(sample.image,null);assert.equal(tileBytes(sample),original.byteLength+256);
-  const map=Object.assign(Object.create(MapView.prototype),{paletteRevision:0,request(){throw Error('Unexpected query');}});
+  const {map}=mapHarness(t,{request:assert.fail});
   const image=map.prepareTileImage(sample);assert.equal(image.width,128);assert.equal(writes,1);assert.equal(sample.data,original);
   map.prepareTileImage(sample);assert.equal(writes,1);
+});
+
+test('hiding a frozen biome layer frees its canvas and reuses the samples when shown again', t=>{
+  const {map}=mapHarness(t,{width:128,height:128,request:assert.fail});
+  map.restorePosition({x:64,z:64,level:-16});
+  const sample=tile(0,1),image=sample.image,data=sample.data;
+  map.tiles.set('1:0:0',sample);
+  map.setFrozen(true);
+  map.showBiomes=false;
+  map.ensureTiles();
+  assert.equal(image.width,0);
+  assert.equal(sample.image,null);
+  assert.equal(sample.data,data);
+  map.showBiomes=true;
+  map.setFrozen(false);
+  map.ensureTiles();
+  assert.equal(map.isFullyLoaded(),true);
+  assert.equal(map.biomeAt(64,64),0);
 });

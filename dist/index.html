@@ -14,6 +14,9 @@
     <link rel="modulepreload" href="./page-language.js" />
     <link rel="modulepreload" href="./notice-diagram.js" />
     <script type="module" src="./startup-notices.js"></script>
+    <link rel="modulepreload" href="./engine/native.js" />
+    <link rel="modulepreload" href="./engine/worker.js" />
+    <link rel="modulepreload" href="./engine/gpu-compute-plans.js" />
   </head>
   <body>
     <header class="toolbar">
@@ -46,6 +49,9 @@
           </div>
           <div class="loading-error">
             <strong data-i18n="mapLoadFailed">地图资源加载失败</strong>
+            <span hidden data-settings-error="unavailable" data-i18n="settingsUnavailable">无法获取环境配置，请重试。</span>
+            <span hidden data-settings-error="timeout" data-i18n="settingsTimeout">环境配置加载超时，请重试。</span>
+            <span hidden data-settings-error="invalid" data-i18n="settingsInvalid">环境配置无效，请重试或联系站点维护者。</span>
             <a href="" data-i18n="reloadMap">重新加载页面</a>
           </div>
         </div>
@@ -56,7 +62,7 @@
             <div id="progress" role="status" class="map-panel" hidden>计算中…</div>
             <div id="map-quality" role="status" class="map-panel" hidden></div>
             <div id="marker-error" class="map-panel" role="status" hidden></div>
-            <button id="retry-map" class="map-panel" hidden data-i18n="retryMap">重试失败图层</button>
+            <button id="retry-map" class="map-panel" hidden data-i18n="retryMap">重试加载</button>
           </div>
         </div>
         <section id="detail" class="map-panel detail" hidden>
@@ -90,7 +96,7 @@
             </form>
             <output id="coordinates" class="sr-only"></output><span id="biome-name"></span>
           </div>
-          <div id="scale" class="scale"><span id="scale-label">500 blocks</span></div>
+          <div id="scale" class="scale"><span id="scale-label"></span></div>
         </div>
       </main>
       <button id="sidebar-reopen" class="sidebar-reopen icon-button" aria-expanded="false" aria-controls="sidebar-content" aria-label="展开筛选面板" aria-hidden="true" tabindex="-1" inert><span class="ui-icon collapse" aria-hidden="true"></span></button>
@@ -103,6 +109,7 @@
               <div id="structure-body" class="section-body"><div class="section-clip">
                 <label class="filter-row master-filter"><input type="checkbox" id="show-structures" checked /><span class="filter-symbol"><span class="ui-icon check" aria-hidden="true"></span></span><span data-i18n="showPoints">显示兴趣点</span></label>
                 <div id="kind-filters"></div>
+                <p class="muted" id="thaumcraft-ore-warning" data-i18n="thaumcraftOreWarning" hidden>此环境启用了神秘时代矿石生成，地图会跳过灵气节点和邪术祭坛预测。</p>
               </div></div>
             </section>
             <section id="resource-section" class="filter-section" hidden>
@@ -166,11 +173,11 @@
       </div>
       <section class="generator-notice" aria-label="RWG2 Smooth">
         <p data-i18n="noticeRwg2">GTNH 2.9.1 与 2.9.0 的 RWG2 Smooth 生成规则不同。请按要查看的区块生成时使用的游戏版本选择。</p>
-        <label class="setting-row generator-setting" for="notice-overworld-generator"><span data-i18n="overworldGenerator">主世界生成模式</span><select id="notice-overworld-generator">
+        <label class="setting-row generator-setting" for="notice-overworld-generator"><span data-i18n="overworldGenerator">世界生成模式</span><select id="notice-overworld-generator">
           <option value="" disabled hidden selected data-i18n="loadingGenerator">正在读取设置…</option>
           <option value="rwg2-smooth-291" data-i18n="rwg2Smooth291">RWG2 Smooth（2.9.1+ 修正版）</option>
           <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0）</option>
-          <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（2.3.0~2.8.4）</option>
+          <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（经典地形）</option>
         </select></label>
       </section>
       <p data-i18n="noticeIntro">本工具通过部分重放种子的生成算法来预测点位。完整重放地图的生成步骤需要更复杂的运算，会明显增加等待时间。为兼顾预测速度与使用体验，工具省略了部分依赖实际方块环境的检查，因此坐标可能与游戏中的结果不同。</p>
@@ -213,7 +220,24 @@
       <div class="dialog-heading">
         <h2 id="update-title" data-i18n="updateTitle" tabindex="-1" autofocus>更新日志</h2>
       </div>
-      <section aria-labelledby="update-v030-title">
+      <section data-update-version="0.3.1" aria-labelledby="update-v031-title">
+        <h3 id="update-v031-title">v0.3.1</h3>
+        <label class="setting-row" for="update-map-disk-cache"><span data-i18n="mapDiskCache">地图磁盘缓存</span><input id="update-map-disk-cache" type="checkbox" checked aria-describedby="update-map-disk-cache-note" /></label>
+        <p id="update-map-disk-cache-note" data-i18n="mapDiskCacheNote">保存已计算的群系底图，刷新后可以复用。关闭后停止读写，保留已有缓存。</p>
+        <h4 data-i18n="updateV031Features">新功能</h4>
+        <ul>
+          <li data-i18n="updateV031History">种子历史。现在可以在设置中查看最近查询过的种子，并返回上次查看的位置。</li>
+          <li data-i18n="updateV031DiskCache">磁盘缓存。开启后，浏览器会保存已计算的生物群系底图瓦片，下次打开同一种子时可以复用。</li>
+        </ul>
+        <h4 data-i18n="updateV030Fixes">修复</h4>
+        <ul>
+          <li data-i18n="updateV031Loading">优化了网页加载和缓存。</li>
+          <li data-i18n="updateV031Tiles">提高了地图瓦片的计算效率。</li>
+          <li data-i18n="updateV031Markers">提高了各类地图点位的计算效率。</li>
+          <li data-i18n="updateV031Code">改进了网页的代码质量。</li>
+        </ul>
+      </section>
+      <section id="update-v030" data-update-version="0.3.0" class="update-history" aria-labelledby="update-v030-title" hidden>
         <h3 id="update-v030-title">v0.3.0</h3>
         <p data-i18n="updateV030Intro">ChunkbaseNH v0.3.0 已更新，本次新增了地图右键菜单和坐标核查功能。</p>
         <h4 data-i18n="updateV030Changes">更新内容</h4>
@@ -234,13 +258,13 @@
           <li data-i18n="updateV030Architecture">整理了部分底层模块，便于后续维护和功能开发。</li>
         </ul>
       </section>
-      <section id="update-v022" class="update-history" aria-labelledby="update-v022-title" hidden>
+      <section id="update-v022" data-update-version="0.2.2" class="update-history" aria-labelledby="update-v022-title" hidden>
         <h3 id="update-v022-title">v0.2.2</h3>
-        <p data-i18n="updateV022Intro">ChunkbaseNH v0.2.2 已更新，世界生成有较大改动，你可以在下方更换主世界生成模式：</p>
+        <p data-i18n="updateV022Intro">ChunkbaseNH v0.2.2 已更新，世界生成有较大改动，你可以在下方更换世界生成模式。</p>
         <p data-i18n="updateChangesTitle">更新内容：</p>
         <ul><li data-i18n="updateV022Worldgen">已支持2.9.1的世界生成。</li></ul>
       </section>
-      <section id="update-v021" class="update-history" aria-labelledby="update-v021-title" hidden>
+      <section id="update-v021" data-update-version="0.2.1" class="update-history" aria-labelledby="update-v021-title" hidden>
         <h3 id="update-v021-title">v0.2.1</h3>
         <p data-i18n="updateV021Intro">ChunkbaseNH v0.2.1 已更新，现已添加如下功能：</p>
         <ul>
@@ -248,18 +272,18 @@
           <li data-i18n="updateBiomeSearch">智能底图筛选：现在，你可以直接在生物群系筛选的搜索框内输入花朵/树木/Pam's作物，筛种器会自动匹配。</li>
         </ul>
       </section>
-      <section id="update-v020" class="update-history" aria-labelledby="update-v020-title" hidden>
+      <section id="update-v020" data-update-version="0.2.0" class="update-history" aria-labelledby="update-v020-title" hidden>
         <h3 id="update-v020-title">v0.2.0</h3>
         <p data-i18n="updateRwg2">ChunkbaseNH v0.2.0 已更新，现已支持 GTNH 2.9.0 添加的 RWG2 Smooth 算法。RWG-Alpha 算法依旧支持，你可以在设置内选择与自己世界匹配的生成模式。</p>
         <p data-i18n="updateOtherTitle">其余更新内容：</p>
         <ul><li data-i18n="updateRwg2Features">支持预测新的生物群系、洞穴小游戏、自然地狱门和自然暮色门的预测。</li></ul>
         <p data-i18n="updateRwg2Closing">这次更新花了很长的时间来调优算法，所以更新有点慢了，如有问题可以咨询我。</p>
       </section>
-      <label class="setting-row generator-setting" for="update-overworld-generator"><span data-i18n="updateGeneratorLabel">主世界生成模式：</span><select id="update-overworld-generator">
+      <label class="setting-row generator-setting" for="update-overworld-generator"><span data-i18n="overworldGenerator">世界生成模式</span><select id="update-overworld-generator">
         <option value="" disabled hidden selected data-i18n="loadingGenerator">正在读取设置…</option>
         <option value="rwg2-smooth-291" data-i18n="rwg2Smooth291">RWG2 Smooth（2.9.1+ 修正版）</option>
         <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0）</option>
-        <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（2.3.0~2.8.4）</option>
+        <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（经典地形）</option>
       </select></label>
       <form method="dialog" class="notice-actions"><button value="close" data-i18n="noticeContinue">知道了，进入地图</button></form>
     </dialog>
@@ -273,17 +297,21 @@
       <div class="button-row"><input id="biome-color" type="color" aria-label="生物群系颜色" /><button id="reset-color" data-i18n="resetColor">恢复配色</button></div>
       </div>
       <section class="settings-section">
-        <label class="setting-row generator-setting" for="overworld-generator"><span data-i18n="overworldGenerator">主世界生成模式</span><select id="overworld-generator">
+        <label class="setting-row setting-select" for="seed-history"><span data-i18n="seedHistory">种子历史</span><select id="seed-history" disabled></select></label>
+        <label class="setting-row setting-select" for="overworld-generator"><span data-i18n="overworldGenerator">世界生成模式</span><select id="overworld-generator">
           <option value="rwg2-smooth-291" data-i18n="rwg2Smooth291">RWG2 Smooth（2.9.1+ 修正版）</option>
           <option value="rwg2-smooth" data-i18n="rwg2Smooth">RWG2 Smooth（2.9.0）</option>
-          <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（2.3.0~2.8.4）</option>
+          <option value="rwg-alpha" data-i18n="rwgAlpha">RWG-Alpha（经典地形）</option>
+        </select></label>
+        <label class="setting-row setting-select" for="ore-generator"><span data-i18n="oreGenerator">矿脉生成算法</span><select id="ore-generator">
+          <option value="gt-2.9">GTNH 2.9.0+</option>
+          <option value="gt-2.8.4">GTNH 2.8.4</option>
         </select></label>
       </section>
-      <label id="ore-terrain-setting" class="setting-row" for="ore-terrain-check"><span data-i18n="oreTerrainCheck">按地形估算矿脉（试用）</span><input id="ore-terrain-check" type="checkbox" checked /></label>
       <section class="settings-section" aria-labelledby="gpu-setting-title">
       <label class="setting-row" for="gpu-rendering"><span id="gpu-setting-title" data-i18n="gpuRendering">GPU 加速</span><output id="gpu-level-label" for="gpu-rendering">0 / 4 · 关闭</output></label>
       <input id="gpu-rendering" type="range" min="0" max="4" step="1" value="0" aria-describedby="gpu-level-detail">
-      <div class="setting-ticks" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span></div>
+      <div class="setting-ticks setting-steps" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span></div>
       <p id="gpu-level-detail" class="muted">使用兼容绘图和 CPU 计算。</p>
       <div hidden inert>
       <p id="gpu-note" class="muted" data-i18n="gpuNote">计算加速为实验功能，通过本机检查后启用，异常自动回退。档位控制计算范围，不代表显卡占用率；所有档位保持相同精度。</p>
@@ -295,7 +323,7 @@
       <section class="settings-section" aria-labelledby="parallelism-setting-title">
       <label class="setting-row" for="compute-parallelism"><span id="parallelism-setting-title" data-i18n="computeParallelism">计算并行度</span><output id="parallelism-label" for="compute-parallelism">1 个计算线程</output></label>
       <input id="compute-parallelism" type="range" min="1" max="5" step="1" value="1">
-      <div class="setting-ticks" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span data-i18n="customParallelism">自定义</span></div>
+      <div class="setting-ticks setting-steps" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span data-i18n="customParallelism">自定义</span></div>
       <label id="custom-threads-row" class="setting-row" hidden><span data-i18n="customThreads">自定义线程数</span><input id="custom-threads" type="number" min="1" max="64" step="1" value="8" required></label>
       <div hidden inert>
       <p id="parallelism-note" class="muted">独立线程按需启动；更高档会增加内存和处理器开销。</p>
@@ -317,14 +345,12 @@
       <input id="saved-spawn-file" type="file" accept=".dat" hidden>
       <p class="muted" data-i18n="savedSpawnNote">仅读取所选本地文件，并切换到该存档种子；不读取区块，不上传文件，不修改存档。</p>
       </div>
-      <section class="settings-section settings-motion">
-      <label class="setting-row"
-        ><span data-i18n="inertia">平滑拖动</span
-        ><input id="inertia" type="checkbox" checked /></label
-      ><label class="setting-row"
-        ><span data-i18n="smooth">平滑地图图像</span
-        ><input id="smooth" type="checkbox" /></label
-      >
+      <section class="settings-section">
+        <label class="setting-row" for="map-disk-cache"><span data-i18n="mapDiskCache">地图磁盘缓存</span><input id="map-disk-cache" type="checkbox" checked aria-describedby="map-disk-cache-note" /></label>
+        <p id="map-disk-cache-note" class="muted" data-i18n="mapDiskCacheNote">保存已计算的群系底图，刷新后可以复用。关闭后停止读写，保留已有缓存。</p>
+        <label id="ore-terrain-setting" class="setting-row" for="ore-terrain-check"><span data-i18n="oreTerrainCheck">按地形估算矿脉（试用）</span><input id="ore-terrain-check" type="checkbox" checked /></label>
+        <label class="setting-row" for="inertia"><span data-i18n="inertia">平滑拖动</span><input id="inertia" type="checkbox" checked /></label>
+        <label class="setting-row" for="smooth"><span data-i18n="smooth">平滑地图图像</span><input id="smooth" type="checkbox" /></label>
       </section>
       <div hidden inert>
       <label class="setting-row"
@@ -389,7 +415,7 @@
         </button>
       </div>
       <p class="muted" data-i18n="exportFoot">
-        标记分批扫描，达到上限即停止，可能尚未扫描完整视野。结果按坐标排序；小行星使用预测中心高度，已记录出生点使用存档高度，其他标记使用手动高度。
+        标记分批扫描，达到上限即停止，可能尚未扫描完整视野。结果按坐标排序。小行星使用预测高度，旧版末地小行星使用生成起点高度。已记录出生点使用存档高度，其他标记使用手动高度。
       </p>
       <p id="export-progress" role="status" hidden></p><button id="export-cancel" hidden data-i18n="cancelExport">取消导出</button>
     </dialog>

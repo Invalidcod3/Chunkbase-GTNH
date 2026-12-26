@@ -1,4 +1,6 @@
 import { biomeRegistry } from "./catalog.js";
+import { workerDirectory } from "./packs.js";
+import { restoreOreDisplay } from "./ore-display.js";
 
 function paletteIndices(keys) {
   return Uint16Array.from(keys, key => {
@@ -12,10 +14,12 @@ function paletteIndices(keys) {
 // cancel requests rather than downloading a potentially newer implementation.
 export class WorkerClient {
   constructor(
-    createWorker = options => new Worker(new URL("./worker.js", import.meta.url), options),
-    {startupTimeoutMs=0,waitForReady=false,getRegistry}={},
+    createWorker = (options,url) => new Worker(url,options),
+    {primary=true,startupTimeoutMs=0,waitForReady=false,getRegistry}={},
   ) {
-    this.worker = createWorker({type:'module', name:getRegistry?'page-registry':''});
+    const url = new URL('./worker.js',import.meta.url);
+    if (!primary) url.searchParams.set('role','auxiliary');
+    this.worker = createWorker({type:'module', name:getRegistry?'page-registry-v2':''},url);
     this.pending = new Map();
     this.epoch = 0;
     this.nextId = 0;
@@ -26,7 +30,7 @@ export class WorkerClient {
     this.worker.onerror = () => this.fail(new Error('计算线程失败，请刷新页面重试'));
     if(getRegistry) {
       Promise.resolve().then(getRegistry).then(
-        descriptors=>({action:'initPacks',descriptors}),
+        descriptors=>({action:'initPacks',workerDirectory:workerDirectory(descriptors)}),
         error=>({action:'initPacks',error:String(error?.message||error)}),
       ).then(message=>{
         if(!this.closed&&!this.failure)this.worker.postMessage(message);
@@ -42,9 +46,11 @@ export class WorkerClient {
     for (const request of this.pending.values()) {request.cleanup?.();request.reject(error);}
     this.pending.clear();
   }
-  reset() {
+  reset({releaseTerrain=false}={}) {
     this.cancel();
-    this.worker.postMessage({ action: "reset", epoch: ++this.epoch });
+    const message = {action:"reset", epoch:++this.epoch};
+    if (releaseTerrain) message.releaseTerrain = true;
+    this.worker.postMessage(message);
   }
   setGpuCompute(value) {
     const level=value===true?3:[3,4].includes(value)?value:0;
@@ -66,6 +72,11 @@ export class WorkerClient {
       signal?.addEventListener('abort',abort,{once:true});
       try {
         const message = { id, epoch: this.epoch, action, query, priority };
+        if (action === 'retryPacks' && query?.descriptors) {
+          const {descriptors,...options} = query;
+          message.query = {...options,workerDirectory:workerDirectory(descriptors)};
+        }
+        if (action === 'predictResources' && query?.mode === 'ORES' && !query.verifyPoint) message.oreDisplayProtocol = 1;
         if (action === "sampleBiomes") message.paletteProtocol = 1;
         this.worker.postMessage(message);
       } catch (error) {
@@ -117,6 +128,8 @@ export class WorkerClient {
           result[i] = indices[index];
         }
         request.resolve(result);
+      } else if (request.action === 'predictResources' && data.oreDisplays) {
+        request.resolve(restoreOreDisplay(data.result,data.oreDisplays));
       } else request.resolve(data.result);
     } catch (error) {
       request.reject(error);

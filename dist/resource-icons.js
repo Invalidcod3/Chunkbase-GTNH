@@ -1,8 +1,13 @@
-import {resourceIconCatalog} from './assets/resources/catalog.js';
+import {catalogLoader} from './ui-catalog.js';
+
+let resourceIconCatalog;
+export const loadResourceIcons = catalogLoader(new URL('./assets/resources/catalog.js',import.meta.url),data=>{
+  resourceIconCatalog = data.resourceIconCatalog;
+});
 
 // Presentation only: keep prediction records and resource identities unchanged.
 export function resourceIcon(dimension, mode, id, shape='flat') {
-  const entry=resourceIconCatalog[dimension]?.[mode]?.[id];
+  const entry=resourceIconCatalog?.[dimension]?.[mode]?.[id];
   const file=entry?.[mode==='FLUID'?'flat':shape];
   return file ? `./assets/resources/${file}.png` : null;
 }

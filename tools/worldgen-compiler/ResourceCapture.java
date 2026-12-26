@@ -32,6 +32,15 @@ public final class ResourceCapture {
     static Map<String,Object> map(Object... args) {
         Map<String,Object> result=new LinkedHashMap<>();for(int i=0;i<args.length;i+=2)result.put((String)args[i],args[i+1]);return result;
     }
+    static Map<String,Object> oreCandidate(Object layer, String dimensionName, String key, String display) throws Exception {
+        Map<String,Object> generation=map("id", key,
+            "minY", invoke(layer, "getMinY", dimensionName),
+            "maxY", invoke(layer, "getMaxY", dimensionName),
+            "size", field(layer, "mSize"),
+            "density", field(layer, "mDensity"),
+            "primary", invoke(field(layer, "mPrimary"), "getId"));
+        return map("weight", invoke(layer, "getWeight"), "display", display, "generation", generation);
+    }
     private static String clean(Object s){return String.valueOf(s).replaceAll("\u00a7.","");}
     private static String color(Object n){return String.format("#%06x",((Number)n).intValue()&0xffffff);}
     public static void agentmain(String directory,Instrumentation instrumentation) throws Exception {
@@ -58,7 +67,8 @@ public final class ResourceCapture {
                 Object def=definitions.get(id);
                 if(def!=null) {
                     dimension.put("oreChance",invoke(def,"getOreVeinChance"));
-                    Object query=invoke(invoke(queries,"veins"),"inDimension",names.get(id));
+                    String dimensionName=(String)names.get(id);
+                    Object query=invoke(invoke(queries,"veins"),"inDimension",dimensionName);
                     if(!Boolean.TRUE.equals(field(query,"checkWeight")))throw new IllegalStateException("Weighted query required");
                     List<?> layers=(List<?>)field(query,"list");if(layers.size()>4096)throw new IllegalStateException("Too many ore layers");
                     List<Object> candidates=new ArrayList<>();dimension.put("ores",candidates);
@@ -74,7 +84,7 @@ public final class ResourceCapture {
                                 "color",color(invoke(location,"getColor")),"icon",invoke(textures,"oreIcon",location)));
                         }
                         // Preserve invisible candidates and list order: both affect selection.
-                        candidates.add(map("weight",invoke(layer,"getWeight"),"display",display));
+                        candidates.add(oreCandidate(layer,dimensionName,key,display));
                     }
                 }
                 Object fluidDim=fluids.get(id);

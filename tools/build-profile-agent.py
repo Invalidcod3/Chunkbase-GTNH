@@ -49,6 +49,7 @@ def build():
         jar.writestr('META-INF/MANIFEST.MF','Manifest-Version: 1.0\nAgent-Class: IsolatedCaptureEntry\nCan-Retransform-Classes: true\n\n')
         jar.write(bootstrap/'IsolatedCaptureEntry.class','IsolatedCaptureEntry.class')
     config=ROOT/'private-packs/live-capture.properties'
+    config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text('helper='+immutable.as_posix()+'\noutput='+(ROOT/'private-packs/live-isolated').as_posix()+'\nmode=observed\n','utf-8')
     print('Built artifacts/profile-agent/amidst-rwg-profile.jar')
 

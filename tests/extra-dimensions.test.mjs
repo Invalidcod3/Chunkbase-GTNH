@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dimensions,registerDimension} from '../dist/engine/catalog.js';
+import {withPackDimensions,withOverworldGenerator} from '../dist/page-dimensions.js';
 import {validateConfig} from '../dist/engine/config.js';
 import {validateRegistry,findProvider} from '../dist/engine/packs.js';
 import {createExtraProvider,asteroidPointRandom} from '../dist/engine/extra-provider.js';
@@ -25,6 +26,42 @@ test('pack metadata is validated and map-only providers preserve ordinary struct
   assert.equal(validate(p).length,1);
   for(const extra of [{id:1.5},{en:[]},{key:'../../x'}])assert.throws(()=>validate({...p,dimensions:[{...p.dimensions[0],...extra}]}));
   const provider={};assert.equal(findProvider([{descriptor:p,provider}],'io','sampleBiomes'),provider);assert.equal(findProvider([{descriptor:p,provider}],'io','predictStructures'),undefined);
+});
+
+test('the page projects pack dimensions and generator switches without changing engine defaults or prior views',()=>{
+  const builtIn=structuredClone(dimensions);
+  const alpha={dimensions:[{key:'overworld',capabilities:['biomes','spawn'],structureKinds:['VILLAGE']},
+    {key:'example_planet',id:92,zh:'测试星球',en:'Example',capabilities:['biomes']},
+    {key:'moon',en:'Pack Moon',capabilities:['structures'],structureKinds:['MOON_VILLAGE']}],
+    biomes:[{key:'a:forest',legacy:[{dimension:'overworld'}]},{key:'a:rock',legacy:[{dimension:'example_planet'}]}]};
+  const rwg2={overworldGenerators:['rwg2-smooth-291'],dimensions:[
+    {key:'overworld',capabilities:['biomes','structures','resources'],biomePreview:'direct',structureKinds:['STRONGHOLD'],resourceModes:['ORES']},
+    {key:'moon',capabilities:['structures'],structureKinds:['MOON_VILLAGE','OTHER']}]};
+  const first=withPackDimensions(dimensions,alpha);
+  const installed=withPackDimensions(first,rwg2);
+  const packs=[alpha,rwg2];
+  const a=withOverworldGenerator(installed,packs,'rwg-alpha');
+  const s=withOverworldGenerator(a,packs,'rwg2-smooth-291');
+  const overworld=list=>list.find(d=>d.key==='overworld');
+  assert.deepEqual(withOverworldGenerator(s,packs,'rwg-alpha'),a);
+  assert.equal(overworld(a).spawn,true);
+  assert.equal(overworld(s).spawn,undefined);
+  assert.equal(overworld(s).biomePreview,'direct');
+  assert.deepEqual(overworld(a).structureKinds,['VILLAGE']);
+  assert.deepEqual(overworld(s).structureKinds,['STRONGHOLD']);
+  assert.deepEqual(overworld(a).resourceModes,['ORES']);
+  assert.deepEqual(first.find(d=>d.key==='moon').structureKinds,['MOON_VILLAGE']);
+  assert.deepEqual(s.find(d=>d.key==='moon').structureKinds,['MOON_VILLAGE','OTHER']);
+  assert.equal(s.find(d=>d.key==='moon').en,'Pack Moon');
+  assert.deepEqual(s.find(d=>d.key==='example_planet').biomeKeys,['a:rock']);
+  assert.equal(validateConfig({schemaVersion:2},s).dimensionIds.example_planet,92);
+  assert.equal(validateConfig({schemaVersion:2,dimensionIds:{example_planet:123}},s).dimensionIds.example_planet,123);
+  assert.throws(()=>withPackDimensions(installed,{dimensions:[
+    {key:'moon',en:'Partial change',capabilities:[]},{key:'incomplete',capabilities:[]}
+  ]}),/维度/);
+  assert.equal(installed.find(d=>d.key==='moon').en,'Pack Moon');
+  assert.deepEqual(dimensions,builtIn);
+  assert.equal(validateConfig({schemaVersion:2}).dimensionIds.example_planet,undefined);
 });
 function setup(options={}){
   const calls=[],configured=[];

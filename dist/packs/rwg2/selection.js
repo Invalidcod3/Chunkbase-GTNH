@@ -77,6 +77,9 @@ $rt_setThread = t => {
         return jl_Thread_setCurrentThread(t);
     }
 },
+$rt_callWithReceiver = f => function() {
+    return f.apply(null, [this].concat(Array.prototype.slice.call(arguments)));
+},
 $rt_newClassMetadata = source => {
     return Object.assign({ name : null, binaryName : null, parent : null, superinterfaces : [], modifiers : 0, primitiveKind : 0, itemType : null, arrayType : null, enclosingClass : null, declaringClass : null, simpleName : null, clinit : () => {
     }, constructor : null, enumConstants : () => null, resolvedEnumConstants : null, reflection : null, classObject : null, assignableCache : null, valueToObject : o => o, objectToValue : o => o }, source || {  });
@@ -160,9 +163,9 @@ Long_gt = (a, b) => a > b,
 Long_ge = (a, b) => a >= b,
 Long_lt = (a, b) => a < b,
 Long_le = (a, b) => a <= b,
-Long_add = (a, b) => BigInt.asIntN(64, a + b),
-Long_neg = a => BigInt.asIntN(64,  -a);
-let Long_ucompare = (a, b) => {
+Long_add = (a, b) => BigInt.asIntN(64, a + b);
+let Long_neg = a => BigInt.asIntN(64,  -a),
+Long_ucompare = (a, b) => {
     a = BigInt.asUintN(64, a);
     b = BigInt.asUintN(64, b);
     return a < b ?  -1 : a > b ? 1 : 0;
@@ -1500,6 +1503,7 @@ aw_Rwg2Exports_seed = Long_ZERO,
 aw_Rwg2Exports_optimized = 0,
 aw_Rwg2Exports_caves = null,
 aw_Rwg2Exports_biomeCache = null,
+aw_Rwg2Exports_sparseScratch = null,
 aw_Rwg2Exports_heightCache = null,
 aw_Rwg2Exports_altarProbes = null,
 aw_Rwg2Exports_$callClinit = () => {
@@ -1549,67 +1553,81 @@ aw_Rwg2Exports_finalChunk = ($cx, $cz) => {
     }
     return (aw_Rwg2Exports_mapChunk($cx, $cz, 1, 0, 0)).$clone0();
 },
-aw_Rwg2Exports_mapChunk = ($cx, $cz, $stride, $offsetX, $offsetZ) => {
-    let $dense, $cached, $key, $result, var$10, var$11, var$12, var$13, var$14, var$15, var$16, var$17, var$18;
+aw_Rwg2Exports_mapChunk = ($cx, $cz, $stride, $offsetX, $z) => {
+    let $dense, $cached, $key, $x, $result, var$11, $side, var$13, var$14, var$15, var$16, var$17, $index, var$19, var$20;
     aw_Rwg2Exports_$callClinit();
     $dense = jl_AbstractStringBuilder_toString(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder__init_(), $cx), $rt_s(6)), $cz), $rt_s(7)));
     $cached = ju_LinkedHashMap_get(aw_Rwg2Exports_biomeCache, $dense);
     if ($cached !== null)
         return $cached;
-    $key = jl_AbstractStringBuilder_toString(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder__init_(), $cx), $rt_s(6)), $cz), $rt_s(6)), $stride), $rt_s(6)), $offsetX), $rt_s(6)), $offsetZ));
+    $key = jl_AbstractStringBuilder_toString(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder_append(jl_StringBuilder_append0(jl_StringBuilder__init_(), $cx), $rt_s(6)), $cz), $rt_s(6)), $stride), $rt_s(6)), $offsetX), $rt_s(6)), $z));
     $cached = ju_LinkedHashMap_get(aw_Rwg2Exports_biomeCache, $key);
     if ($cached !== null)
         return $cached;
+    $x = $rt_compare($stride, 1);
+    $result = $x ? aw_Rwg2Exports_sparseScratch : $rt_createIntArray(256);
     a: {
-        $result = $rt_createIntArray(256);
-        var$10 = aw_OceanCache_uniform(aw_Rwg2Exports_manager, $cx, $cz);
-        if (var$10 === null)
-            var$11 = 0;
+        var$11 = aw_OceanCache_uniform(aw_Rwg2Exports_manager, $cx, $cz);
+        if (var$11 === null)
+            $side = 0;
         else {
-            $cached = $result.data;
-            var$12 = $cx * 16 | 0;
-            var$11 = $cz * 16 | 0;
-            var$13 = $offsetX;
+            var$13 = $cx * 16 | 0;
+            var$14 = $cz * 16 | 0;
+            var$15 = $offsetX;
             b: {
-                while (var$13 < 16) {
-                    var$14 = $offsetZ;
-                    while (var$14 < 16) {
-                        var$15 = var$12 + var$13 | 0;
-                        var$16 = var$11 + var$14 | 0;
-                        if (rw_ChunkManagerRealistic_getContinentValue(aw_Rwg2Exports_manager, var$15, var$16) >= 24.0)
+                while (var$15 < 16) {
+                    var$16 = $z;
+                    while (var$16 < 16) {
+                        var$17 = var$13 + var$15 | 0;
+                        $index = var$14 + var$16 | 0;
+                        if (rw_ChunkManagerRealistic_getContinentValue(aw_Rwg2Exports_manager, var$17, $index) >= 24.0)
                             break b;
-                        if (Long_ne(rw_ChunkManagerRealistic_getVolcanoVicinityCoordinates(aw_Rwg2Exports_manager, var$15, var$16), (-9223372036854775808n)))
+                        if (Long_ne(rw_ChunkManagerRealistic_getVolcanoVicinityCoordinates(aw_Rwg2Exports_manager, var$17, $index), (-9223372036854775808n)))
                             break b;
-                        var$17 = var$10.$biomeID;
+                        $side = var$11.$biomeID;
                         if (rs_Support_lavaCaveMarkerBiome !== null) {
-                            var$18 = rw_ChunkManagerRealistic_getLavaCaveCoordinates(aw_Rwg2Exports_manager, var$15, var$16);
-                            if (Long_ne(var$18, (-9223372036854775808n)) && rm_LavaCaveLandmark_isMarkerBiome(aw_Rwg2Exports_generator.$perlin0, ru_ContinentalNoise_unpackVolcanoX(var$18), ru_ContinentalNoise_unpackVolcanoY(var$18)))
-                                var$17 = rs_Support_lavaCaveMarkerBiome.$biomeID;
+                            var$19 = rw_ChunkManagerRealistic_getLavaCaveCoordinates(aw_Rwg2Exports_manager, var$17, $index);
+                            if (Long_ne(var$19, (-9223372036854775808n)) && rm_LavaCaveLandmark_isMarkerBiome(aw_Rwg2Exports_generator.$perlin0, ru_ContinentalNoise_unpackVolcanoX(var$19), ru_ContinentalNoise_unpackVolcanoY(var$19)))
+                                $side = rs_Support_lavaCaveMarkerBiome.$biomeID;
                         }
-                        $cached[(var$14 * 16 | 0) + var$13 | 0] = var$17;
-                        var$14 = var$14 + $stride | 0;
+                        $result.data[(var$16 * 16 | 0) + var$15 | 0] = $side;
+                        var$16 = var$16 + $stride | 0;
                     }
-                    var$13 = var$13 + $stride | 0;
+                    var$15 = var$15 + $stride | 0;
                 }
-                var$11 = 1;
+                $side = 1;
                 break a;
             }
-            var$11 = 0;
+            $side = 0;
         }
     }
-    if (var$11)
-        $dense = $key;
-    else if (rw_ChunkGeneratorRealistic_mapBiomeIds(aw_Rwg2Exports_generator, aw_Rwg2Exports_manager, $cx * 16 | 0, $cz * 16 | 0, $result, $stride, $offsetX, $offsetZ))
-        $dense = $key;
-    else {
+    if (!$side && !rw_ChunkGeneratorRealistic_mapBiomeIds(aw_Rwg2Exports_generator, aw_Rwg2Exports_manager, $cx * 16 | 0, $cz * 16 | 0, $result, $stride, $offsetX, $z)) {
         aw_Rwg2Exports_replay($cx, $cz, 0);
         $result = aw_Rwg2Exports_ids();
+    } else if (!$x)
+        $dense = $key;
+    else {
+        $side = 16 / $stride | 0;
+        $result = $rt_createIntArray($rt_imul($side, $side));
+        var$20 = $result.data;
+        $index = 0;
+        while ($z < 16) {
+            $x = $offsetX;
+            while ($x < 16) {
+                $cx = $index + 1 | 0;
+                var$20[$index] = aw_Rwg2Exports_sparseScratch.data[($z * 16 | 0) + $x | 0];
+                $x = $x + $stride | 0;
+                $index = $cx;
+            }
+            $z = $z + $stride | 0;
+        }
+        $dense = $key;
     }
     ju_LinkedHashMap_put(aw_Rwg2Exports_biomeCache, $dense, $result);
     return $result;
 },
 aw_Rwg2Exports_replay = ($cx, $cz, $requireBlocks) => {
-    let $g, var$5, var$6, var$7, var$8, var$9, var$10, var$11, var$12, $k, var$14, var$15, var$16, var$17;
+    let $g, var$5, var$6, var$7, var$8, $k, var$10, var$11, var$12, var$13, var$14, var$15, var$16, var$17, var$18, var$19;
     aw_Rwg2Exports_$callClinit();
     $g = aw_Rwg2Exports_generator;
     var$5 = $g.$rand0;
@@ -1617,64 +1635,52 @@ aw_Rwg2Exports_replay = ($cx, $cz, $requireBlocks) => {
     var$7 = Long_mul(var$6, (341873128712n));
     var$8 = Long_fromInt($cz);
     aw_JavaRandom_setSeed(var$5, Long_add(var$7, Long_mul(var$8, (132897987541n))));
-    var$9 = $g.$chunkMetadata.data;
-    var$10 = 0;
-    var$11 = var$9.length;
-    if (var$10 > var$11) {
-        $g = new jl_IllegalArgumentException;
-        jl_Exception__init_($g);
-        $rt_throw($g);
-    }
-    while (var$10 < var$11) {
-        var$12 = var$10 + 1 | 0;
-        var$9[var$10] = 0;
-        var$10 = var$12;
-    }
+    ju_Arrays_fill2($g.$chunkMetadata, 0);
     ju_Arrays_fill($g.$biomesForGeneration, null);
     if (aw_Rwg2Exports_optimized && !$requireBlocks) {
         a: {
             $k = $cx * 16 | 0;
             var$10 = $cz * 16 | 0;
-            var$5 = aw_BlendCache_sample(aw_Rwg2Exports_manager, $k + 8 | 0, var$10 + 8 | 0);
-            if (jl_Object_getClass(var$5) !== $rt_cls(rbro_RealisticBiomeOcean))
+            var$11 = aw_BlendCache_sample(aw_Rwg2Exports_manager, $k + 8 | 0, var$10 + 8 | 0);
+            if (jl_Object_getClass(var$11) !== $rt_cls(rbro_RealisticBiomeOcean))
                 $requireBlocks = 0;
             else {
-                $requireBlocks = (-72);
+                var$12 = (-72);
                 b: while (true) {
-                    if ($requireBlocks > 88) {
-                        $requireBlocks = 0;
+                    if (var$12 > 88) {
+                        var$13 = 0;
                         c: while (true) {
-                            if ($requireBlocks >= 16) {
-                                ju_Arrays_fill(aw_Rwg2Exports_generator.$baseBiomesList, var$5.$baseBiome);
+                            if (var$13 >= 16) {
+                                ju_Arrays_fill(aw_Rwg2Exports_generator.$baseBiomesList, var$11.$baseBiome);
                                 $requireBlocks = 1;
                                 break a;
                             }
-                            var$11 = 0;
-                            while (var$11 < 16) {
-                                var$14 = aw_Rwg2Exports_manager;
-                                var$12 = $k + $requireBlocks | 0;
-                                var$15 = var$10 + var$11 | 0;
-                                if (rw_ChunkManagerRealistic_getContinentValue(var$14, var$12, var$15) >= 24.0)
+                            var$14 = 0;
+                            while (var$14 < 16) {
+                                var$5 = aw_Rwg2Exports_manager;
+                                var$12 = $k + var$13 | 0;
+                                var$15 = var$10 + var$14 | 0;
+                                if (rw_ChunkManagerRealistic_getContinentValue(var$5, var$12, var$15) >= 24.0)
                                     break c;
                                 if (Long_ne(rw_ChunkManagerRealistic_getVolcanoVicinityCoordinates(aw_Rwg2Exports_manager, var$12, var$15), (-9223372036854775808n)))
                                     break c;
-                                var$11 = var$11 + 1 | 0;
+                                var$14 = var$14 + 1 | 0;
                             }
-                            $requireBlocks = $requireBlocks + 1 | 0;
+                            var$13 = var$13 + 1 | 0;
                         }
                         $requireBlocks = 0;
                         break a;
                     }
-                    var$15 = (-72);
-                    while (var$15 <= 88) {
-                        var$14 = aw_BlendCache_sample(aw_Rwg2Exports_manager, $k + $requireBlocks | 0, var$10 + var$15 | 0);
-                        if (jl_Object_getClass(var$14) !== $rt_cls(rbro_RealisticBiomeOcean))
+                    $requireBlocks = (-72);
+                    while ($requireBlocks <= 88) {
+                        var$5 = aw_BlendCache_sample(aw_Rwg2Exports_manager, $k + var$12 | 0, var$10 + $requireBlocks | 0);
+                        if (jl_Object_getClass(var$5) !== $rt_cls(rbro_RealisticBiomeOcean))
                             break b;
-                        if (var$14.$baseBiome !== var$5.$baseBiome)
+                        if (var$5.$baseBiome !== var$11.$baseBiome)
                             break b;
-                        var$15 = var$15 + 8 | 0;
+                        $requireBlocks = $requireBlocks + 8 | 0;
                     }
-                    $requireBlocks = $requireBlocks + 8 | 0;
+                    var$12 = var$12 + 8 | 0;
                 }
                 $requireBlocks = 0;
             }
@@ -1686,34 +1692,34 @@ aw_Rwg2Exports_replay = ($cx, $cz, $requireBlocks) => {
         }
     }
     var$5 = aw_Rwg2Exports_manager;
-    var$9 = $g.$chunkBlocks;
-    var$16 = $g.$biomesForGeneration;
-    var$17 = rw_ChunkGeneratorRealistic_getNewNoise($g, var$5, $cx * 16 | 0, $cz * 16 | 0, var$16, 1);
+    var$16 = $g.$chunkBlocks;
+    var$17 = $g.$biomesForGeneration;
+    var$18 = rw_ChunkGeneratorRealistic_getNewNoise($g, var$5, $cx * 16 | 0, $cz * 16 | 0, var$17, 1);
     $requireBlocks = 0;
     while ($requireBlocks < 16) {
         $k = 0;
         while ($k < 16) {
-            var$16 = var$17.data;
+            var$17 = var$18.data;
             var$10 = ($k * 16 | 0) + $requireBlocks | 0;
-            var$11 = var$16[var$10] | 0;
-            var$12 = 0;
-            var$15 = var$10 * 256 | 0;
-            while (var$12 < 256) {
-                var$10 = var$15 + var$12 | 0;
-                if (var$12 <= var$11) {
-                    var$16 = var$9.data;
+            var$13 = var$17[var$10] | 0;
+            var$14 = 0;
+            var$10 = var$10 * 256 | 0;
+            while (var$14 < 256) {
+                var$12 = var$10 + var$14 | 0;
+                if (var$14 <= var$13) {
+                    var$17 = var$16.data;
                     nmi_Blocks_$callClinit();
-                    var$16[var$10] = nmi_Blocks_stone;
-                } else if (var$12 >= 63) {
-                    var$16 = var$9.data;
+                    var$17[var$12] = nmi_Blocks_stone;
+                } else if (var$14 >= 63) {
+                    var$17 = var$16.data;
                     nmi_Blocks_$callClinit();
-                    var$16[var$10] = nmi_Blocks_air;
+                    var$17[var$12] = nmi_Blocks_air;
                 } else {
-                    var$16 = var$9.data;
+                    var$17 = var$16.data;
                     nmi_Blocks_$callClinit();
-                    var$16[var$10] = nmi_Blocks_water;
+                    var$17[var$12] = nmi_Blocks_water;
                 }
-                var$12 = var$12 + 1 | 0;
+                var$14 = var$14 + 1 | 0;
             }
             $k = $k + 1 | 0;
         }
@@ -1733,42 +1739,26 @@ aw_Rwg2Exports_replay = ($cx, $cz, $requireBlocks) => {
     if (rs_Support_lavaCaveMarkerBiome !== null)
         rw_ChunkGeneratorRealistic_markLavaCaveOpeningBiome($g, $cx, $cz, aw_Rwg2Exports_manager);
     var$5 = aw_Rwg2Exports_heightCache;
-    var$14 = jl_Long_valueOf(Long_xor(Long_shl(var$6, 32), Long_and(var$8, (4294967295n))));
-    var$9 = $g.$testHeight.$clone0();
-    ju_LinkedHashMap_put(var$5, var$14, var$9);
+    var$19 = jl_Long_valueOf(Long_xor(Long_shl(var$6, 32), Long_and(var$8, (4294967295n))));
+    var$16 = $g.$testHeight.$clone0();
+    ju_LinkedHashMap_put(var$5, var$19, var$16);
 },
 aw_Rwg2Exports_underground = ($cx, $cz) => {
-    let var$3, var$4, var$5, var$6, var$7, var$8, var$9, var$10, var$11, var$12, var$13, var$14, var$15, var$16, var$17, var$18;
     aw_Rwg2Exports_$callClinit();
     aw_Rwg2Exports_replay($cx, $cz, 1);
+    aw_Rwg2Exports_carveUnderground($cx, $cz);
+},
+aw_Rwg2Exports_carveUnderground = ($cx, $cz) => {
+    let var$3, var$4, var$5, var$6, var$7, var$8, var$9, var$10, var$11, var$12, var$13, var$14, var$15;
+    aw_Rwg2Exports_$callClinit();
     rc_ConfigRWG_$callClinit();
     if (rc_ConfigRWG_generateCaves) {
         var$3 = aw_Rwg2Exports_caves;
-        var$4 = aw_Rwg2Exports_generator;
-        var$5 = var$4.$worldObj;
-        var$6 = var$4.$chunkBlocks;
-        var$3 = var$3;
-        var$7 = var$3.$range;
-        var$3.$worldObj0 = var$5;
-        var$4 = var$3.$rand;
-        var$4.$seed0 = var$5.$seed1;
-        var$8 = aw_JavaRandom_nextLong(var$4);
-        var$9 = aw_JavaRandom_nextLong(var$3.$rand);
-        var$10 = $cx - var$7 | 0;
-        var$11 = $cx + var$7 | 0;
-        var$12 = $cz - var$7 | 0;
-        var$13 = $cz + var$7 | 0;
-        while (var$10 <= var$11) {
-            var$14 = var$12;
-            while (var$14 <= var$13) {
-                var$15 = Long_mul(Long_fromInt(var$10), var$8);
-                var$16 = Long_mul(Long_fromInt(var$14), var$9);
-                var$3.$rand.$seed0 = Long_xor(Long_xor(var$15, var$16), var$5.$seed1);
-                nmwg_MapGenCaves_func_151538_a(var$3, var$5, var$10, var$14, $cx, $cz, var$6);
-                var$14 = var$14 + 1 | 0;
-            }
-            var$10 = var$10 + 1 | 0;
-        }
+        var$4 = null;
+        var$5 = aw_Rwg2Exports_generator;
+        var$6 = var$5.$worldObj;
+        var$7 = var$5.$chunkBlocks;
+        nmwg_MapGenBase_generate(var$3, var$4, var$6, $cx, $cz, var$7);
     }
     var$3 = rs_Support_volcanoIsland;
     if (var$3 instanceof rbro_RealisticBiomeIslandVolcano) {
@@ -1777,26 +1767,26 @@ aw_Rwg2Exports_underground = ($cx, $cz) => {
         rbro_RealisticBiomeIslandVolcano_generateMagmaChamber(var$3, var$4.$chunkBlocks, var$4.$chunkMetadata, $cx, $cz, aw_Rwg2Exports_manager);
     }
     var$4 = aw_Rwg2Exports_generator;
-    var$6 = var$4.$chunkBlocks;
-    var$17 = var$4.$chunkMetadata;
+    var$7 = var$4.$chunkBlocks;
+    var$8 = var$4.$chunkMetadata;
     var$3 = aw_Rwg2Exports_manager;
     var$5 = var$4.$perlin0;
     var$4 = var$4.$cell0;
-    var$18 = $rt_createDoubleArray(4);
+    var$9 = $rt_createDoubleArray(4);
     var$10 = 0;
     var$11 = $cx * 16 | 0;
-    $cz = $cz * 16 | 0;
+    var$12 = $cz * 16 | 0;
     while (var$10 < 16) {
-        var$12 = var$11 + var$10 | 0;
-        var$13 = 0;
-        while (var$13 < 16) {
-            var$7 = $cz + var$13 | 0;
-            if (Long_eq(rw_ChunkManagerRealistic_getVolcanoVicinityCoordinates(var$3, var$12, var$7), (-9223372036854775808n))) {
-                var$8 = rw_ChunkManagerRealistic_getLavaCaveCoordinates(var$3, var$12, var$7);
-                if (Long_ne(var$8, (-9223372036854775808n)))
-                    rm_LavaCaveLandmark_carveColumn(var$6, var$17, var$10, var$13, var$12, var$7, ru_ContinentalNoise_unpackVolcanoX(var$8), ru_ContinentalNoise_unpackVolcanoY(var$8), var$5, var$4, var$18);
+        var$13 = var$11 + var$10 | 0;
+        var$14 = 0;
+        while (var$14 < 16) {
+            $cz = var$12 + var$14 | 0;
+            if (Long_eq(rw_ChunkManagerRealistic_getVolcanoVicinityCoordinates(var$3, var$13, $cz), (-9223372036854775808n))) {
+                var$15 = rw_ChunkManagerRealistic_getLavaCaveCoordinates(var$3, var$13, $cz);
+                if (Long_ne(var$15, (-9223372036854775808n)))
+                    rm_LavaCaveLandmark_carveColumn(var$7, var$8, var$10, var$14, var$13, $cz, ru_ContinentalNoise_unpackVolcanoX(var$15), ru_ContinentalNoise_unpackVolcanoY(var$15), var$5, var$4, var$9);
             }
-            var$13 = var$13 + 1 | 0;
+            var$14 = var$14 + 1 | 0;
         }
         var$10 = var$10 + 1 | 0;
     }
@@ -1888,47 +1878,62 @@ aw_Rwg2Exports_altarSurface = ($x, $z) => {
     return 1;
 },
 aw_Rwg2Exports_mask = ($cx, $cz) => {
-    let $result, var$4, $i, $b, var$7;
     aw_Rwg2Exports_$callClinit();
     aw_Rwg2Exports_underground($cx, $cz);
-    $result = $rt_createByteArray(65536);
-    var$4 = $result.data;
-    $i = 0;
-    $cz = var$4.length;
-    while ($i < $cz) {
-        a: {
-            $b = aw_Rwg2Exports_generator.$chunkBlocks.data[$i];
-            if ($b !== null) {
-                nmi_Blocks_$callClinit();
-                if ($b !== nmi_Blocks_air) {
-                    if (jl_String_contains($b.$name, $rt_s(8))) {
-                        nmbm_Material_$callClinit();
-                        var$7 = nmbm_Material_water;
-                    } else if (jl_String_contains($b.$name, $rt_s(9))) {
-                        nmbm_Material_$callClinit();
-                        var$7 = nmbm_Material_lava;
-                    } else if (jl_String_equals($b.$name, $rt_s(10))) {
-                        nmbm_Material_$callClinit();
-                        var$7 = nmbm_Material_air;
-                    } else if (!jl_String_equals($b.$name, $rt_s(11))) {
-                        nmbm_Material_$callClinit();
-                        var$7 = nmbm_Material_rock;
-                    } else {
-                        nmbm_Material_$callClinit();
-                        var$7 = nmbm_Material_snowLayer;
-                    }
+    return aw_Rwg2Exports_currentDungeonMask();
+},
+aw_Rwg2Exports_dungeonMaterial = $block => {
+    let var$2, var$3;
+    aw_Rwg2Exports_$callClinit();
+    a: {
+        if ($block !== null) {
+            nmi_Blocks_$callClinit();
+            if ($block !== nmi_Blocks_air) {
+                if (jl_String_contains($block.$name, $rt_s(8))) {
                     nmbm_Material_$callClinit();
-                    if (!(var$7 !== nmbm_Material_rock ? 0 : 1)) {
-                        $cx = 2;
-                        break a;
-                    }
-                    $cx = 0;
+                    var$2 = nmbm_Material_water;
+                } else if (jl_String_contains($block.$name, $rt_s(9))) {
+                    nmbm_Material_$callClinit();
+                    var$2 = nmbm_Material_lava;
+                } else if (jl_String_equals($block.$name, $rt_s(10))) {
+                    nmbm_Material_$callClinit();
+                    var$2 = nmbm_Material_air;
+                } else if (!jl_String_equals($block.$name, $rt_s(11))) {
+                    nmbm_Material_$callClinit();
+                    var$2 = nmbm_Material_rock;
+                } else {
+                    nmbm_Material_$callClinit();
+                    var$2 = nmbm_Material_snowLayer;
+                }
+                nmbm_Material_$callClinit();
+                if (!(var$2 !== nmbm_Material_rock ? 0 : 1)) {
+                    var$3 = 2;
                     break a;
                 }
+                var$3 = 0;
+                break a;
             }
-            $cx = 1;
         }
-        var$4[$i] = $cx << 24 >> 24;
+        var$3 = 1;
+    }
+    return var$3 << 24 >> 24;
+},
+aw_Rwg2Exports_currentDungeonMask = () => {
+    let $blocks, var$2, $result, var$4, $previous, $value, $i;
+    aw_Rwg2Exports_$callClinit();
+    $blocks = aw_Rwg2Exports_generator.$chunkBlocks.data;
+    var$2 = $blocks.length;
+    $result = $rt_createByteArray(var$2);
+    var$4 = $result.data;
+    $previous = null;
+    $value = 1;
+    $i = 0;
+    while ($i < var$2) {
+        if ($blocks[$i] !== $previous) {
+            $previous = $blocks[$i];
+            $value = aw_Rwg2Exports_dungeonMaterial($previous);
+        }
+        var$4[$i] = $value;
         $i = $i + 1 | 0;
     }
     return $result;
@@ -2265,12 +2270,33 @@ aw_Rwg2Exports_main = $args => {
     }
     $rt_throw(jl_IllegalStateException__init_($rt_s(42)));
 },
-aw_Rwg2Exports__clinit_ = () => {
+aw_Rwg2Exports_access$100 = () => {
+    aw_Rwg2Exports_$callClinit();
+    return aw_Rwg2Exports_generator;
+},
+aw_Rwg2Exports_access$200 = () => {
+    aw_Rwg2Exports_$callClinit();
+    return aw_Rwg2Exports_caves;
+},
+aw_Rwg2Exports_access$300 = () => {
+    aw_Rwg2Exports_$callClinit();
+    return aw_Rwg2Exports_manager;
+},
+aw_Rwg2Exports_access$600 = ($x0, $x1) => {
+    aw_Rwg2Exports_$callClinit();
+    aw_Rwg2Exports_carveUnderground($x0, $x1);
+},
+aw_Rwg2Exports_access$700 = () => {
+    aw_Rwg2Exports_$callClinit();
+    return aw_Rwg2Exports_currentDungeonMask();
+};
+let aw_Rwg2Exports__clinit_ = () => {
     let var$1, var$2, var$3;
     aw_Rwg2Exports_optimized = 1;
     var$1 = new aw_Rwg2Exports$1;
     ju_LinkedHashMap__init_(var$1, 1024, 0.75, 1);
     aw_Rwg2Exports_biomeCache = var$1;
+    aw_Rwg2Exports_sparseScratch = $rt_createIntArray(256);
     var$1 = new aw_Rwg2Exports$2;
     ju_LinkedHashMap__init_(var$1, 128, 0.75, 1);
     aw_Rwg2Exports_heightCache = var$1;
@@ -2292,7 +2318,7 @@ aw_Rwg2Exports_finalChunk$exported$1 = (var$1, var$2) => {
     return otji_JS_wrap(aw_Rwg2Exports_finalChunk(var$1, var$2));
 },
 aw_Rwg2Exports_finalSamples$exported$2 = (var$1, var$2, var$3, var$4, var$5) => {
-    let var$6, var$7, var$8, var$9, var$10, var$11, var$12, var$13, var$14, var$15, var$16, var$17, var$18, var$19, var$20, var$21;
+    let var$6, var$7, var$8, var$9, var$10, var$11, var$12, var$13, var$14, var$15, var$16, var$17, var$18, var$19, var$20, var$21, var$22;
     aw_Rwg2Exports_$callClinit();
     var$6 = var$1;
     var$7 = var$2;
@@ -2319,7 +2345,10 @@ aw_Rwg2Exports_finalSamples$exported$2 = (var$1, var$2, var$3, var$4, var$5) => 
                     while (var$19 < jl_Math_min(var$8, var$17 + 8 | 0)) {
                         var$20 = var$6 + $rt_imul(var$19, var$10) | 0;
                         var$21 = var$7 + $rt_imul(var$18, var$10) | 0;
-                        var$15[$rt_imul(var$18, var$8) + var$19 | 0] = (aw_Rwg2Exports_mapChunk(jl_Math_floorDiv(var$20, 16), jl_Math_floorDiv(var$21, 16), var$11, var$12, var$13)).data[((var$21 & 15) * 16 | 0) + (var$20 & 15) | 0];
+                        var$22 = (aw_Rwg2Exports_mapChunk(jl_Math_floorDiv(var$20, 16), jl_Math_floorDiv(var$21, 16), var$11, var$12, var$13)).data;
+                        var$20 = var$20 & 15;
+                        var$21 = var$21 & 15;
+                        var$15[$rt_imul(var$18, var$8) + var$19 | 0] = var$22[var$22.length == 256 ? (var$21 * 16 | 0) + var$20 | 0 : $rt_imul(var$21 / var$11 | 0, 16 / var$11 | 0) + (var$20 / var$11 | 0) | 0];
                         var$19 = var$19 + 1 | 0;
                     }
                     var$18 = var$18 + 1 | 0;
@@ -2471,34 +2500,78 @@ aw_Rwg2Exports_structureBlocks$exported$7 = (var$1, var$2) => {
         var$4 = var$4 + 1 | 0;
     }
     return var$1;
-};
-let aw_Rwg2Exports_altarSurface$exported$8 = (var$1, var$2) => {
+},
+aw_Rwg2Exports_altarSurface$exported$8 = (var$1, var$2) => {
     aw_Rwg2Exports_$callClinit();
     return aw_Rwg2Exports_altarSurface(var$1, var$2);
 },
 aw_Rwg2Exports_mask$exported$9 = (var$1, var$2) => {
-    let var$3, var$4, var$5;
     aw_Rwg2Exports_$callClinit();
-    var$3 = aw_Rwg2Exports_mask(var$1, var$2);
-    if (var$3 === null)
-        var$1 = null;
-    else {
-        var$3 = var$3.data;
-        var$4 = var$3.length;
-        var$1 = new Int8Array(var$4);
-        var$5 = 0;
-        while (var$5 < var$4) {
-            var$1[var$5] = var$3[var$5];
-            var$5 = var$5 + 1 | 0;
+    return otji_JS_wrap0(aw_Rwg2Exports_mask(var$1, var$2));
+},
+aw_Rwg2Exports_dungeonPointChunk$exported$10 = (var$1, var$2) => {
+    let var$3, var$4, var$5, var$6, var$7, var$8, var$9, $$je;
+    aw_Rwg2Exports_$callClinit();
+    var$3 = var$1;
+    var$4 = var$2;
+    var$1 = new aw_Rwg2Exports$DungeonPoint;
+    var$5 = $rt_createByteArray(256);
+    var$1.$landmarks = var$5;
+    var$1.$cx = var$3;
+    var$1.$cz = var$4;
+    var$2 = new aw_DungeonReach;
+    aw_DungeonReach_$callClinit();
+    var$2.$bits = $rt_createIntArray(2048);
+    var$2.$originX = var$3 * 16 | 0;
+    var$2.$originZ = var$4 * 16 | 0;
+    var$1.$reach = var$2;
+    ju_Arrays_fill2(var$5, (-1));
+    rc_ConfigRWG_$callClinit();
+    if (rc_ConfigRWG_generateCaves) {
+        aw_DungeonReach_active = var$1.$reach;
+        a: {
+            try {
+                var$6 = aw_Rwg2Exports_access$200();
+                var$7 = null;
+                var$8 = (aw_Rwg2Exports_access$100()).$worldObj;
+                var$9 = (aw_Rwg2Exports_access$100()).$chunkBlocks;
+                nmwg_MapGenBase_generate(var$6, var$7, var$8, var$3, var$4, var$9);
+                break a;
+            } catch ($$e) {
+                $$je = $rt_wrapException($$e);
+                var$1 = $$je;
+
+            }
+            aw_DungeonReach_clear();
+            $rt_throw(var$1);
         }
+        aw_DungeonReach_clear();
     }
     return var$1;
 },
-aw_Rwg2Exports_rawHeight$exported$10 = (var$1, var$2) => {
+aw_Rwg2Exports_dungeonRawOcean$exported$11 = (var$1, var$2) => {
+    let var$3, var$4;
+    aw_Rwg2Exports_$callClinit();
+    var$3 = var$1;
+    var$4 = var$2;
+    return !!(aw_BlendCache_sample(aw_Rwg2Exports_manager, var$3, var$4) instanceof rbro_RealisticBiomeOcean);
+},
+aw_Rwg2Exports_dungeonContinent$exported$12 = () => {
+    aw_Rwg2Exports_$callClinit();
+    return rw_ChunkManagerRealistic_dungeonContinent(aw_Rwg2Exports_manager);
+},
+aw_Rwg2Exports_dungeonLakeIsLava$exported$13 = (var$1, var$2) => {
+    let var$3, var$4;
+    aw_Rwg2Exports_$callClinit();
+    var$3 = var$1;
+    var$4 = var$2;
+    return !!(rw_ChunkManagerRealistic_dungeonContinent(aw_Rwg2Exports_manager) !== null && Long_ne(rw_ChunkManagerRealistic_getLavaCaveCoordinates(aw_Rwg2Exports_manager, var$3, var$4), (-9223372036854775808n)) ? 1 : 0);
+},
+aw_Rwg2Exports_rawHeight$exported$14 = (var$1, var$2) => {
     aw_Rwg2Exports_$callClinit();
     return aw_Rwg2Exports_rawHeight(var$1, var$2);
 },
-aw_Rwg2Exports_oreTerrainHeight$exported$11 = (var$1, var$2, var$3) => {
+aw_Rwg2Exports_oreTerrainHeight$exported$15 = (var$1, var$2, var$3) => {
     let var$4, var$5, var$6;
     aw_Rwg2Exports_$callClinit();
     var$1 = $rt_str(var$1);
@@ -2520,26 +2593,26 @@ aw_Rwg2Exports_oreTerrainHeight$exported$11 = (var$1, var$2, var$3) => {
     }
     return Long_eq(rw_ChunkManagerRealistic_getVolcanoVicinityCoordinates(var$1, var$4, var$5), (-9223372036854775808n)) ? rw_ChunkManagerRealistic_getNoiseAt(var$1, var$4, var$5) : 255.0;
 },
-aw_Rwg2Exports_surfaces$exported$12 = (var$1, var$2) => {
+aw_Rwg2Exports_surfaces$exported$16 = (var$1, var$2) => {
     aw_Rwg2Exports_$callClinit();
     return otji_JS_wrap(aw_Rwg2Exports_surfaces(var$1, var$2));
 },
-aw_Rwg2Exports_landmarkChunk$exported$13 = (var$1, var$2) => {
+aw_Rwg2Exports_landmarkChunk$exported$17 = (var$1, var$2) => {
     aw_Rwg2Exports_$callClinit();
     return otji_JS_wrap(aw_Rwg2Exports_landmarkChunk(var$1, var$2));
 },
-aw_Rwg2Exports_landmarkChunkParts$exported$14 = (var$1, var$2, var$3) => {
+aw_Rwg2Exports_landmarkChunkParts$exported$18 = (var$1, var$2, var$3) => {
     aw_Rwg2Exports_$callClinit();
     return otji_JS_wrap(aw_Rwg2Exports_landmarkChunkParts(var$1, var$2, var$3));
 },
-aw_Rwg2Exports_riverCandidateMask$exported$15 = (var$1, var$2) => {
+aw_Rwg2Exports_riverCandidateMask$exported$19 = (var$1, var$2) => {
     let var$3, var$4;
     aw_Rwg2Exports_$callClinit();
     var$3 = var$1;
     var$4 = var$2;
     return rw_ChunkManagerRealistic_mapRiverCandidates(aw_Rwg2Exports_manager, var$3 * 16 | 0, var$4 * 16 | 0);
 },
-aw_Rwg2Exports_riverJunctionMaximum$exported$16 = (var$1, var$2) => {
+aw_Rwg2Exports_riverJunctionMaximum$exported$20 = (var$1, var$2) => {
     let var$3, var$4, var$5, var$6, var$7;
     aw_Rwg2Exports_$callClinit();
     var$3 = var$1;
@@ -2558,7 +2631,7 @@ aw_Rwg2Exports_riverJunctionMaximum$exported$16 = (var$1, var$2) => {
     }
     return var$5;
 },
-aw_Rwg2Exports_villageViable$exported$17 = (var$1, var$2) => {
+aw_Rwg2Exports_villageViable$exported$21 = (var$1, var$2) => {
     let var$3, var$4, var$5, var$6, var$7, var$8, var$9, var$10;
     aw_Rwg2Exports_$callClinit();
     var$3 = var$1;
@@ -2592,7 +2665,7 @@ aw_Rwg2Exports_villageViable$exported$17 = (var$1, var$2) => {
     }
     return !!var$3;
 },
-aw_Rwg2Exports_previewSamples$exported$18 = (var$1, var$2, var$3, var$4, var$5) => {
+aw_Rwg2Exports_previewSamples$exported$22 = (var$1, var$2, var$3, var$4, var$5) => {
     let var$6, var$7, var$8, var$9, var$10, var$11, var$12, var$13, var$14;
     aw_Rwg2Exports_$callClinit();
     var$6 = var$1;
@@ -2671,16 +2744,31 @@ otp_Platform_schedule = (var$1, var$2) => {
     }, var$2);
 },
 otji_JS = $rt_classWithoutFields(),
-otji_JS_wrap = var$1 => {
+otji_JS_wrap0 = var$1 => {
     let var$2, $result, $i, var$5;
     if (var$1 === null)
         return null;
     var$1 = var$1.data;
     var$2 = var$1.length;
-    $result = new Int32Array(var$2);
+    $result = new Int8Array(var$2);
     $i = 0;
     while ($i < var$2) {
         var$5 = var$1[$i];
+        $result[$i] = var$5;
+        $i = $i + 1 | 0;
+    }
+    return $result;
+},
+otji_JS_wrap = $array => {
+    let var$2, $result, $i, var$5;
+    if ($array === null)
+        return null;
+    $array = $array.data;
+    var$2 = $array.length;
+    $result = new Int32Array(var$2);
+    $i = 0;
+    while ($i < var$2) {
+        var$5 = $array[$i];
         $result[$i] = var$5;
         $i = $i + 1 | 0;
     }
@@ -3565,6 +3653,22 @@ ju_Arrays_toString = $a => {
     jl_StringBuilder_append($sb, $rt_s(24));
     return jl_AbstractStringBuilder_toString($sb);
 },
+ju_Arrays_fill2 = ($a, $val) => {
+    let var$3, var$4, var$5, var$6;
+    $a = $a.data;
+    var$3 = 0;
+    var$4 = $a.length;
+    if (var$3 > var$4) {
+        var$5 = new jl_IllegalArgumentException;
+        jl_Exception__init_(var$5);
+        $rt_throw(var$5);
+    }
+    while (var$3 < var$4) {
+        var$6 = var$3 + 1 | 0;
+        $a[var$3] = $val;
+        var$3 = var$6;
+    }
+},
 ju_Arrays_fill0 = ($a, $val) => {
     let var$3, var$4, var$5, var$6;
     $a = $a.data;
@@ -4046,6 +4150,56 @@ ru_ContinentalNoise_random01 = ($this, $cellX, $cellY, $salt) => {
     $value = Long_mul(Long_xor($value, Long_shru($value, 33)), (-4265267296055464877n));
     return Long_toNumber(Long_shru(Long_xor($value, Long_shru($value, 33)), 11)) * 1.1102230246251565E-16;
 },
+ru_ContinentalNoise_dungeonGeometry$exported$0 = var$1 => {
+    let var$2, var$3, var$4, var$5, var$6;
+    var$1 = var$1;
+    var$2 = $rt_createDoubleArray(7).data;
+    var$2[0] = var$1.$offsetX;
+    var$2[1] = var$1.$offsetY;
+    var$2[2] = var$1.$warpScale;
+    var$2[3] = var$1.$warpStrength;
+    var$3 = var$1.$points;
+    var$2[4] = var$3.$cellSize;
+    var$2[5] = var$3.$rounds;
+    var$2[6] = var$1.$continentLavaCaves.$selectionChance;
+    var$4 = var$2.length;
+    var$1 = new Float64Array(var$4);
+    var$5 = 0;
+    while (var$5 < var$4) {
+        var$6 = var$2[var$5];
+        var$1[var$5] = var$6;
+        var$5 = var$5 + 1 | 0;
+    }
+    return var$1;
+},
+ru_ContinentalNoise_dungeonWarpZ$exported$1 = (var$1, var$2, var$3) => {
+    let var$4, var$5;
+    var$4 = var$2;
+    var$5 = var$3;
+    return ru_PerlinNoise_noise2(var$1.$warpY, var$4, var$5);
+},
+ru_ContinentalNoise_dungeonSeeds$exported$2 = var$1 => {
+    let var$2, var$3, var$4, var$5;
+    var$1 = var$1;
+    var$2 = $rt_createArray(jl_String, 2).data;
+    var$2[0] = jl_Long_toString(var$1.$points.$seed3);
+    var$2[1] = jl_Long_toString(var$1.$continentLavaCaves.$selectionSeed);
+    var$3 = var$2.length;
+    var$1 = new Array(var$3);
+    var$4 = 0;
+    while (var$4 < var$3) {
+        var$5 = $rt_ustr(var$2[var$4]);
+        var$1[var$4] = var$5;
+        var$4 = var$4 + 1 | 0;
+    }
+    return var$1;
+},
+ru_ContinentalNoise_dungeonWarpX$exported$3 = (var$1, var$2, var$3) => {
+    let var$4, var$5;
+    var$4 = var$2;
+    var$5 = var$3;
+    return ru_PerlinNoise_noise2(var$1.$warpX, var$4, var$5);
+},
 jl_Math = $rt_classWithoutFields(),
 jl_Math_sin = var$1 => {
     return Math.sin(var$1);
@@ -4122,7 +4276,7 @@ jl_Math_maxImpl = (var$1, var$2) => {
 jl_Math_max = (var$1, var$2) => {
     return jl_Math_maxImpl(var$1, var$2);
 },
-jl_Math_abs1 = $n => {
+jl_Math_abs0 = $n => {
     if ($n < 0)
         $n =  -$n | 0;
     return $n;
@@ -4136,7 +4290,7 @@ jl_Math_abs = var$1 => {
 jl_Math_absImpl0 = var$1 => {
     return Math.abs(var$1);
 },
-jl_Math_abs0 = var$1 => {
+jl_Math_abs1 = var$1 => {
     return jl_Math_absImpl0(var$1);
 },
 jl_Math_sign0 = var$1 => {
@@ -4144,8 +4298,8 @@ jl_Math_sign0 = var$1 => {
 },
 jl_Math_sign = var$1 => {
     return Math.sign(var$1);
-},
-jl_IllegalStateException = $rt_classWithoutFields(jl_RuntimeException),
+};
+let jl_IllegalStateException = $rt_classWithoutFields(jl_RuntimeException),
 jl_IllegalStateException__init_0 = ($this, var$1) => {
     jl_RuntimeException__init_($this, var$1);
 },
@@ -4154,8 +4308,8 @@ jl_IllegalStateException__init_ = var_0 => {
     jl_IllegalStateException__init_0(var_1, var_0);
     return var_1;
 },
-aw_RiverLandmark = $rt_classWithoutFields();
-let aw_RiverLandmark_find = ($manager, $x, $z) => {
+aw_RiverLandmark = $rt_classWithoutFields(),
+aw_RiverLandmark_find = ($manager, $x, $z) => {
     let var$4, var$5, var$6, var$7, var$8, var$9, var$10, var$11, var$12, var$13;
     a: {
         if (!(rw_ChunkManagerRealistic_mapRiverCandidates($manager, $x, $z) & 2))
@@ -4273,8 +4427,8 @@ jur_RandomGenerator_nextInt = ($this, $bound) => {
     $mask = (($bound & ((-2147483648) >>> jl_Integer_numberOfLeadingZeros($bound) | 0)) << 1) - 1 | 0;
     var$2 = $this;
     while (true) {
-        var$4 = Long_and(Long_add(Long_mul(var$2.$seed3, (25214903917n)), Long_fromInt(11)), (281474976710655n));
-        var$2.$seed3 = var$4;
+        var$4 = Long_and(Long_add(Long_mul(var$2.$seed4, (25214903917n)), Long_fromInt(11)), (281474976710655n));
+        var$2.$seed4 = var$4;
         $res = Long_lo(Long_shr(var$4, 16)) & $mask;
         if ($res < $bound)
             break;
@@ -4283,10 +4437,10 @@ jur_RandomGenerator_nextInt = ($this, $bound) => {
 };
 function ju_Random() {
     jl_Object.call(this);
-    this.$seed3 = Long_ZERO;
+    this.$seed4 = Long_ZERO;
 }
 let ju_Random__init_0 = ($this, $seed) => {
-    $this.$seed3 = Long_and(Long_xor($seed, (25214903917n)), (281474976710655n));
+    $this.$seed4 = Long_and(Long_xor($seed, (25214903917n)), (281474976710655n));
 },
 ju_Random__init_ = var_0 => {
     let var_1 = new ju_Random();
@@ -4397,20 +4551,19 @@ jl_Long_parseLong = $s => {
     jl_RuntimeException__init_($s, $rt_s(83));
     $rt_throw($s);
 },
-jl_Long_toString = $this => {
-    let var$1, var$2, var$3, var$4, var$5, var$6, var$7, var$8, var$9, var$10, var$11;
-    var$1 = $this.$value0;
+jl_Long_toString = $value => {
+    let var$2, var$3, var$4, var$5, var$6, var$7, var$8, var$9, var$10, var$11;
     jl_Long_$callClinit();
     var$2 = jl_StringBuilder__init_();
     var$3 = var$2.$length;
     var$4 = var$2;
     var$5 = 1;
-    if (Long_lt(var$1, Long_ZERO)) {
+    if (Long_lt($value, Long_ZERO)) {
         var$5 = 0;
-        var$1 = Long_neg(var$1);
+        $value = Long_neg($value);
     }
     a: {
-        if (jl_Long_compareUnsigned(var$1, Long_fromInt(10)) < 0) {
+        if (jl_Long_compareUnsigned($value, Long_fromInt(10)) < 0) {
             if (var$5)
                 jl_AbstractStringBuilder_insertSpace(var$4, var$3, var$3 + 1 | 0);
             else {
@@ -4420,7 +4573,7 @@ jl_Long_toString = $this => {
                 var$6[var$3] = 45;
                 var$3 = var$7;
             }
-            var$4.$buffer.data[var$3] = jl_Character_forDigit(Long_lo(var$1), 10);
+            var$4.$buffer.data[var$3] = jl_Character_forDigit(Long_lo($value), 10);
         } else {
             var$8 = 1;
             var$9 = Long_fromInt(1);
@@ -4428,7 +4581,7 @@ jl_Long_toString = $this => {
             b: {
                 while (true) {
                     var$11 = Long_mul(var$9, Long_fromInt(10));
-                    if (jl_Long_compareUnsigned(var$11, var$1) > 0) {
+                    if (jl_Long_compareUnsigned(var$11, $value) > 0) {
                         var$11 = var$9;
                         break b;
                     }
@@ -4453,14 +4606,17 @@ jl_Long_toString = $this => {
                     break a;
                 var$6 = var$4.$buffer.data;
                 var$3 = var$7 + 1 | 0;
-                var$6[var$7] = jl_Character_forDigit(Long_lo((jl_Long_divideUnsigned(var$1, var$11))), 10);
-                var$1 = jl_Long_remainderUnsigned(var$1, var$11);
+                var$6[var$7] = jl_Character_forDigit(Long_lo((jl_Long_divideUnsigned($value, var$11))), 10);
+                $value = jl_Long_remainderUnsigned($value, var$11);
                 var$11 = jl_Long_divideUnsigned(var$11, Long_fromInt(10));
                 var$7 = var$3;
             }
         }
     }
     return jl_AbstractStringBuilder_toString(var$2);
+},
+jl_Long_toString0 = $this => {
+    return jl_Long_toString($this.$value0);
 },
 jl_Long_hashCode = $this => {
     let var$1;
@@ -4489,10 +4645,8 @@ ju_Map = $rt_classWithoutFields(0),
 ju_Map_getOrDefault = ($this, $key, $defaultValue) => {
     let var$3;
     var$3 = $this;
-    if (ju_HashMap_containsKey(var$3, $key)) {
-        $key = ju_HashMap_entryByKey(var$3, $key);
-        $defaultValue = $key === null ? null : $key.$value;
-    }
+    if (ju_HashMap_containsKey(var$3, $key))
+        $defaultValue = ju_HashMap_get(var$3, $key);
     return $defaultValue;
 };
 function ju_AbstractMap() {
@@ -4562,6 +4716,13 @@ ju_HashMap_computeThreshold = $this => {
 },
 ju_HashMap_containsKey = ($this, $key) => {
     return ju_HashMap_entryByKey($this, $key) === null ? 0 : 1;
+},
+ju_HashMap_get = ($this, $key) => {
+    let $m;
+    $m = ju_HashMap_entryByKey($this, $key);
+    if ($m === null)
+        return null;
+    return $m.$value;
 },
 ju_HashMap_entryByKey = ($this, $key) => {
     let $m, $hash;
@@ -4914,16 +5075,20 @@ jl_Character_forDigit = ($digit, $radix) => {
 jl_Character__clinit_ = () => {
     jl_Character_TYPE = $rt_cls($rt_charcls);
     jl_Character_characterCache = $rt_createArray(jl_Character, 128);
-},
-aw_Rwg2Exports$1 = $rt_classWithoutFields(ju_LinkedHashMap),
+};
+function otji_JSWrapper() {
+    jl_Object.call(this);
+    this.$js = null;
+}
+let aw_Rwg2Exports$1 = $rt_classWithoutFields(ju_LinkedHashMap),
 aw_Rwg2Exports$1_removeEldestEntry = ($this, $entry) => {
     return $this.$elementCount <= 1024 ? 0 : 1;
 },
 aw_Rwg2Exports$2 = $rt_classWithoutFields(ju_LinkedHashMap),
 aw_Rwg2Exports$2_removeEldestEntry = ($this, $entry) => {
     return $this.$elementCount <= 128 ? 0 : 1;
-};
-let aw_BlendCache = $rt_classWithoutFields(),
+},
+aw_BlendCache = $rt_classWithoutFields(),
 aw_BlendCache_xs = null,
 aw_BlendCache_zs = null,
 aw_BlendCache_values = null,
@@ -5993,7 +6158,7 @@ rw_ChunkManagerRealistic_getLandBiomeAt = ($this, $par1, $par2, $climate) => {
     $par1 = $rt_compare($neighborClimate, $climate);
     if ($par1 && (var$10[2] - var$10[0]) * $this.$climateWidth < 288.0 ? 1 : 0) {
         $borderDirection = $par1 >= 0 ? 1 : (-1);
-        if (jl_Math_abs1($neighborClimate - $climate | 0) <= 1 ? 0 : 1) {
+        if (jl_Math_abs0($neighborClimate - $climate | 0) <= 1 ? 0 : 1) {
             $extremeDirectional = $borderDirection >= 0 ? $this.$veryHotBorderBiomes.data[$climateIndex] : $this.$veryColdBorderBiomes.data[$climateIndex];
             if (!ju_AbstractCollection_isEmpty($extremeDirectional))
                 return rw_ChunkManagerRealistic_selectBiome($this, $extremeDirectional, $extremeDirectional.$size0, var$4, var$5);
@@ -6265,6 +6430,9 @@ rw_ChunkManagerRealistic_mapRiverCandidates = ($this, $chunkX, $chunkZ) => {
         $d = $d + 2 | 0;
     }
     return ru_CellNoise_mapRiverCandidates($this.$cell, $minX / 1250.0, $minZ / 1250.0, $maxX / 1250.0, $maxZ / 1250.0);
+},
+rw_ChunkManagerRealistic_dungeonContinent = $this => {
+    return !$this.$continental ? null : $this.$continents;
 };
 function rw_ChunkGeneratorRealistic() {
     let a = this; jl_Object.call(a);
@@ -7438,12 +7606,39 @@ function nmwg_MapGenBase() {
     a.$rand = null;
     a.$worldObj0 = null;
 }
+let nmwg_MapGenBase_generate = (var$0, var$1, var$2, var$3, var$4, var$5) => {
+    let var$6, var$7, var$8, var$9, var$10, var$11, var$12, var$13, var$14, var$15;
+    var$6 = var$0.$range;
+    var$0.$worldObj0 = var$2;
+    var$1 = var$0.$rand;
+    var$7 = var$2.$seed1;
+    var$1.$seed0 = var$7;
+    var$7 = aw_JavaRandom_nextLong(var$1);
+    var$8 = aw_JavaRandom_nextLong(var$0.$rand);
+    var$9 = var$3 - var$6 | 0;
+    var$10 = var$3 + var$6 | 0;
+    var$11 = var$4 - var$6 | 0;
+    var$12 = var$4 + var$6 | 0;
+    while (var$9 <= var$10) {
+        var$13 = var$11;
+        while (var$13 <= var$12) {
+            var$14 = Long_mul(Long_fromInt(var$9), var$7);
+            var$15 = Long_mul(Long_fromInt(var$13), var$8);
+            var$1 = var$0.$rand;
+            var$14 = Long_xor(Long_xor(var$14, var$15), var$2.$seed1);
+            var$1.$seed0 = var$14;
+            nmwg_MapGenCaves_func_151538_a(var$0, var$2, var$9, var$13, var$3, var$4, var$5);
+            var$13 = var$13 + 1 | 0;
+        }
+        var$9 = var$9 + 1 | 0;
+    }
+};
 function nmwg_MapGenCaves() {
     nmwg_MapGenBase.call(this);
     this.$angelica$fastrand = null;
 }
 let nmwg_MapGenCaves_func_151541_a = ($this, $p_151541_1_, $p_151541_3_, $p_151541_4_, $p_151541_5_, $p_151541_6_, $p_151541_8_, $p_151541_10_, $p_151541_12_, $p_151541_13_, $p_151541_14_, $p_151541_15_, $p_151541_16_, $p_151541_17_) => {
-    let var$14, $d4, var$16, $d5, $f3, $f4, var$20, $j1, $flag2, $k1, $flag, var$25, var$26, var$27, var$28, var$29, $d6, $d7, $f5, $f6, var$34, $d8, $d9, $d10, $d11, $d13, $i4, $l1, $j4, $i2, $k4, $j2, $flag3, $k2, $l2, $i3, $j3, $j3_0, $d14, $k3, $flag1, $l3, $d12;
+    let var$14, $d4, var$16, $d5, $f3, $f4, var$20, $j1, $flag2, $k1, $flag, var$25, var$26, var$27, var$28, var$29, var$30, $d6, $d7, $f5, $f6, var$35, $d8, $d9, $d10, $d11, $i4, $l1, $j4, $i2, $k4, $j2, $flag3, $k2, $l2, $i3, $j3, $d13, $d14, $k3, $flag1, $l3, $d12;
     var$14 = $p_151541_3_ * 16 | 0;
     $d4 = var$14 + 8 | 0;
     var$16 = $p_151541_4_ * 16 | 0;
@@ -7462,12 +7657,12 @@ let nmwg_MapGenCaves_func_151541_a = ($this, $p_151541_1_, $p_151541_3_, $p_1515
     }
     $k1 = aw_JavaRandom_nextInt(var$20, $p_151541_16_ / 2 | 0) + ($p_151541_16_ / 4 | 0) | 0;
     $flag = aw_JavaRandom_nextInt(var$20, 6) ? 0 : 1;
-    $j1 = $rt_compare_less($p_151541_12_, 1.0);
-    var$25 = $p_151541_12_ + 2.0;
-    var$26 = $d4 - 16.0;
-    var$27 = $d5 - 16.0;
-    var$28 = $d4 + 16.0;
-    var$29 = $d5 + 16.0;
+    var$25 = $rt_compare_less($p_151541_12_, 1.0);
+    var$26 = $p_151541_12_ + 2.0;
+    var$27 = $d4 - 16.0;
+    var$28 = $d5 - 16.0;
+    var$29 = $d4 + 16.0;
+    var$30 = $d5 + 16.0;
     a: {
         while (true) {
             if ($p_151541_15_ >= $p_151541_16_)
@@ -7479,19 +7674,19 @@ let nmwg_MapGenCaves_func_151541_a = ($this, $p_151541_1_, $p_151541_3_, $p_1515
             $p_151541_6_ = $p_151541_6_ + Math.fround(aw_CaveMath_cos($p_151541_13_) * $f5);
             $p_151541_8_ = $p_151541_8_ + $f6;
             $p_151541_10_ = $p_151541_10_ + Math.fround(aw_CaveMath_sin($p_151541_13_) * $f5);
-            var$34 = !$flag ? Math.fround($p_151541_14_ * 0.699999988079071) : Math.fround($p_151541_14_ * 0.9200000166893005);
-            $p_151541_14_ = Math.fround(var$34 + Math.fround($f4 * 0.10000000149011612));
+            var$35 = !$flag ? Math.fround($p_151541_14_ * 0.699999988079071) : Math.fround($p_151541_14_ * 0.9200000166893005);
+            $p_151541_14_ = Math.fround(var$35 + Math.fround($f4 * 0.10000000149011612));
             $p_151541_13_ = Math.fround($p_151541_13_ + Math.fround($f3 * 0.10000000149011612));
-            var$34 = Math.fround($f4 * 0.8999999761581421);
-            $f5 = Math.fround($f3 * 0.75);
-            $f4 = Math.fround(var$34 + Math.fround(Math.fround(Math.fround(aw_JavaRandom_nextFloat(var$20) - aw_JavaRandom_nextFloat(var$20)) * aw_JavaRandom_nextFloat(var$20)) * 2.0));
-            $f3 = Math.fround($f5 + Math.fround(Math.fround(Math.fround(aw_JavaRandom_nextFloat(var$20) - aw_JavaRandom_nextFloat(var$20)) * aw_JavaRandom_nextFloat(var$20)) * 4.0));
-            if (!$flag2 && $p_151541_15_ == $k1 && $j1 > 0 && $p_151541_16_ > 0) {
+            $f6 = Math.fround($f4 * 0.8999999761581421);
+            var$35 = Math.fround($f3 * 0.75);
+            $f4 = Math.fround($f6 + Math.fround(Math.fround(Math.fround(aw_JavaRandom_nextFloat(var$20) - aw_JavaRandom_nextFloat(var$20)) * aw_JavaRandom_nextFloat(var$20)) * 2.0));
+            $f3 = Math.fround(var$35 + Math.fround(Math.fround(Math.fround(aw_JavaRandom_nextFloat(var$20) - aw_JavaRandom_nextFloat(var$20)) * aw_JavaRandom_nextFloat(var$20)) * 4.0));
+            if (!$flag2 && $p_151541_15_ == $k1 && var$25 > 0 && $p_151541_16_ > 0) {
                 $p_151541_1_ = aw_JavaRandom_nextLong(var$20);
                 $p_151541_12_ = Math.fround(Math.fround(aw_JavaRandom_nextFloat(var$20) * 0.5) + 0.5);
-                var$34 = Math.fround($p_151541_13_ - 1.5707963705062866);
+                var$35 = Math.fround($p_151541_13_ - 1.5707963705062866);
                 $f5 = $p_151541_14_ / 3.0;
-                nmwg_MapGenCaves_func_151541_a($this, $p_151541_1_, $p_151541_3_, $p_151541_4_, $p_151541_5_, $p_151541_6_, $p_151541_8_, $p_151541_10_, $p_151541_12_, var$34, Math.fround($f5), $p_151541_15_, $p_151541_16_, 1.0);
+                nmwg_MapGenCaves_func_151541_a($this, $p_151541_1_, $p_151541_3_, $p_151541_4_, $p_151541_5_, $p_151541_6_, $p_151541_8_, $p_151541_10_, $p_151541_12_, var$35, Math.fround($f5), $p_151541_15_, $p_151541_16_, 1.0);
                 nmwg_MapGenCaves_func_151541_a($this, aw_JavaRandom_nextLong(var$20), $p_151541_3_, $p_151541_4_, $p_151541_5_, $p_151541_6_, $p_151541_8_, $p_151541_10_, Math.fround(Math.fround(aw_JavaRandom_nextFloat(var$20) * 0.5) + 0.5), Math.fround($p_151541_13_ + 1.5707963705062866), Math.fround($f5), $p_151541_15_, $p_151541_16_, 1.0);
                 return;
             }
@@ -7499,85 +7694,87 @@ let nmwg_MapGenCaves_func_151541_a = ($this, $p_151541_1_, $p_151541_3_, $p_1515
                 $d8 = $p_151541_6_ - $d4;
                 $d9 = $p_151541_10_ - $d5;
                 $d10 = $p_151541_16_ - $p_151541_15_ | 0;
-                $d11 = Math.fround(Math.fround(var$25) + 16.0);
+                $d11 = Math.fround(Math.fround(var$26) + 16.0);
                 if ($d8 * $d8 + $d9 * $d9 - $d10 * $d10 > $d11 * $d11)
                     break;
-                $d13 = $d6 * 2.0;
-                if ($p_151541_6_ >= var$26 - $d13 && $p_151541_10_ >= var$27 - $d13 && $p_151541_6_ <= var$28 + $d13 && $p_151541_10_ <= var$29 + $d13) {
-                    $i4 = (aw_CaveMath_floor_double($p_151541_6_ - $d6) - var$14 | 0) - 1 | 0;
-                    $l1 = (aw_CaveMath_floor_double($p_151541_6_ + $d6) - var$14 | 0) + 1 | 0;
-                    $j4 = aw_CaveMath_floor_double($p_151541_8_ - $d7) - 1 | 0;
-                    $i2 = aw_CaveMath_floor_double($p_151541_8_ + $d7) + 1 | 0;
-                    $k4 = (aw_CaveMath_floor_double($p_151541_10_ - $d6) - var$16 | 0) - 1 | 0;
-                    $j2 = (aw_CaveMath_floor_double($p_151541_10_ + $d6) - var$16 | 0) + 1 | 0;
-                    if ($i4 < 0)
-                        $i4 = 0;
-                    if ($l1 > 16)
-                        $l1 = 16;
-                    if ($j4 < 1)
-                        $j4 = 1;
-                    if ($i2 > 248)
-                        $i2 = 248;
-                    if ($k4 < 0)
-                        $k4 = 0;
-                    if ($j2 > 16)
-                        $j2 = 16;
-                    $flag3 = 0;
-                    $k2 = $i4;
-                    while (!$flag3 && $k2 < $l1) {
-                        $l2 = $k4;
-                        while (!$flag3 && $l2 < $j2) {
-                            $i3 = $i2 + 1 | 0;
-                            while (!$flag3) {
-                                $j3 = $rt_compare($i3, $j4 - 1 | 0);
-                                if ($j3 < 0)
-                                    break;
-                                $j3_0 = ((($k2 * 16 | 0) + $l2 | 0) * 256 | 0) + $i3 | 0;
-                                if ($i3 >= 0 && $i3 < 256) {
-                                    if (nmwg_MapGenCaves_isOceanBlock($this, $p_151541_5_, $j3_0, $k2, $i3, $l2, $p_151541_3_, $p_151541_4_))
-                                        $flag3 = 1;
-                                    if ($j3 && $k2 != $i4 && $k2 != ($l1 - 1 | 0) && $l2 != $k4 && $l2 != ($j2 - 1 | 0))
-                                        $i3 = $j4;
+                if (!aw_DungeonReach_recordIfActive($p_151541_6_, $p_151541_8_, $p_151541_10_, $d6, $d7)) {
+                    $d8 = $d6 * 2.0;
+                    if ($p_151541_6_ >= var$27 - $d8 && $p_151541_10_ >= var$28 - $d8 && $p_151541_6_ <= var$29 + $d8 && $p_151541_10_ <= var$30 + $d8) {
+                        $i4 = (aw_CaveMath_floor_double($p_151541_6_ - $d6) - var$14 | 0) - 1 | 0;
+                        $l1 = (aw_CaveMath_floor_double($p_151541_6_ + $d6) - var$14 | 0) + 1 | 0;
+                        $j4 = aw_CaveMath_floor_double($p_151541_8_ - $d7) - 1 | 0;
+                        $i2 = aw_CaveMath_floor_double($p_151541_8_ + $d7) + 1 | 0;
+                        $k4 = (aw_CaveMath_floor_double($p_151541_10_ - $d6) - var$16 | 0) - 1 | 0;
+                        $j2 = (aw_CaveMath_floor_double($p_151541_10_ + $d6) - var$16 | 0) + 1 | 0;
+                        if ($i4 < 0)
+                            $i4 = 0;
+                        if ($l1 > 16)
+                            $l1 = 16;
+                        if ($j4 < 1)
+                            $j4 = 1;
+                        if ($i2 > 248)
+                            $i2 = 248;
+                        if ($k4 < 0)
+                            $k4 = 0;
+                        if ($j2 > 16)
+                            $j2 = 16;
+                        $flag3 = 0;
+                        $k2 = $i4;
+                        while (!$flag3 && $k2 < $l1) {
+                            $l2 = $k4;
+                            while (!$flag3 && $l2 < $j2) {
+                                $i3 = $i2 + 1 | 0;
+                                while (!$flag3) {
+                                    $j1 = $rt_compare($i3, $j4 - 1 | 0);
+                                    if ($j1 < 0)
+                                        break;
+                                    $j3 = ((($k2 * 16 | 0) + $l2 | 0) * 256 | 0) + $i3 | 0;
+                                    if ($i3 >= 0 && $i3 < 256) {
+                                        if (nmwg_MapGenCaves_isOceanBlock($this, $p_151541_5_, $j3, $k2, $i3, $l2, $p_151541_3_, $p_151541_4_))
+                                            $flag3 = 1;
+                                        if ($j1 && $k2 != $i4 && $k2 != ($l1 - 1 | 0) && $l2 != $k4 && $l2 != ($j2 - 1 | 0))
+                                            $i3 = $j4;
+                                    }
+                                    $i3 = $i3 + (-1) | 0;
                                 }
-                                $i3 = $i3 + (-1) | 0;
+                                $l2 = $l2 + 1 | 0;
                             }
-                            $l2 = $l2 + 1 | 0;
+                            $k2 = $k2 + 1 | 0;
                         }
-                        $k2 = $k2 + 1 | 0;
-                    }
-                    if (!$flag3) {
-                        while ($i4 < $l1) {
-                            $d13 = (($i4 + var$14 | 0) + 0.5 - $p_151541_6_) / $d6;
-                            $d11 = $d13 * $d13;
-                            $j3 = $k4;
-                            while ($j3 < $j2) {
-                                b: {
-                                    $d14 = (($j3 + var$16 | 0) + 0.5 - $p_151541_10_) / $d6;
-                                    $k3 = ((($i4 * 16 | 0) + $j3 | 0) * 256 | 0) + $i2 | 0;
-                                    $flag1 = 0;
-                                    $d8 = $d14 * $d14;
-                                    if ($d11 + $d8 < 1.0) {
-                                        $l3 = $i2 - 1 | 0;
-                                        while (true) {
-                                            if ($l3 < $j4)
-                                                break b;
-                                            $d12 = ($l3 + 0.5 - $p_151541_8_) / $d7;
-                                            if ($d12 > (-0.7) && $d11 + $d12 * $d12 + $d8 < 1.0) {
-                                                if (nmwg_MapGenCaves_isTopBlock($this, $p_151541_5_, $k3, $i4, $l3, $j3, $p_151541_3_, $p_151541_4_))
-                                                    $flag1 = 1;
-                                                nmwg_MapGenCaves_digBlock($this, $p_151541_5_, $k3, $i4, $l3, $j3, $p_151541_3_, $p_151541_4_, $flag1);
+                        if (!$flag3) {
+                            while ($i4 < $l1) {
+                                $d13 = (($i4 + var$14 | 0) + 0.5 - $p_151541_6_) / $d6;
+                                $d11 = $d13 * $d13;
+                                $j3 = $k4;
+                                while ($j3 < $j2) {
+                                    b: {
+                                        $d14 = (($j3 + var$16 | 0) + 0.5 - $p_151541_10_) / $d6;
+                                        $k3 = ((($i4 * 16 | 0) + $j3 | 0) * 256 | 0) + $i2 | 0;
+                                        $flag1 = 0;
+                                        $d8 = $d14 * $d14;
+                                        if ($d11 + $d8 < 1.0) {
+                                            $l3 = $i2 - 1 | 0;
+                                            while (true) {
+                                                if ($l3 < $j4)
+                                                    break b;
+                                                $d12 = ($l3 + 0.5 - $p_151541_8_) / $d7;
+                                                if ($d12 > (-0.7) && $d11 + $d12 * $d12 + $d8 < 1.0) {
+                                                    if (nmwg_MapGenCaves_isTopBlock($this, $p_151541_5_, $k3, $i4, $l3, $j3, $p_151541_3_, $p_151541_4_))
+                                                        $flag1 = 1;
+                                                    nmwg_MapGenCaves_digBlock($this, $p_151541_5_, $k3, $i4, $l3, $j3, $p_151541_3_, $p_151541_4_, $flag1);
+                                                }
+                                                $k3 = $k3 + (-1) | 0;
+                                                $l3 = $l3 + (-1) | 0;
                                             }
-                                            $k3 = $k3 + (-1) | 0;
-                                            $l3 = $l3 + (-1) | 0;
                                         }
                                     }
+                                    $j3 = $j3 + 1 | 0;
                                 }
-                                $j3 = $j3 + 1 | 0;
+                                $i4 = $i4 + 1 | 0;
                             }
-                            $i4 = $i4 + 1 | 0;
+                            if ($flag2)
+                                break a;
                         }
-                        if ($flag2)
-                            break a;
                     }
                 }
             }
@@ -8533,7 +8730,7 @@ ru_PerlinNoise_initPerlin1 = $this => {
 };
 function ru_PoissonPointNoise() {
     let a = this; jl_Object.call(a);
-    a.$seed4 = Long_ZERO;
+    a.$seed3 = Long_ZERO;
     a.$minimumDistance = 0.0;
     a.$minimumDistanceSquared = 0.0;
     a.$cellSize = 0.0;
@@ -8550,7 +8747,7 @@ let ru_PoissonPointNoise__init_0 = ($this, $seed, $minimumDistance, $rounds) => 
     ju_LinkedHashMap__init_(var$4, 129, 1.0, 0);
     $this.$regions1 = var$4;
     if ($minimumDistance > 0.0 && $rounds >= 1) {
-        $this.$seed4 = $seed;
+        $this.$seed3 = $seed;
         $this.$minimumDistance = $minimumDistance;
         $this.$minimumDistanceSquared = $minimumDistance * $minimumDistance;
         var$5 = $minimumDistance / 1.4142135623730951;
@@ -8625,7 +8822,7 @@ ru_PoissonPointNoise_region = ($this, $queryCellX, $queryCellZ) => {
             while ($offsetZ <= $ring) {
                 $offsetX = var$11;
                 while ($offsetX <= $ring) {
-                    if (!($ring && jl_Math_abs1($offsetX) != $ring && jl_Math_abs1($offsetZ) != $ring)) {
+                    if (!($ring && jl_Math_abs0($offsetX) != $ring && jl_Math_abs0($offsetZ) != $ring)) {
                         $cellX = $queryCellX + $offsetX | 0;
                         $cellZ = $queryCellZ + $offsetZ | 0;
                         $round = 0;
@@ -8638,8 +8835,8 @@ ru_PoissonPointNoise_region = ($this, $queryCellX, $queryCellZ) => {
                                 var$19 = var$18 + $unsearchedDistance;
                                 var$20 = var$10 * $unsearchedDistance;
                                 var$21 = var$20 + $unsearchedDistance;
-                                var$18 = jl_Math_max1(jl_Math_abs0($candidate.$x - var$18), jl_Math_abs0($candidate.$x - var$19));
-                                $unsearchedDistance = jl_Math_max1(jl_Math_abs0($candidate.$z - var$20), jl_Math_abs0($candidate.$z - var$21));
+                                var$18 = jl_Math_max1(jl_Math_abs1($candidate.$x - var$18), jl_Math_abs1($candidate.$x - var$19));
+                                $unsearchedDistance = jl_Math_max1(jl_Math_abs1($candidate.$z - var$20), jl_Math_abs1($candidate.$z - var$21));
                                 $upperBoundSquared = jl_Math_min1($upperBoundSquared, var$18 * var$18 + $unsearchedDistance * $unsearchedDistance);
                             }
                             $round = $round + 1 | 0;
@@ -8768,7 +8965,7 @@ ru_PoissonPointNoise_candidate = ($this, $cellX, $cellZ, $round) => {
 },
 ru_PoissonPointNoise_hash = ($this, $cellX, $cellZ, $salt) => {
     let $value;
-    $value = Long_xor(Long_xor(Long_xor($this.$seed4, Long_mul(Long_fromInt($cellX), (341873128712n))), Long_mul(Long_fromInt($cellZ), (132897987541n))), Long_mul(Long_fromInt($salt), Long_fromInt(42317861)));
+    $value = Long_xor(Long_xor(Long_xor($this.$seed3, Long_mul(Long_fromInt($cellX), (341873128712n))), Long_mul(Long_fromInt($cellZ), (132897987541n))), Long_mul(Long_fromInt($salt), Long_fromInt(42317861)));
     $value = Long_mul(Long_xor($value, Long_shru($value, 33)), (-49064778989728563n));
     $value = Long_mul(Long_xor($value, Long_shru($value, 33)), (-4265267296055464877n));
     return Long_xor($value, Long_shru($value, 33));
@@ -9157,12 +9354,8 @@ jl_Byte__clinit_ = () => {
         var$3 = var$3 + 1 | 0;
     }
     jl_Byte_byteCache = var$1;
-};
-function otji_JSWrapper() {
-    jl_Object.call(this);
-    this.$js = null;
-}
-let jl_IllegalArgumentException = $rt_classWithoutFields(jl_RuntimeException),
+},
+jl_IllegalArgumentException = $rt_classWithoutFields(jl_RuntimeException),
 jl_IllegalArgumentException__init_0 = ($this, $message) => {
     jl_RuntimeException__init_($this, $message);
 },
@@ -9172,7 +9365,142 @@ jl_IllegalArgumentException__init_ = var_0 => {
     return var_1;
 },
 otj_JSObject = $rt_classWithoutFields(0),
-otjc_JSNumber = $rt_classWithoutFields(),
+otjc_JSNumber = $rt_classWithoutFields();
+function aw_Rwg2Exports$DungeonPoint() {
+    let a = this; jl_Object.call(a);
+    a.$cx = 0;
+    a.$cz = 0;
+    a.$reach = null;
+    a.$landmarks = null;
+    a.$blocks = null;
+    a.$metadata = null;
+}
+let aw_Rwg2Exports$DungeonPoint_materialOrUnknown$js_body$_1 = var$1 => {
+    return var$1 < 0 ? undefined : var$1;
+},
+aw_Rwg2Exports$DungeonPoint_sample$exported$0 = (var$1, var$2, var$3, var$4) => {
+    let var$5, var$6, var$7, var$8, var$9, var$10;
+    var$5 = var$2;
+    var$6 = var$3;
+    var$7 = var$4;
+    var$1 = var$1;
+    var$8 = ((var$5 & 15) * 16 | 0) + (var$7 & 15) | 0;
+    if (!(var$1.$reach.$bits.data[(var$8 * 8 | 0) + (var$6 >> 5) | 0] & 1 << (var$6 & 31)) ? 0 : 1)
+        var$5 = (-1);
+    else {
+        var$9 = var$1.$landmarks.data;
+        if (var$9[var$8] < 0)
+            var$9[var$8] = (Long_eq(rw_ChunkManagerRealistic_getVolcanoCoordinates(aw_Rwg2Exports_access$300(), var$5, var$7), (-9223372036854775808n)) && Long_eq(rw_ChunkManagerRealistic_getLavaCaveCoordinates(aw_Rwg2Exports_access$300(), var$5, var$7), (-9223372036854775808n)) ? 0 : 1) << 24 >> 24;
+        if (var$1.$landmarks.data[var$8])
+            var$5 = (-1);
+        else {
+            if (var$1.$blocks === null) {
+                var$7 = var$1.$cx;
+                var$10 = var$1.$cz;
+                aw_Rwg2Exports_$callClinit();
+                aw_Rwg2Exports_replay(var$7, var$10, 1);
+                var$1.$blocks = (aw_Rwg2Exports_access$100()).$chunkBlocks.$clone0();
+                var$1.$metadata = (aw_Rwg2Exports_access$100()).$chunkMetadata.$clone0();
+            }
+            var$1 = var$1.$blocks.data[(var$8 * 256 | 0) + var$6 | 0];
+            aw_Rwg2Exports_$callClinit();
+            var$5 = aw_Rwg2Exports_dungeonMaterial(var$1);
+        }
+    }
+    return aw_Rwg2Exports$DungeonPoint_materialOrUnknown$js_body$_1(var$5);
+},
+aw_Rwg2Exports$DungeonPoint_complete$exported$1 = var$1 => {
+    let var$2, var$3, var$4, var$5, $$je;
+    var$1 = var$1;
+    if (var$1.$blocks === null)
+        var$2 = aw_Rwg2Exports_mask(var$1.$cx, var$1.$cz);
+    else {
+        var$3 = (aw_Rwg2Exports_access$100()).$chunkBlocks;
+        var$4 = (aw_Rwg2Exports_access$100()).$chunkMetadata;
+        (aw_Rwg2Exports_access$100()).$chunkBlocks = var$1.$blocks;
+        (aw_Rwg2Exports_access$100()).$chunkMetadata = var$1.$metadata;
+        a: {
+            try {
+                aw_Rwg2Exports_access$600(var$1.$cx, var$1.$cz);
+                var$2 = aw_Rwg2Exports_access$700();
+                break a;
+            } catch ($$e) {
+                $$je = $rt_wrapException($$e);
+                var$5 = $$je;
+
+            }
+            (aw_Rwg2Exports_access$100()).$chunkBlocks = var$3;
+            (aw_Rwg2Exports_access$100()).$chunkMetadata = var$4;
+            var$1.$blocks = null;
+            var$1.$metadata = null;
+            $rt_throw(var$5);
+        }
+        (aw_Rwg2Exports_access$100()).$chunkBlocks = var$3;
+        (aw_Rwg2Exports_access$100()).$chunkMetadata = var$4;
+        var$1.$blocks = null;
+        var$1.$metadata = null;
+    }
+    return otji_JS_wrap0(var$2);
+};
+function rbro_RealisticBiomeOcean() {
+    let a = this; rbr_RealisticBiomeBase.call(a);
+    a.$shallow = 0;
+    a.$decorateBaseBiome = 0;
+    a.$variantName = null;
+}
+let rbro_RealisticBiomeOcean__init_0 = ($this, $biome, $shallow, $decorateBaseBiome, $variantName) => {
+    rbr_RealisticBiomeBase__init_0($this, 0, $biome);
+    $this.$shallow = $shallow;
+    $this.$decorateBaseBiome = $decorateBaseBiome;
+    $this.$variantName = $variantName;
+},
+rbro_RealisticBiomeOcean__init_ = (var_0, var_1, var_2, var_3) => {
+    let var_4 = new rbro_RealisticBiomeOcean();
+    rbro_RealisticBiomeOcean__init_0(var_4, var_0, var_1, var_2, var_3);
+    return var_4;
+},
+rbro_RealisticBiomeOcean_rNoise = ($this, $perlin, $cell, $x, $y, $ocean, $border, $river) => {
+    let $height, var$9;
+    $height = !$this.$shallow ? 34.0 : 52.0;
+    $border = $x;
+    var$9 = Math.fround(Math.fround($border) / 220.0);
+    $river = $y;
+    $ocean = Math.fround(Math.fround($river) / 220.0);
+    $cell = $perlin;
+    return Math.fround(Math.fround($height + Math.fround(ru_PerlinNoise_noise2($cell, var$9, $ocean) * 4.0)) + Math.fround(ru_PerlinNoise_noise2($cell, Math.fround(Math.fround($border) / 55.0), Math.fround(Math.fround($river) / 55.0)) * 1.5));
+},
+rbro_RealisticBiomeOcean_rNoise0 = ($this, $perlin, $cell, $x, $y, $ocean, $border, $river, $continent) => {
+    return rbro_RealisticBiomeOcean_rNoise($this, $perlin, $cell, $x, $y, $ocean, $border, $river);
+},
+rbro_RealisticBiomeOcean_rReplace = ($this, $blocks, $metadata, $i, $j, $x, $y, $depth, $world, $rand, $perlin, $cell, $noise, $river, $base) => {
+    let $surface, $column, $level, $block;
+    if (!$this.$shallow) {
+        nmi_Blocks_$callClinit();
+        $surface = nmi_Blocks_gravel;
+    } else {
+        nmi_Blocks_$callClinit();
+        $surface = nmi_Blocks_sand;
+    }
+    $column = (($y * 16 | 0) + $x | 0) * 256 | 0;
+    $level = 255;
+    while ($level >= 0) {
+        $base = $blocks.data;
+        $j = $column + $level | 0;
+        $block = $base[$j];
+        nmi_Blocks_$callClinit();
+        if (!($block !== nmi_Blocks_air && $block !== nmi_Blocks_water))
+            $depth = (-1);
+        else if ($block === nmi_Blocks_stone) {
+            $depth = $depth + 1 | 0;
+            if ($depth < 6) {
+                $noise = $metadata.data;
+                $base[$j] = $surface;
+                $noise[$j] = 0;
+            }
+        }
+        $level = $level + (-1) | 0;
+    }
+},
 ju_Collections = $rt_classWithoutFields(),
 ju_Collections_EMPTY_SET = null,
 ju_Collections_EMPTY_MAP = null,
@@ -10998,7 +11326,146 @@ function ru_PoissonPointNoise$1() {
 let ru_PoissonPointNoise$1_removeEldestEntry = ($this, $eldest) => {
     return $this.$elementCount <= 128 ? 0 : 1;
 },
-jl_CloneNotSupportedException = $rt_classWithoutFields(jl_Exception);
+jl_CloneNotSupportedException = $rt_classWithoutFields(jl_Exception),
+jl_NumberFormatException = $rt_classWithoutFields(jl_IllegalArgumentException),
+jl_IndexOutOfBoundsException = $rt_classWithoutFields(jl_RuntimeException);
+function aw_MapBlendPlan() {
+    let a = this; jl_Object.call(a);
+    a.$huge0 = null;
+    a.$small1 = null;
+}
+let aw_MapBlendPlan_PLANS = null,
+aw_MapBlendPlan_$callClinit = () => {
+    aw_MapBlendPlan_$callClinit = $rt_eraseClinit(aw_MapBlendPlan);
+    aw_MapBlendPlan__clinit_();
+},
+aw_MapBlendPlan_get = ($stride, $x, $z) => {
+    aw_MapBlendPlan_$callClinit();
+    return aw_MapBlendPlan_PLANS.data[$stride].data[$rt_imul($x, $stride) + $z | 0];
+},
+aw_MapBlendPlan_huge = ($this, $x, $z) => {
+    let $i, var$4, var$5;
+    $i = ($x * 9 | 0) + $z | 0;
+    var$4 = $this.$huge0.data;
+    if (var$4[$i])
+        return;
+    var$4[$i] = 1;
+    if ($x & 1) {
+        var$5 = $x - 1 | 0;
+        $i = $z - 1 | 0;
+        aw_MapBlendPlan_huge($this, var$5, $i);
+        $x = $x + 1 | 0;
+        aw_MapBlendPlan_huge($this, $x, $i);
+        $z = $z + 1 | 0;
+        aw_MapBlendPlan_huge($this, var$5, $z);
+        aw_MapBlendPlan_huge($this, $x, $z);
+    }
+},
+aw_MapBlendPlan_small = ($this, $x, $z) => {
+    let $i, var$4, $b, $a;
+    $i = ($x * 25 | 0) + $z | 0;
+    var$4 = $this.$small1.data;
+    if (var$4[$i])
+        return;
+    var$4[$i] = 1;
+    $b = $x % 4 | 0;
+    if (!$b && !($z % 4 | 0)) {
+        $a = $x / 4 | 0;
+        $b = $z / 4 | 0;
+        if (($a & 1) == ($b & 1))
+            aw_MapBlendPlan_huge($this, $a + 1 | 0, $b + 1 | 0);
+        else {
+            $x = $b + 1 | 0;
+            aw_MapBlendPlan_huge($this, $a, $x);
+            $z = $a + 1 | 0;
+            aw_MapBlendPlan_huge($this, $z, $b);
+            aw_MapBlendPlan_huge($this, $z, $b + 2 | 0);
+            aw_MapBlendPlan_huge($this, $a + 2 | 0, $x);
+        }
+    } else {
+        $a = $x & 1;
+        if (!$a && !($z & 1)) {
+            if ($b == 2 && ($z % 4 | 0) == 2) {
+                $a = $x - 2 | 0;
+                $b = $z - 2 | 0;
+                aw_MapBlendPlan_small($this, $a, $b);
+                $x = $x + 2 | 0;
+                aw_MapBlendPlan_small($this, $x, $b);
+                $z = $z + 2 | 0;
+                aw_MapBlendPlan_small($this, $a, $z);
+                aw_MapBlendPlan_small($this, $x, $z);
+            } else {
+                aw_MapBlendPlan_small($this, $x - 2 | 0, $z);
+                aw_MapBlendPlan_small($this, $x, $z - 2 | 0);
+                aw_MapBlendPlan_small($this, $x, $z + 2 | 0);
+                aw_MapBlendPlan_small($this, $x + 2 | 0, $z);
+            }
+        } else if ($a && $z & 1) {
+            $a = $x - 1 | 0;
+            $b = $z - 1 | 0;
+            aw_MapBlendPlan_small($this, $a, $b);
+            $x = $x + 1 | 0;
+            aw_MapBlendPlan_small($this, $x, $b);
+            $z = $z + 1 | 0;
+            aw_MapBlendPlan_small($this, $a, $z);
+            aw_MapBlendPlan_small($this, $x, $z);
+        } else {
+            aw_MapBlendPlan_small($this, $x - 1 | 0, $z);
+            aw_MapBlendPlan_small($this, $x, $z - 1 | 0);
+            aw_MapBlendPlan_small($this, $x, $z + 1 | 0);
+            aw_MapBlendPlan_small($this, $x + 1 | 0, $z);
+        }
+    }
+},
+aw_MapBlendPlan__clinit_ = () => {
+    let $stride, $x, $z, var$4, var$5, var$6, var$7, var$8;
+    aw_MapBlendPlan_PLANS = $rt_createArray($rt_arraycls(aw_MapBlendPlan), 17);
+    $stride = 1;
+    while ($stride <= 16) {
+        aw_MapBlendPlan_PLANS.data[$stride] = $rt_createArray(aw_MapBlendPlan, $rt_imul($stride, $stride));
+        $x = 0;
+        while ($x < $stride) {
+            $z = 0;
+            while ($z < $stride) {
+                var$4 = aw_MapBlendPlan_PLANS.data[$stride];
+                var$5 = $rt_imul($x, $stride) + $z | 0;
+                var$6 = new aw_MapBlendPlan;
+                aw_MapBlendPlan_$callClinit();
+                var$6.$huge0 = $rt_createBooleanArray(81);
+                var$6.$small1 = $rt_createBooleanArray(625);
+                aw_MapBlendPlan_huge(var$6, 4, 4);
+                var$7 = $x;
+                while (var$7 < 16) {
+                    var$8 = $z;
+                    while (var$8 < 16) {
+                        aw_MapBlendPlan_small(var$6, var$7 + 4 | 0, var$8 + 4 | 0);
+                        var$8 = var$8 + $stride | 0;
+                    }
+                    var$7 = var$7 + $stride | 0;
+                }
+                var$4.data[var$5] = var$6;
+                $z = $z + 1 | 0;
+            }
+            $x = $x + 1 | 0;
+        }
+        $stride = $stride * 2 | 0;
+    }
+};
+function ju_HashSet() {
+    ju_AbstractSet.call(this);
+    this.$backingMap = null;
+}
+let ju_HashSet__init_0 = $this => {
+    $this.$backingMap = ju_HashMap__init_();
+},
+ju_HashSet__init_ = () => {
+    let var_0 = new ju_HashSet();
+    ju_HashSet__init_0(var_0);
+    return var_0;
+},
+ju_HashSet_add = ($this, $object) => {
+    return ju_HashMap_put($this.$backingMap, $object, $this) !== null ? 0 : 1;
+};
 function rbro_RealisticBiomeIslandVolcano() {
     rbr_RealisticBiomeBase.call(this);
     this.$surface34 = null;
@@ -11186,363 +11653,6 @@ rbro_RealisticBiomeIslandVolcano_generateMagmaChamber = ($this, $blocks, $metada
         }
         $localX = $localX + 1 | 0;
     }
-},
-rm_LavaCaveLandmark = $rt_classWithoutFields(),
-rm_LavaCaveLandmark_surfaceHeight = ($perlin, $localX, $localZ, $underlyingHeight) => {
-    let $x, $z, $distance, $cone, $vent, $subtleRim;
-    $x = rm_LavaCaveLandmark_warpedX($perlin, $localX, $localZ);
-    $z = rm_LavaCaveLandmark_warpedZ($perlin, $localX, $localZ);
-    $distance = Math.fround(jl_Math_sqrt(Math.fround(Math.fround($x * $x) + Math.fround($z * $z))));
-    if (!($distance >= 65.0) && !($underlyingHeight < 63.0)) {
-        $cone = Math.fround(rm_LavaCaveLandmark_smoothstep(Math.fround(1.0 - Math.fround($distance / 65.0))) * 20.0);
-        $vent = rm_LavaCaveLandmark_smoothstep(Math.fround(1.0 - Math.fround($distance / 18.0)));
-        $subtleRim = Math.fround(jl_Math_max(0.0, Math.fround(1.0 - Math.fround(jl_Math_abs(Math.fround($distance - 16.0)) / 5.0))) * 2.5);
-        return Math.fround(Math.fround($underlyingHeight + Math.fround($cone * Math.fround(1.0 - $vent))) + $subtleRim);
-    }
-    return $underlyingHeight;
-},
-rm_LavaCaveLandmark_isMarkerBiome = ($perlin, $localX, $localZ) => {
-    let var$4;
-    var$4 = rm_LavaCaveLandmark_warpedX($perlin, $localX, $localZ);
-    $localX = rm_LavaCaveLandmark_warpedZ($perlin, $localX, $localZ);
-    return !(Math.fround(Math.fround(var$4 * var$4) + Math.fround($localX * $localX)) < 625.0) ? 0 : 1;
-},
-rm_LavaCaveLandmark_carveColumn = ($blocks, $metadata, $localX, $localZ, $worldX, $worldZ, $landmarkX, $landmarkZ, $perlin, $cell, $cellSamples) => {
-    let $x, $z, $distance, $main, var$16, $column, $surface, $vertical, $funnelRadius, var$21, $networkWarpX, $networkWarpZ, $edgeDistance, $tunnelRadius, $tunnel, $tunnelCenter, $horizontal, $channelProfile, $tunnelHalfHeight, $tunnelFloor, $tunnelCeiling, $roughness, $ceiling, $localLavaLevel, $radial, $dome, $floor, $stalactite, $channelBlend, $y, $top, $index, $ceilingGlow, $glowstonePatch, $drip, $isolatedLavaSource, $height;
-    $x = rm_LavaCaveLandmark_warpedX($perlin, $landmarkX, $landmarkZ);
-    $z = rm_LavaCaveLandmark_warpedZ($perlin, $landmarkX, $landmarkZ);
-    $distance = Math.fround(jl_Math_sqrt(Math.fround(Math.fround($x * $x) + Math.fround($z * $z))));
-    $main = !($distance < 88.0) ? 0 : 1;
-    var$16 = $cellSamples.data;
-    $column = (($localX * 16 | 0) + $localZ | 0) * 256 | 0;
-    $surface = rm_LavaCaveLandmark_findSurface($blocks, $column);
-    $vertical = $worldX;
-    $landmarkX = Math.fround(Math.fround(Math.fround($vertical) + 1700.0) / 130.0);
-    $funnelRadius = $worldZ;
-    $landmarkZ = Math.fround(Math.fround(Math.fround($funnelRadius) - 900.0) / 130.0);
-    var$21 = $perlin;
-    $networkWarpX = Math.fround($x + Math.fround(ru_PerlinNoise_noise2(var$21, $landmarkX, $landmarkZ) * 24.0));
-    $networkWarpZ = Math.fround($z + Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround(Math.fround($vertical) - 2300.0) / 130.0), Math.fround(Math.fround(Math.fround($funnelRadius) + 1100.0) / 130.0)) * 24.0));
-    ru_CellNoise_sampleTwo2D($cell, Math.fround($networkWarpX / 108.0), Math.fround($networkWarpZ / 108.0), 1.0, $cellSamples);
-    $edgeDistance = Math.fround(Math.fround(var$16[2] - var$16[0]) * 108.0);
-    $tunnelRadius = Math.fround(4.0 + Math.fround(rm_LavaCaveLandmark_smoothstep(Math.fround(1.0 - Math.fround($distance / 320.0))) * 19.0));
-    $tunnel = $distance < 320.0 && $edgeDistance < $tunnelRadius ? 1 : 0;
-    if (!$main && !$tunnel)
-        return;
-    $tunnelCenter = Math.fround(Math.fround(29.0 + Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround($vertical) / 105.0), Math.fround(Math.fround($funnelRadius) / 105.0)) * 2.200000047683716)) + Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround($vertical) / 41.0), Math.fround(Math.fround($funnelRadius) / 41.0)) * 1.100000023841858));
-    $horizontal = Math.fround($edgeDistance / $tunnelRadius);
-    $channelProfile = $horizontal * $horizontal;
-    $tunnelHalfHeight = Math.fround($tunnelRadius * Math.fround(jl_Math_sqrt(jl_Math_max(0.0, Math.fround(1.0 - Math.fround($channelProfile))))));
-    $tunnelFloor = jl_Math_min0(Math.fround($tunnelCenter - $tunnelHalfHeight), 23.0);
-    $tunnelCeiling = jl_Math_max(Math.fround($tunnelCenter + $tunnelHalfHeight), 29.0);
-    $roughness = Math.fround(Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround($vertical) / 13.0), Math.fround(Math.fround($funnelRadius) / 13.0)) * 2.200000047683716) + Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround($vertical) / 37.0), Math.fround(Math.fround($funnelRadius) / 37.0)) * 2.799999952316284));
-    if (!$main) {
-        $ceiling = Math.fround($tunnelCeiling + Math.fround($roughness * 0.25));
-        $localLavaLevel = 25;
-    } else {
-        $radial = jl_Math_min0(1.0, Math.fround($distance / 88.0));
-        $dome = Math.fround(1.0 - rm_LavaCaveLandmark_smootherstep($radial));
-        $floor = Math.fround(Math.fround(11.0 + Math.fround(rm_LavaCaveLandmark_smootherstep($radial) * 21.0)) + Math.fround($roughness * 0.30000001192092896));
-        $stalactite = Math.fround(Math.fround(jl_Math_pow(jl_Math_max(0.0, Math.fround(Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround(Math.fround($vertical) + 947.0) / 8.0), Math.fround(Math.fround(Math.fround($funnelRadius) - 613.0) / 8.0)) + Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround($vertical) / 21.0), Math.fround(Math.fround($funnelRadius) / 21.0)) * 0.3499999940395355)) - 0.47999998927116394)), 2.0)) * 16.0);
-        $landmarkZ = Math.fround(Math.fround(45.0 + Math.fround($dome * 29.0)) + $roughness);
-        $landmarkX = $surface;
-        $ceiling = Math.fround(jl_Math_min0($landmarkZ, Math.fround(Math.fround($landmarkX) - 8.0)) - $stalactite);
-        $localLavaLevel = 25;
-        if (!$tunnel)
-            $tunnelFloor = $floor;
-        else {
-            $channelBlend = rm_LavaCaveLandmark_smootherstep(Math.fround(jl_Math_sqrt(jl_Math_max(0.0, Math.fround(1.0 - Math.fround($channelProfile))))));
-            $tunnelFloor = Math.fround($floor + Math.fround(Math.fround(jl_Math_min0($floor, $tunnelFloor) - $floor) * $channelBlend));
-            $ceiling = Math.fround($ceiling + Math.fround(Math.fround(jl_Math_max($ceiling, jl_Math_min0(Math.fround($tunnelCeiling + Math.fround($roughness * 0.25)), Math.fround(Math.fround($landmarkX) - 8.0))) - $ceiling) * $channelBlend));
-        }
-    }
-    $y = jl_Math_max0(5, jl_Math_ceil($tunnelFloor) | 0);
-    $top = jl_Math_min(jl_Math_min(250, jl_Math_floor($ceiling) | 0), $surface - 2 | 0);
-    if ($top < $y)
-        return;
-    while ($y <= $top) {
-        $index = $column + $y | 0;
-        if ($main && rm_LavaCaveLandmark_isBoulder($x, $z, $y)) {
-            $cellSamples = $blocks.data;
-            nmi_Blocks_$callClinit();
-            $cellSamples[$index] = nmi_Blocks_obsidian;
-        } else {
-            if ($y > $localLavaLevel) {
-                nmi_Blocks_$callClinit();
-                $perlin = nmi_Blocks_air;
-            } else {
-                nmi_Blocks_$callClinit();
-                $perlin = nmi_Blocks_lava;
-            }
-            $blocks.data[$index] = $perlin;
-        }
-        $metadata.data[$index] = 0;
-        $y = $y + 1 | 0;
-    }
-    $blocks = $blocks.data;
-    $localZ = $column + $top | 0;
-    $localX = $localZ + 1 | 0;
-    if ($blocks[$localX] instanceof nmb_BlockFalling) {
-        $cellSamples = $metadata.data;
-        nmi_Blocks_$callClinit();
-        $blocks[$localZ] = nmi_Blocks_stone;
-        $cellSamples[$localZ] = 0;
-    }
-    $ceilingGlow = Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround(Math.fround($vertical) - 823.0) / 9.0), Math.fround(Math.fround(Math.fround($funnelRadius) + 521.0) / 9.0)) + Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround(Math.fround($vertical) + 191.0) / 24.0), Math.fround(Math.fround(Math.fround($funnelRadius) - 337.0) / 24.0)) * 0.44999998807907104));
-    $glowstonePatch = $main && $distance < 80.0 && $ceilingGlow > 0.6800000071525574 ? 1 : 0;
-    if ($glowstonePatch && ($top + 1 | 0) < $surface) {
-        $cellSamples = $metadata.data;
-        nmi_Blocks_$callClinit();
-        $blocks[$localX] = nmi_Blocks_glowstone;
-        $cellSamples[$localX] = 0;
-    }
-    $drip = ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround(Math.fround($vertical) + 411.0) / 4.0), Math.fround(Math.fround(Math.fround($funnelRadius) - 733.0) / 4.0));
-    $isolatedLavaSource = !($worldX & 1) && !($worldZ & 1) && !jl_Math_floorMod(rm_LavaCaveLandmark_coordinateHash($worldX, $worldZ), 10) && $drip > 0.18000000715255737 ? 1 : 0;
-    if (!$glowstonePatch && $isolatedLavaSource && ($top + 2 | 0) < $surface) {
-        $cellSamples = $metadata.data;
-        nmi_Blocks_$callClinit();
-        $blocks[$localX] = nmi_Blocks_lava;
-        $cellSamples[$localX] = 0;
-    }
-    a: {
-        if ($distance < 28.0 && $surface >= 63 && $surface > $top) {
-            $height = jl_Math_max0(1, $surface - $top | 0);
-            $y = $top + 1 | 0;
-            $radial = $height;
-            while (true) {
-                if ($y > $surface)
-                    break a;
-                $vertical = Math.fround(Math.fround($y - $top | 0) / Math.fround($radial));
-                if ($distance < ($vertical < 0.5799999833106995 ? Math.fround(28.0 + Math.fround((-20.0) * rm_LavaCaveLandmark_smootherstep(Math.fround($vertical / 0.5799999833106995)))) : Math.fround(8.0 + Math.fround(6.0 * rm_LavaCaveLandmark_smootherstep(Math.fround(Math.fround($vertical - 0.5799999833106995) / 0.41999998688697815)))))) {
-                    $cellSamples = $metadata.data;
-                    $localX = $column + $y | 0;
-                    nmi_Blocks_$callClinit();
-                    $blocks[$localX] = nmi_Blocks_air;
-                    $cellSamples[$localX] = 0;
-                }
-                $y = $y + 1 | 0;
-            }
-        }
-    }
-},
-rm_LavaCaveLandmark_coordinateHash = ($x, $z) => {
-    let $hash;
-    $hash = $rt_imul($x, 522133279) ^ $rt_imul($z, 73244475);
-    $x = $rt_imul($hash ^ ($hash >>> 16 | 0), 73244475);
-    return $x ^ ($x >>> 16 | 0);
-},
-rm_LavaCaveLandmark_findSurface = ($blocks, $column) => {
-    let $surface, var$4, var$5, var$6;
-    $surface = 255;
-    while ($surface > 1) {
-        var$4 = $blocks.data;
-        var$5 = $column + $surface | 0;
-        var$6 = var$4[var$5];
-        nmi_Blocks_$callClinit();
-        if (var$6 !== nmi_Blocks_air && var$4[var$5] !== null)
-            break;
-        $surface = $surface + (-1) | 0;
-    }
-    return $surface;
-},
-rm_LavaCaveLandmark_isBoulder = ($x, $z, $y) => {
-    let var$4, var$5, var$6;
-    var$4 = Math.fround($x + 19.0);
-    var$5 = Math.fround($z - 7.0);
-    var$6 = $y;
-    return !rm_LavaCaveLandmark_ellipsoid(var$4, var$5, Math.fround(Math.fround(var$6) - 26.0), 7.0, 6.0) && !rm_LavaCaveLandmark_ellipsoid(Math.fround($x - 14.0), Math.fround($z + 18.0), Math.fround(Math.fround(var$6) - 25.0), 6.0, 5.0) && !rm_LavaCaveLandmark_ellipsoid(Math.fround($x - 27.0), Math.fround($z - 11.0), Math.fround(Math.fround(var$6) - 24.0), 5.0, 6.0) && !rm_LavaCaveLandmark_ellipsoid(Math.fround($x + 5.0), Math.fround($z + 25.0), Math.fround(Math.fround(var$6) - 25.0), 4.5, 5.0) ? 0 : 1;
-},
-rm_LavaCaveLandmark_ellipsoid = ($x, $z, $y, $radius, $height) => {
-    return !(Math.fround(Math.fround(Math.fround(Math.fround($x * $x) + Math.fround($z * $z)) / Math.fround($radius * $radius)) + Math.fround(Math.fround($y * $y) / Math.fround($height * $height))) <= 1.0) ? 0 : 1;
-},
-rm_LavaCaveLandmark_warpedX = ($perlin, $x, $z) => {
-    let $anchor, var$5, var$6, var$7;
-    $anchor = rm_LavaCaveLandmark_smoothstep(Math.fround(Math.fround(jl_Math_sqrt(Math.fround(Math.fround($x * $x) + Math.fround($z * $z)))) / 48.0));
-    var$5 = Math.fround(Math.fround($x + 1300.0) / 175.0);
-    var$6 = Math.fround(Math.fround($z - 700.0) / 175.0);
-    var$7 = $perlin;
-    return Math.fround($x + Math.fround(Math.fround(Math.fround(ru_PerlinNoise_noise2(var$7, var$5, var$6) * 34.0) + Math.fround(ru_PerlinNoise_noise2(var$7, Math.fround(Math.fround($x - 170.0) / 58.0), Math.fround(Math.fround($z + 290.0) / 58.0)) * 14.0)) * $anchor));
-},
-rm_LavaCaveLandmark_warpedZ = ($perlin, $x, $z) => {
-    let $anchor, var$5, var$6, var$7;
-    $anchor = rm_LavaCaveLandmark_smoothstep(Math.fround(Math.fround(jl_Math_sqrt(Math.fround(Math.fround($x * $x) + Math.fround($z * $z)))) / 48.0));
-    var$5 = Math.fround(Math.fround($x - 2100.0) / 175.0);
-    var$6 = Math.fround(Math.fround($z + 1900.0) / 175.0);
-    var$7 = $perlin;
-    return Math.fround($z + Math.fround(Math.fround(Math.fround(ru_PerlinNoise_noise2(var$7, var$5, var$6) * 34.0) + Math.fround(ru_PerlinNoise_noise2(var$7, Math.fround(Math.fround($x + 370.0) / 58.0), Math.fround(Math.fround($z - 510.0) / 58.0)) * 14.0)) * $anchor));
-},
-rm_LavaCaveLandmark_smoothstep = $value => {
-    $value = jl_Math_max(0.0, jl_Math_min0(1.0, $value));
-    return Math.fround(Math.fround($value * $value) * Math.fround(3.0 - Math.fround(2.0 * $value)));
-},
-rm_LavaCaveLandmark_smootherstep = $value => {
-    let var$2;
-    var$2 = jl_Math_max(0.0, jl_Math_min0(1.0, $value));
-    return Math.fround(Math.fround(Math.fround(var$2 * var$2) * var$2) * Math.fround(Math.fround(var$2 * Math.fround(Math.fround(var$2 * 6.0) - 15.0)) + 10.0));
-},
-nmbm_Material = $rt_classWithoutFields(),
-nmbm_Material_water = null,
-nmbm_Material_lava = null,
-nmbm_Material_air = null,
-nmbm_Material_rock = null,
-nmbm_Material_snowLayer = null,
-nmbm_Material_$callClinit = () => {
-    nmbm_Material_$callClinit = $rt_eraseClinit(nmbm_Material);
-    nmbm_Material__clinit_();
-},
-nmbm_Material__init_0 = $this => {
-    nmbm_Material_$callClinit();
-},
-nmbm_Material__init_ = () => {
-    let var_0 = new nmbm_Material();
-    nmbm_Material__init_0(var_0);
-    return var_0;
-},
-nmbm_Material__clinit_ = () => {
-    nmbm_Material_water = nmbm_Material__init_();
-    nmbm_Material_lava = nmbm_Material__init_();
-    nmbm_Material_air = nmbm_Material__init_();
-    nmbm_Material_rock = nmbm_Material__init_();
-    nmbm_Material_snowLayer = nmbm_Material__init_();
-},
-jl_NumberFormatException = $rt_classWithoutFields(jl_IllegalArgumentException),
-jl_IndexOutOfBoundsException = $rt_classWithoutFields(jl_RuntimeException);
-function aw_MapBlendPlan() {
-    let a = this; jl_Object.call(a);
-    a.$huge0 = null;
-    a.$small1 = null;
-}
-let aw_MapBlendPlan_PLANS = null,
-aw_MapBlendPlan_$callClinit = () => {
-    aw_MapBlendPlan_$callClinit = $rt_eraseClinit(aw_MapBlendPlan);
-    aw_MapBlendPlan__clinit_();
-},
-aw_MapBlendPlan_get = ($stride, $x, $z) => {
-    aw_MapBlendPlan_$callClinit();
-    return aw_MapBlendPlan_PLANS.data[$stride].data[$rt_imul($x, $stride) + $z | 0];
-},
-aw_MapBlendPlan_huge = ($this, $x, $z) => {
-    let $i, var$4, var$5;
-    $i = ($x * 9 | 0) + $z | 0;
-    var$4 = $this.$huge0.data;
-    if (var$4[$i])
-        return;
-    var$4[$i] = 1;
-    if ($x & 1) {
-        var$5 = $x - 1 | 0;
-        $i = $z - 1 | 0;
-        aw_MapBlendPlan_huge($this, var$5, $i);
-        $x = $x + 1 | 0;
-        aw_MapBlendPlan_huge($this, $x, $i);
-        $z = $z + 1 | 0;
-        aw_MapBlendPlan_huge($this, var$5, $z);
-        aw_MapBlendPlan_huge($this, $x, $z);
-    }
-},
-aw_MapBlendPlan_small = ($this, $x, $z) => {
-    let $i, var$4, $b, $a;
-    $i = ($x * 25 | 0) + $z | 0;
-    var$4 = $this.$small1.data;
-    if (var$4[$i])
-        return;
-    var$4[$i] = 1;
-    $b = $x % 4 | 0;
-    if (!$b && !($z % 4 | 0)) {
-        $a = $x / 4 | 0;
-        $b = $z / 4 | 0;
-        if (($a & 1) == ($b & 1))
-            aw_MapBlendPlan_huge($this, $a + 1 | 0, $b + 1 | 0);
-        else {
-            $x = $b + 1 | 0;
-            aw_MapBlendPlan_huge($this, $a, $x);
-            $z = $a + 1 | 0;
-            aw_MapBlendPlan_huge($this, $z, $b);
-            aw_MapBlendPlan_huge($this, $z, $b + 2 | 0);
-            aw_MapBlendPlan_huge($this, $a + 2 | 0, $x);
-        }
-    } else {
-        $a = $x & 1;
-        if (!$a && !($z & 1)) {
-            if ($b == 2 && ($z % 4 | 0) == 2) {
-                $a = $x - 2 | 0;
-                $b = $z - 2 | 0;
-                aw_MapBlendPlan_small($this, $a, $b);
-                $x = $x + 2 | 0;
-                aw_MapBlendPlan_small($this, $x, $b);
-                $z = $z + 2 | 0;
-                aw_MapBlendPlan_small($this, $a, $z);
-                aw_MapBlendPlan_small($this, $x, $z);
-            } else {
-                aw_MapBlendPlan_small($this, $x - 2 | 0, $z);
-                aw_MapBlendPlan_small($this, $x, $z - 2 | 0);
-                aw_MapBlendPlan_small($this, $x, $z + 2 | 0);
-                aw_MapBlendPlan_small($this, $x + 2 | 0, $z);
-            }
-        } else if ($a && $z & 1) {
-            $a = $x - 1 | 0;
-            $b = $z - 1 | 0;
-            aw_MapBlendPlan_small($this, $a, $b);
-            $x = $x + 1 | 0;
-            aw_MapBlendPlan_small($this, $x, $b);
-            $z = $z + 1 | 0;
-            aw_MapBlendPlan_small($this, $a, $z);
-            aw_MapBlendPlan_small($this, $x, $z);
-        } else {
-            aw_MapBlendPlan_small($this, $x - 1 | 0, $z);
-            aw_MapBlendPlan_small($this, $x, $z - 1 | 0);
-            aw_MapBlendPlan_small($this, $x, $z + 1 | 0);
-            aw_MapBlendPlan_small($this, $x + 1 | 0, $z);
-        }
-    }
-},
-aw_MapBlendPlan__clinit_ = () => {
-    let $stride, $x, $z, var$4, var$5, var$6, var$7, var$8;
-    aw_MapBlendPlan_PLANS = $rt_createArray($rt_arraycls(aw_MapBlendPlan), 17);
-    $stride = 1;
-    while ($stride <= 16) {
-        aw_MapBlendPlan_PLANS.data[$stride] = $rt_createArray(aw_MapBlendPlan, $rt_imul($stride, $stride));
-        $x = 0;
-        while ($x < $stride) {
-            $z = 0;
-            while ($z < $stride) {
-                var$4 = aw_MapBlendPlan_PLANS.data[$stride];
-                var$5 = $rt_imul($x, $stride) + $z | 0;
-                var$6 = new aw_MapBlendPlan;
-                aw_MapBlendPlan_$callClinit();
-                var$6.$huge0 = $rt_createBooleanArray(81);
-                var$6.$small1 = $rt_createBooleanArray(625);
-                aw_MapBlendPlan_huge(var$6, 4, 4);
-                var$7 = $x;
-                while (var$7 < 16) {
-                    var$8 = $z;
-                    while (var$8 < 16) {
-                        aw_MapBlendPlan_small(var$6, var$7 + 4 | 0, var$8 + 4 | 0);
-                        var$8 = var$8 + $stride | 0;
-                    }
-                    var$7 = var$7 + $stride | 0;
-                }
-                var$4.data[var$5] = var$6;
-                $z = $z + 1 | 0;
-            }
-            $x = $x + 1 | 0;
-        }
-        $stride = $stride * 2 | 0;
-    }
-};
-function ju_HashSet() {
-    ju_AbstractSet.call(this);
-    this.$backingMap = null;
-}
-let ju_HashSet__init_0 = $this => {
-    $this.$backingMap = ju_HashMap__init_();
-},
-ju_HashSet__init_ = () => {
-    let var_0 = new ju_HashSet();
-    ju_HashSet__init_0(var_0);
-    return var_0;
-},
-ju_HashSet_add = ($this, $object) => {
-    return ju_HashMap_put($this.$backingMap, $object, $this) !== null ? 0 : 1;
 },
 aw_MapBiomeSafety = $rt_classWithoutFields(),
 aw_MapBiomeSafety_canSampleDunes = $biome => {
@@ -13964,65 +14074,6 @@ rt_TerrainMarsh_generateNoise = ($this, $perlin, $cell, $x, $y, $ocean, $border,
     if ($ocean === 0.0)
         $ocean = Math.fround($ocean + Math.fround(ru_PerlinNoise_noise2($cell, Math.fround(Math.fround($border) / 20.0), Math.fround(Math.fround($river) / 20.0)) + ru_PerlinNoise_noise2($cell, Math.fround(Math.fround($border) / 5.0), Math.fround(Math.fround($river) / 5.0))));
     return Math.fround(62.0 + $ocean);
-};
-function rbro_RealisticBiomeOcean() {
-    let a = this; rbr_RealisticBiomeBase.call(a);
-    a.$shallow = 0;
-    a.$decorateBaseBiome = 0;
-    a.$variantName = null;
-}
-let rbro_RealisticBiomeOcean__init_0 = ($this, $biome, $shallow, $decorateBaseBiome, $variantName) => {
-    rbr_RealisticBiomeBase__init_0($this, 0, $biome);
-    $this.$shallow = $shallow;
-    $this.$decorateBaseBiome = $decorateBaseBiome;
-    $this.$variantName = $variantName;
-},
-rbro_RealisticBiomeOcean__init_ = (var_0, var_1, var_2, var_3) => {
-    let var_4 = new rbro_RealisticBiomeOcean();
-    rbro_RealisticBiomeOcean__init_0(var_4, var_0, var_1, var_2, var_3);
-    return var_4;
-},
-rbro_RealisticBiomeOcean_rNoise = ($this, $perlin, $cell, $x, $y, $ocean, $border, $river) => {
-    let $height, var$9;
-    $height = !$this.$shallow ? 34.0 : 52.0;
-    $border = $x;
-    var$9 = Math.fround(Math.fround($border) / 220.0);
-    $river = $y;
-    $ocean = Math.fround(Math.fround($river) / 220.0);
-    $cell = $perlin;
-    return Math.fround(Math.fround($height + Math.fround(ru_PerlinNoise_noise2($cell, var$9, $ocean) * 4.0)) + Math.fround(ru_PerlinNoise_noise2($cell, Math.fround(Math.fround($border) / 55.0), Math.fround(Math.fround($river) / 55.0)) * 1.5));
-},
-rbro_RealisticBiomeOcean_rNoise0 = ($this, $perlin, $cell, $x, $y, $ocean, $border, $river, $continent) => {
-    return rbro_RealisticBiomeOcean_rNoise($this, $perlin, $cell, $x, $y, $ocean, $border, $river);
-},
-rbro_RealisticBiomeOcean_rReplace = ($this, $blocks, $metadata, $i, $j, $x, $y, $depth, $world, $rand, $perlin, $cell, $noise, $river, $base) => {
-    let $surface, $column, $level, $block;
-    if (!$this.$shallow) {
-        nmi_Blocks_$callClinit();
-        $surface = nmi_Blocks_gravel;
-    } else {
-        nmi_Blocks_$callClinit();
-        $surface = nmi_Blocks_sand;
-    }
-    $column = (($y * 16 | 0) + $x | 0) * 256 | 0;
-    $level = 255;
-    while ($level >= 0) {
-        $base = $blocks.data;
-        $j = $column + $level | 0;
-        $block = $base[$j];
-        nmi_Blocks_$callClinit();
-        if (!($block !== nmi_Blocks_air && $block !== nmi_Blocks_water))
-            $depth = (-1);
-        else if ($block === nmi_Blocks_stone) {
-            $depth = $depth + 1 | 0;
-            if ($depth < 6) {
-                $noise = $metadata.data;
-                $base[$j] = $surface;
-                $noise[$j] = 0;
-            }
-        }
-        $level = $level + (-1) | 0;
-    }
 },
 cmfc_Loader = $rt_classWithoutFields(),
 cmfc_Loader_isModLoaded = $name => {
@@ -16176,7 +16227,8 @@ let rs_SurfaceIslandMountainStone_paintTerrain = ($this, $blocks, $metadata, $i,
         $k = $k + (-1) | 0;
     }
 },
-jl_NullPointerException = $rt_classWithoutFields(jl_RuntimeException);
+jl_NullPointerException = $rt_classWithoutFields(jl_RuntimeException),
+otjc_JSString = $rt_classWithoutFields();
 function rbrl_RealisticBiomeMountainChain() {
     let a = this; rbr_RealisticBiomeBase.call(a);
     a.$backingBiome = null;
@@ -16197,6 +16249,322 @@ rbrl_RealisticBiomeMountainChain_rReplace = ($this, $blocks, $metadata, $i, $j, 
 },
 rbrl_RealisticBiomeMountainChain__clinit_ = () => {
     rbrl_RealisticBiomeMountainChain_VARIANTS = $rt_createArray(rbrl_RealisticBiomeMountainChain, 256);
+},
+rm_LavaCaveLandmark = $rt_classWithoutFields(),
+rm_LavaCaveLandmark_surfaceHeight = ($perlin, $localX, $localZ, $underlyingHeight) => {
+    let $x, $z, $distance, $cone, $vent, $subtleRim;
+    $x = rm_LavaCaveLandmark_warpedX($perlin, $localX, $localZ);
+    $z = rm_LavaCaveLandmark_warpedZ($perlin, $localX, $localZ);
+    $distance = Math.fround(jl_Math_sqrt(Math.fround(Math.fround($x * $x) + Math.fround($z * $z))));
+    if (!($distance >= 65.0) && !($underlyingHeight < 63.0)) {
+        $cone = Math.fround(rm_LavaCaveLandmark_smoothstep(Math.fround(1.0 - Math.fround($distance / 65.0))) * 20.0);
+        $vent = rm_LavaCaveLandmark_smoothstep(Math.fround(1.0 - Math.fround($distance / 18.0)));
+        $subtleRim = Math.fround(jl_Math_max(0.0, Math.fround(1.0 - Math.fround(jl_Math_abs(Math.fround($distance - 16.0)) / 5.0))) * 2.5);
+        return Math.fround(Math.fround($underlyingHeight + Math.fround($cone * Math.fround(1.0 - $vent))) + $subtleRim);
+    }
+    return $underlyingHeight;
+},
+rm_LavaCaveLandmark_isMarkerBiome = ($perlin, $localX, $localZ) => {
+    let var$4;
+    var$4 = rm_LavaCaveLandmark_warpedX($perlin, $localX, $localZ);
+    $localX = rm_LavaCaveLandmark_warpedZ($perlin, $localX, $localZ);
+    return !(Math.fround(Math.fround(var$4 * var$4) + Math.fround($localX * $localX)) < 625.0) ? 0 : 1;
+},
+rm_LavaCaveLandmark_carveColumn = ($blocks, $metadata, $localX, $localZ, $worldX, $worldZ, $landmarkX, $landmarkZ, $perlin, $cell, $cellSamples) => {
+    let $x, $z, $distance, $main, var$16, $column, $surface, $vertical, $funnelRadius, var$21, $networkWarpX, $networkWarpZ, $edgeDistance, $tunnelRadius, $tunnel, $tunnelCenter, $horizontal, $channelProfile, $tunnelHalfHeight, $tunnelFloor, $tunnelCeiling, $roughness, $ceiling, $localLavaLevel, $radial, $dome, $floor, $stalactite, $channelBlend, $y, $top, $index, $ceilingGlow, $glowstonePatch, $drip, $isolatedLavaSource, $height;
+    $x = rm_LavaCaveLandmark_warpedX($perlin, $landmarkX, $landmarkZ);
+    $z = rm_LavaCaveLandmark_warpedZ($perlin, $landmarkX, $landmarkZ);
+    $distance = Math.fround(jl_Math_sqrt(Math.fround(Math.fround($x * $x) + Math.fround($z * $z))));
+    $main = !($distance < 88.0) ? 0 : 1;
+    var$16 = $cellSamples.data;
+    $column = (($localX * 16 | 0) + $localZ | 0) * 256 | 0;
+    $surface = rm_LavaCaveLandmark_findSurface($blocks, $column);
+    $vertical = $worldX;
+    $landmarkX = Math.fround(Math.fround(Math.fround($vertical) + 1700.0) / 130.0);
+    $funnelRadius = $worldZ;
+    $landmarkZ = Math.fround(Math.fround(Math.fround($funnelRadius) - 900.0) / 130.0);
+    var$21 = $perlin;
+    $networkWarpX = Math.fround($x + Math.fround(ru_PerlinNoise_noise2(var$21, $landmarkX, $landmarkZ) * 24.0));
+    $networkWarpZ = Math.fround($z + Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround(Math.fround($vertical) - 2300.0) / 130.0), Math.fround(Math.fround(Math.fround($funnelRadius) + 1100.0) / 130.0)) * 24.0));
+    ru_CellNoise_sampleTwo2D($cell, Math.fround($networkWarpX / 108.0), Math.fround($networkWarpZ / 108.0), 1.0, $cellSamples);
+    $edgeDistance = Math.fround(Math.fround(var$16[2] - var$16[0]) * 108.0);
+    $tunnelRadius = Math.fround(4.0 + Math.fround(rm_LavaCaveLandmark_smoothstep(Math.fround(1.0 - Math.fround($distance / 320.0))) * 19.0));
+    $tunnel = $distance < 320.0 && $edgeDistance < $tunnelRadius ? 1 : 0;
+    if (!$main && !$tunnel)
+        return;
+    $tunnelCenter = Math.fround(Math.fround(29.0 + Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround($vertical) / 105.0), Math.fround(Math.fround($funnelRadius) / 105.0)) * 2.200000047683716)) + Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround($vertical) / 41.0), Math.fround(Math.fround($funnelRadius) / 41.0)) * 1.100000023841858));
+    $horizontal = Math.fround($edgeDistance / $tunnelRadius);
+    $channelProfile = $horizontal * $horizontal;
+    $tunnelHalfHeight = Math.fround($tunnelRadius * Math.fround(jl_Math_sqrt(jl_Math_max(0.0, Math.fround(1.0 - Math.fround($channelProfile))))));
+    $tunnelFloor = jl_Math_min0(Math.fround($tunnelCenter - $tunnelHalfHeight), 23.0);
+    $tunnelCeiling = jl_Math_max(Math.fround($tunnelCenter + $tunnelHalfHeight), 29.0);
+    $roughness = Math.fround(Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround($vertical) / 13.0), Math.fround(Math.fround($funnelRadius) / 13.0)) * 2.200000047683716) + Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround($vertical) / 37.0), Math.fround(Math.fround($funnelRadius) / 37.0)) * 2.799999952316284));
+    if (!$main) {
+        $ceiling = Math.fround($tunnelCeiling + Math.fround($roughness * 0.25));
+        $localLavaLevel = 25;
+    } else {
+        $radial = jl_Math_min0(1.0, Math.fround($distance / 88.0));
+        $dome = Math.fround(1.0 - rm_LavaCaveLandmark_smootherstep($radial));
+        $floor = Math.fround(Math.fround(11.0 + Math.fround(rm_LavaCaveLandmark_smootherstep($radial) * 21.0)) + Math.fround($roughness * 0.30000001192092896));
+        $stalactite = Math.fround(Math.fround(jl_Math_pow(jl_Math_max(0.0, Math.fround(Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround(Math.fround($vertical) + 947.0) / 8.0), Math.fround(Math.fround(Math.fround($funnelRadius) - 613.0) / 8.0)) + Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround($vertical) / 21.0), Math.fround(Math.fround($funnelRadius) / 21.0)) * 0.3499999940395355)) - 0.47999998927116394)), 2.0)) * 16.0);
+        $landmarkZ = Math.fround(Math.fround(45.0 + Math.fround($dome * 29.0)) + $roughness);
+        $landmarkX = $surface;
+        $ceiling = Math.fround(jl_Math_min0($landmarkZ, Math.fround(Math.fround($landmarkX) - 8.0)) - $stalactite);
+        $localLavaLevel = 25;
+        if (!$tunnel)
+            $tunnelFloor = $floor;
+        else {
+            $channelBlend = rm_LavaCaveLandmark_smootherstep(Math.fround(jl_Math_sqrt(jl_Math_max(0.0, Math.fround(1.0 - Math.fround($channelProfile))))));
+            $tunnelFloor = Math.fround($floor + Math.fround(Math.fround(jl_Math_min0($floor, $tunnelFloor) - $floor) * $channelBlend));
+            $ceiling = Math.fround($ceiling + Math.fround(Math.fround(jl_Math_max($ceiling, jl_Math_min0(Math.fround($tunnelCeiling + Math.fround($roughness * 0.25)), Math.fround(Math.fround($landmarkX) - 8.0))) - $ceiling) * $channelBlend));
+        }
+    }
+    $y = jl_Math_max0(5, jl_Math_ceil($tunnelFloor) | 0);
+    $top = jl_Math_min(jl_Math_min(250, jl_Math_floor($ceiling) | 0), $surface - 2 | 0);
+    if ($top < $y)
+        return;
+    while ($y <= $top) {
+        $index = $column + $y | 0;
+        if ($main && rm_LavaCaveLandmark_isBoulder($x, $z, $y)) {
+            $cellSamples = $blocks.data;
+            nmi_Blocks_$callClinit();
+            $cellSamples[$index] = nmi_Blocks_obsidian;
+        } else {
+            if ($y > $localLavaLevel) {
+                nmi_Blocks_$callClinit();
+                $perlin = nmi_Blocks_air;
+            } else {
+                nmi_Blocks_$callClinit();
+                $perlin = nmi_Blocks_lava;
+            }
+            $blocks.data[$index] = $perlin;
+        }
+        $metadata.data[$index] = 0;
+        $y = $y + 1 | 0;
+    }
+    $blocks = $blocks.data;
+    $localZ = $column + $top | 0;
+    $localX = $localZ + 1 | 0;
+    if ($blocks[$localX] instanceof nmb_BlockFalling) {
+        $cellSamples = $metadata.data;
+        nmi_Blocks_$callClinit();
+        $blocks[$localZ] = nmi_Blocks_stone;
+        $cellSamples[$localZ] = 0;
+    }
+    $ceilingGlow = Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround(Math.fround($vertical) - 823.0) / 9.0), Math.fround(Math.fround(Math.fround($funnelRadius) + 521.0) / 9.0)) + Math.fround(ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround(Math.fround($vertical) + 191.0) / 24.0), Math.fround(Math.fround(Math.fround($funnelRadius) - 337.0) / 24.0)) * 0.44999998807907104));
+    $glowstonePatch = $main && $distance < 80.0 && $ceilingGlow > 0.6800000071525574 ? 1 : 0;
+    if ($glowstonePatch && ($top + 1 | 0) < $surface) {
+        $cellSamples = $metadata.data;
+        nmi_Blocks_$callClinit();
+        $blocks[$localX] = nmi_Blocks_glowstone;
+        $cellSamples[$localX] = 0;
+    }
+    $drip = ru_PerlinNoise_noise2(var$21, Math.fround(Math.fround(Math.fround($vertical) + 411.0) / 4.0), Math.fround(Math.fround(Math.fround($funnelRadius) - 733.0) / 4.0));
+    $isolatedLavaSource = !($worldX & 1) && !($worldZ & 1) && !jl_Math_floorMod(rm_LavaCaveLandmark_coordinateHash($worldX, $worldZ), 10) && $drip > 0.18000000715255737 ? 1 : 0;
+    if (!$glowstonePatch && $isolatedLavaSource && ($top + 2 | 0) < $surface) {
+        $cellSamples = $metadata.data;
+        nmi_Blocks_$callClinit();
+        $blocks[$localX] = nmi_Blocks_lava;
+        $cellSamples[$localX] = 0;
+    }
+    a: {
+        if ($distance < 28.0 && $surface >= 63 && $surface > $top) {
+            $height = jl_Math_max0(1, $surface - $top | 0);
+            $y = $top + 1 | 0;
+            $radial = $height;
+            while (true) {
+                if ($y > $surface)
+                    break a;
+                $vertical = Math.fround(Math.fround($y - $top | 0) / Math.fround($radial));
+                if ($distance < ($vertical < 0.5799999833106995 ? Math.fround(28.0 + Math.fround((-20.0) * rm_LavaCaveLandmark_smootherstep(Math.fround($vertical / 0.5799999833106995)))) : Math.fround(8.0 + Math.fround(6.0 * rm_LavaCaveLandmark_smootherstep(Math.fround(Math.fround($vertical - 0.5799999833106995) / 0.41999998688697815)))))) {
+                    $cellSamples = $metadata.data;
+                    $localX = $column + $y | 0;
+                    nmi_Blocks_$callClinit();
+                    $blocks[$localX] = nmi_Blocks_air;
+                    $cellSamples[$localX] = 0;
+                }
+                $y = $y + 1 | 0;
+            }
+        }
+    }
+},
+rm_LavaCaveLandmark_coordinateHash = ($x, $z) => {
+    let $hash;
+    $hash = $rt_imul($x, 522133279) ^ $rt_imul($z, 73244475);
+    $x = $rt_imul($hash ^ ($hash >>> 16 | 0), 73244475);
+    return $x ^ ($x >>> 16 | 0);
+},
+rm_LavaCaveLandmark_findSurface = ($blocks, $column) => {
+    let $surface, var$4, var$5, var$6;
+    $surface = 255;
+    while ($surface > 1) {
+        var$4 = $blocks.data;
+        var$5 = $column + $surface | 0;
+        var$6 = var$4[var$5];
+        nmi_Blocks_$callClinit();
+        if (var$6 !== nmi_Blocks_air && var$4[var$5] !== null)
+            break;
+        $surface = $surface + (-1) | 0;
+    }
+    return $surface;
+},
+rm_LavaCaveLandmark_isBoulder = ($x, $z, $y) => {
+    let var$4, var$5, var$6;
+    var$4 = Math.fround($x + 19.0);
+    var$5 = Math.fround($z - 7.0);
+    var$6 = $y;
+    return !rm_LavaCaveLandmark_ellipsoid(var$4, var$5, Math.fround(Math.fround(var$6) - 26.0), 7.0, 6.0) && !rm_LavaCaveLandmark_ellipsoid(Math.fround($x - 14.0), Math.fround($z + 18.0), Math.fround(Math.fround(var$6) - 25.0), 6.0, 5.0) && !rm_LavaCaveLandmark_ellipsoid(Math.fround($x - 27.0), Math.fround($z - 11.0), Math.fround(Math.fround(var$6) - 24.0), 5.0, 6.0) && !rm_LavaCaveLandmark_ellipsoid(Math.fround($x + 5.0), Math.fround($z + 25.0), Math.fround(Math.fround(var$6) - 25.0), 4.5, 5.0) ? 0 : 1;
+},
+rm_LavaCaveLandmark_ellipsoid = ($x, $z, $y, $radius, $height) => {
+    return !(Math.fround(Math.fround(Math.fround(Math.fround($x * $x) + Math.fround($z * $z)) / Math.fround($radius * $radius)) + Math.fround(Math.fround($y * $y) / Math.fround($height * $height))) <= 1.0) ? 0 : 1;
+},
+rm_LavaCaveLandmark_warpedX = ($perlin, $x, $z) => {
+    let $anchor, var$5, var$6, var$7;
+    $anchor = rm_LavaCaveLandmark_smoothstep(Math.fround(Math.fround(jl_Math_sqrt(Math.fround(Math.fround($x * $x) + Math.fround($z * $z)))) / 48.0));
+    var$5 = Math.fround(Math.fround($x + 1300.0) / 175.0);
+    var$6 = Math.fround(Math.fround($z - 700.0) / 175.0);
+    var$7 = $perlin;
+    return Math.fround($x + Math.fround(Math.fround(Math.fround(ru_PerlinNoise_noise2(var$7, var$5, var$6) * 34.0) + Math.fround(ru_PerlinNoise_noise2(var$7, Math.fround(Math.fround($x - 170.0) / 58.0), Math.fround(Math.fround($z + 290.0) / 58.0)) * 14.0)) * $anchor));
+},
+rm_LavaCaveLandmark_warpedZ = ($perlin, $x, $z) => {
+    let $anchor, var$5, var$6, var$7;
+    $anchor = rm_LavaCaveLandmark_smoothstep(Math.fround(Math.fround(jl_Math_sqrt(Math.fround(Math.fround($x * $x) + Math.fround($z * $z)))) / 48.0));
+    var$5 = Math.fround(Math.fround($x - 2100.0) / 175.0);
+    var$6 = Math.fround(Math.fround($z + 1900.0) / 175.0);
+    var$7 = $perlin;
+    return Math.fround($z + Math.fround(Math.fround(Math.fround(ru_PerlinNoise_noise2(var$7, var$5, var$6) * 34.0) + Math.fround(ru_PerlinNoise_noise2(var$7, Math.fround(Math.fround($x + 370.0) / 58.0), Math.fround(Math.fround($z - 510.0) / 58.0)) * 14.0)) * $anchor));
+},
+rm_LavaCaveLandmark_smoothstep = $value => {
+    $value = jl_Math_max(0.0, jl_Math_min0(1.0, $value));
+    return Math.fround(Math.fround($value * $value) * Math.fround(3.0 - Math.fround(2.0 * $value)));
+},
+rm_LavaCaveLandmark_smootherstep = $value => {
+    let var$2;
+    var$2 = jl_Math_max(0.0, jl_Math_min0(1.0, $value));
+    return Math.fround(Math.fround(Math.fround(var$2 * var$2) * var$2) * Math.fround(Math.fround(var$2 * Math.fround(Math.fround(var$2 * 6.0) - 15.0)) + 10.0));
+};
+function aw_DungeonReach() {
+    let a = this; jl_Object.call(a);
+    a.$originX = 0;
+    a.$originZ = 0;
+    a.$bits = null;
+}
+let aw_DungeonReach_spans = null,
+aw_DungeonReach_active = null,
+aw_DungeonReach_$callClinit = () => {
+    aw_DungeonReach_$callClinit = $rt_eraseClinit(aw_DungeonReach);
+    aw_DungeonReach__clinit_();
+},
+aw_DungeonReach_clear = () => {
+    aw_DungeonReach_$callClinit();
+    aw_DungeonReach_active = null;
+},
+aw_DungeonReach_recordIfActive = ($x, $y, $z, $horizontal, $vertical) => {
+    let var$6;
+    aw_DungeonReach_$callClinit();
+    var$6 = aw_DungeonReach_active;
+    if (var$6 === null)
+        return 0;
+    aw_DungeonReach_record(var$6, $x, $y, $z, $horizontal, $vertical);
+    return 1;
+},
+aw_DungeonReach_record = ($this, $x, $y, $z, $horizontal, $vertical) => {
+    let $radius, $side, $bx, $bz, var$10, $offset, var$12, var$13, var$14, var$15, var$16, var$17, $table, var$19, $low, $high, $word, $px, $pz, $span, var$26, var$27, var$28, $lower, $upper;
+    $radius = jl_Math_ceil($horizontal) | 0;
+    $side = (2 * $radius | 0) + 1 | 0;
+    $bx = (jl_Math_floor($x) | 0) - $this.$originX | 0;
+    $bz = (jl_Math_floor($z) | 0) - $this.$originZ | 0;
+    var$10 = $bx + $radius | 0;
+    if (var$10 >= 0) {
+        $offset = $bx - $radius | 0;
+        if ($offset < 16) {
+            var$12 = $bz + $radius | 0;
+            if (var$12 >= 0) {
+                var$13 = $bz - $radius | 0;
+                if (var$13 < 16) {
+                    var$14 = jl_Math_ceil($vertical) | 0;
+                    aw_DungeonReach_$callClinit();
+                    var$15 = Long_or(Long_shl(Long_fromInt($radius), 32), Long_and(Long_fromInt(var$14), (4294967295n)));
+                    var$16 = aw_DungeonReach_spans;
+                    var$17 = jl_Long_valueOf(var$15);
+                    $table = ju_HashMap_get(var$16, var$17);
+                    if ($table === null) {
+                        $table = $rt_createDoubleArray($rt_imul($side, $side));
+                        var$19 = $table.data;
+                        $low = 0;
+                        $high = var$19.length;
+                        if ($low > $high) {
+                            var$16 = new jl_IllegalArgumentException;
+                            jl_Exception__init_(var$16);
+                            $rt_throw(var$16);
+                        }
+                        while ($low < $high) {
+                            $word = $low + 1 | 0;
+                            var$19[$low] = (-1.0);
+                            $low = $word;
+                        }
+                        $high =  -$radius | 0;
+                        $horizontal = $rt_imul($radius, $radius);
+                        $vertical = var$14;
+                        $low = $high;
+                        while ($low <= $radius) {
+                            var$14 = $high;
+                            while (var$14 <= $radius) {
+                                $x = jl_Math_max1(0.0, jl_Math_abs0($low) - 0.5);
+                                $z = jl_Math_max1(0.0, jl_Math_abs0(var$14) - 0.5);
+                                $x = 1.0 - ($x * $x + $z * $z) / $horizontal;
+                                if ($x >= 0.0)
+                                    var$19[($rt_imul($low + $radius | 0, $side) + var$14 | 0) + $radius | 0] = $vertical * jl_Math_sqrt($x);
+                                var$14 = var$14 + 1 | 0;
+                            }
+                            $low = $low + 1 | 0;
+                        }
+                        var$16 = aw_DungeonReach_spans;
+                        var$17 = jl_Long_valueOf(var$15);
+                        ju_HashMap_put(var$16, var$17, $table);
+                    }
+                    $px = jl_Math_max0(0, $offset);
+                    while ($px <= jl_Math_min(15, var$10)) {
+                        $pz = jl_Math_max0(0, var$13);
+                        while ($pz <= jl_Math_min(15, var$12)) {
+                            a: {
+                                $span = $table.data[(($rt_imul(($px - $bx | 0) + $radius | 0, $side) + $pz | 0) - $bz | 0) + $radius | 0];
+                                if (!($span < 0.0)) {
+                                    $low = jl_Math_max0(0, jl_Math_ceil($y - $span - 0.500001) | 0);
+                                    $high = jl_Math_min(255, jl_Math_floor($y + $span + 0.500001) | 0);
+                                    if ($low <= $high) {
+                                        $offset = (($px * 16 | 0) + $pz | 0) * 8 | 0;
+                                        var$14 = $low >> 5;
+                                        var$26 = $high >> 5;
+                                        var$27 = (-1) >>> (31 - ($high & 31) | 0) | 0;
+                                        var$28 = (-1) << ($low & 31);
+                                        $word = var$14;
+                                        while (true) {
+                                            $low = $rt_compare($word, var$26);
+                                            if ($low > 0)
+                                                break a;
+                                            $lower = $word != var$14 ? (-1) : var$28;
+                                            $upper = $low ? (-1) : var$27;
+                                            var$19 = $this.$bits.data;
+                                            $low = $offset + $word | 0;
+                                            var$19[$low] = var$19[$low] | $lower & $upper;
+                                            $word = $word + 1 | 0;
+                                        }
+                                    }
+                                }
+                            }
+                            $pz = $pz + 1 | 0;
+                        }
+                        $px = $px + 1 | 0;
+                    }
+                    return;
+                }
+            }
+        }
+    }
+},
+aw_DungeonReach__clinit_ = () => {
+    aw_DungeonReach_spans = ju_HashMap__init_();
 },
 ju_TemplateCollections$AbstractImmutableSet = $rt_classWithoutFields(ju_AbstractSet),
 ju_Collections$1 = $rt_classWithoutFields(ju_TemplateCollections$AbstractImmutableSet),
@@ -16618,8 +16986,33 @@ rt_TerrainSmallSupport_generateNoise = ($this, $perlin, $cell, $x, $y, $ocean, $
     var$9 = Math.fround(Math.fround(Math.fround(Math.fround(ru_PerlinNoise_noise2($cell, $h, $ocean) * 8.0) + Math.fround(ru_PerlinNoise_noise2($cell, Math.fround(Math.fround($border) / 30.0), Math.fround(Math.fround(var$9) / 30.0)) * 4.0)) + Math.fround(ru_PerlinNoise_noise2($cell, Math.fround(Math.fround($border) / 15.0), Math.fround(Math.fround(var$9) / 15.0)) * 2.0)) + ru_PerlinNoise_noise2($cell, Math.fround(Math.fround($border) / 7.0), Math.fround(Math.fround(var$9) / 7.0)));
     return Math.fround(Math.fround(70.0 + Math.fround(20.0 * $river)) + var$9);
 },
-nmb_BlockFalling = $rt_classWithoutFields(nmb_Block),
-rs_SurfaceVolcanoAsh = $rt_classWithoutFields(rs_SurfaceBase);
+nmbm_Material = $rt_classWithoutFields(),
+nmbm_Material_water = null,
+nmbm_Material_lava = null,
+nmbm_Material_air = null,
+nmbm_Material_rock = null,
+nmbm_Material_snowLayer = null,
+nmbm_Material_$callClinit = () => {
+    nmbm_Material_$callClinit = $rt_eraseClinit(nmbm_Material);
+    nmbm_Material__clinit_();
+},
+nmbm_Material__init_0 = $this => {
+    nmbm_Material_$callClinit();
+},
+nmbm_Material__init_ = () => {
+    let var_0 = new nmbm_Material();
+    nmbm_Material__init_0(var_0);
+    return var_0;
+},
+nmbm_Material__clinit_ = () => {
+    nmbm_Material_water = nmbm_Material__init_();
+    nmbm_Material_lava = nmbm_Material__init_();
+    nmbm_Material_air = nmbm_Material__init_();
+    nmbm_Material_rock = nmbm_Material__init_();
+    nmbm_Material_snowLayer = nmbm_Material__init_();
+},
+rs_SurfaceVolcanoAsh = $rt_classWithoutFields(rs_SurfaceBase),
+nmb_BlockFalling = $rt_classWithoutFields(nmb_Block);
 function ju_AbstractList$1() {
     let a = this; jl_Object.call(a);
     a.$index = 0;
@@ -17456,7 +17849,7 @@ aw_RiverLandmark, 0, jl_Object, [], 16, 0, 0, 0]);
 $rt_metadata([jl_Float, 0, jl_Number, [jl_Comparable], 1, 0, () => jl_Float_$callClinit(), 0,
 jur_RandomGenerator, 0, jl_Object, [], 1537, 0, 0, 0,
 ju_Random, 0, jl_Object, [jur_RandomGenerator, ji_Serializable], 1, 0, 0, 0,
-jl_Long, 0, jl_Number, [jl_Comparable], 1, 0, () => jl_Long_$callClinit(), ["$toString", $rt_wrapFunction0(jl_Long_toString), "$hashCode0", $rt_wrapFunction0(jl_Long_hashCode), "$equals", $rt_wrapFunction1(jl_Long_equals)],
+jl_Long, 0, jl_Number, [jl_Comparable], 1, 0, () => jl_Long_$callClinit(), ["$toString", $rt_wrapFunction0(jl_Long_toString0), "$hashCode0", $rt_wrapFunction0(jl_Long_hashCode), "$equals", $rt_wrapFunction1(jl_Long_equals)],
 ju_Map, 0, jl_Object, [], 1537, 0, 0, 0,
 ju_AbstractMap, 0, jl_Object, [ju_Map], 1025, 0, 0, 0,
 ju_HashMap, 0, ju_AbstractMap, [jl_Cloneable, ji_Serializable], 1, 0, 0, ["$newElementArray", $rt_wrapFunction1(ju_HashMap_newElementArray)],
@@ -17467,6 +17860,7 @@ nmi_Blocks, 0, jl_Object, [], 1, 0, () => nmi_Blocks_$callClinit(), 0,
 ju_Comparator, 0, jl_Object, [], 1537, 0, 0, 0,
 jl_String$_clinit_$lambda$_118_0, 0, jl_Object, [ju_Comparator], 1, 0, 0, 0,
 jl_Character, 0, jl_Object, [jl_Comparable], 1, 0, () => jl_Character_$callClinit(), 0,
+otji_JSWrapper, 0, jl_Object, [], 17, 0, 0, 0,
 aw_Rwg2Exports$1, 0, ju_LinkedHashMap, [], 0, 0, 0, ["$removeEldestEntry", $rt_wrapFunction1(aw_Rwg2Exports$1_removeEldestEntry)],
 aw_Rwg2Exports$2, 0, ju_LinkedHashMap, [], 0, 0, 0, ["$removeEldestEntry", $rt_wrapFunction1(aw_Rwg2Exports$2_removeEldestEntry)],
 aw_BlendCache, 0, jl_Object, [], 1, 0, () => aw_BlendCache_$callClinit(), 0,
@@ -17501,17 +17895,19 @@ ru_ContinentalNoise$5, 0, jl_ThreadLocal, [], 0, 0, 0, ["$initialValue", $rt_wra
 ru_ContinentalNoise$6, 0, jl_ThreadLocal, [], 0, 0, 0, ["$initialValue", $rt_wrapFunction0(ru_ContinentalNoise$6_initialValue)],
 ru_ContinentalNoise$7, 0, jl_ThreadLocal, [], 0, 0, 0, ["$initialValue", $rt_wrapFunction0(ru_ContinentalNoise$7_initialValue)],
 rc_ConfigRWG, 0, jl_Object, [], 1, 0, () => rc_ConfigRWG_$callClinit(), 0,
-ru_NoiseGenerator, 0, jl_Object, [], 1537, 0, 0, 0,
-ru_PerlinNoise, 0, jl_Object, [ru_NoiseGenerator], 1, 0, 0, 0]);
-$rt_metadata([ru_PoissonPointNoise, 0, jl_Object, [], 1, 0, 0, 0,
+ru_NoiseGenerator, 0, jl_Object, [], 1537, 0, 0, 0]);
+$rt_metadata([ru_PerlinNoise, 0, jl_Object, [ru_NoiseGenerator], 1, 0, 0, 0,
+ru_PoissonPointNoise, 0, jl_Object, [], 1, 0, 0, 0,
 ru_IslandPointNoise, 0, jl_Object, [], 16, 0, 0, 0,
 ru_ContinentLandmarkNoise, 0, jl_Object, [], 16, 0, 0, 0,
 rs_LandmarkDecorations, 0, jl_Object, [], 17, 0, 0, 0,
 jl_Byte, 0, jl_Number, [jl_Comparable], 1, 0, () => jl_Byte_$callClinit(), 0,
-otji_JSWrapper, 0, jl_Object, [], 17, 0, 0, 0,
 jl_IllegalArgumentException, 0, jl_RuntimeException, [], 1, 0, 0, 0,
 otj_JSObject, 0, jl_Object, [], 1537, 0, 0, 0,
 otjc_JSNumber, 0, jl_Object, [otj_JSObject], 1025, 0, 0, 0,
+aw_Rwg2Exports$DungeonPoint, 0, jl_Object, [], 17, 0, 0, 0,
+rbro_RealisticBiomeOcean, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbro_RealisticBiomeOcean_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rNoise0", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8) { return rbro_RealisticBiomeOcean_rNoise0(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10,
+var_11, var_12, var_13, var_14) { rbro_RealisticBiomeOcean_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14); }],
 ju_Collections, 0, jl_Object, [], 17, 0, () => ju_Collections_$callClinit(), 0,
 aw_JavaRandom, 0, jl_Object, [], 1, 0, 0, ["$setSeed", $rt_wrapFunction1(aw_JavaRandom_setSeed), "$next0", $rt_wrapFunction1(aw_JavaRandom_next)],
 cmhu_StdLCG, 0, aw_JavaRandom, [], 1, 0, 0, ["$next0", $rt_wrapFunction1(cmhu_StdLCG_next), "$setSeed", $rt_wrapFunction1(cmhu_StdLCG_setSeed)],
@@ -17579,12 +17975,13 @@ rbrr_RealisticBiomeRedDesertMountains, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, [
 var_11, var_12, var_13, var_14); }],
 rbrr_RealisticBiomeRedOasis, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrr_RealisticBiomeRedOasis_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrr_RealisticBiomeRedOasis_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14);
 }],
-rbrr_RealisticBiomeCanyon, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrr_RealisticBiomeCanyon_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrr_RealisticBiomeCanyon_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14); }],
-rbrr_RealisticBiomeMesa, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrr_RealisticBiomeMesa_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrr_RealisticBiomeMesa_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14); }],
+rbrr_RealisticBiomeCanyon, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrr_RealisticBiomeCanyon_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrr_RealisticBiomeCanyon_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14); }]]);
+$rt_metadata([rbrr_RealisticBiomeMesa, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrr_RealisticBiomeMesa_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrr_RealisticBiomeMesa_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14);
+}],
 rbrl_RealisticBiomeHighRainforest, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeHighRainforest_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeHighRainforest_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12,
-var_13, var_14); }]]);
-$rt_metadata([rbrl_RealisticBiomeJungleHills, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeJungleHills_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeJungleHills_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11,
-var_12, var_13, var_14); }],
+var_13, var_14); }],
+rbrl_RealisticBiomeJungleHills, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeJungleHills_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeJungleHills_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13,
+var_14); }],
 rbrl_RealisticBiomeJungleCanyon, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeJungleCanyon_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeJungleCanyon_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13,
 var_14); }],
 rbrl_RealisticBiomeRedwoodJungle, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeRedwoodJungle_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeRedwoodJungle_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12,
@@ -17607,14 +18004,12 @@ aw_FloatPrecision, 0, jl_Object, [], 17, 0, 0, 0,
 gtmh_TLongObjectHashMap, 0, jl_Object, [], 1, 0, 0, 0,
 ru_PoissonPointNoise$1, 0, ju_LinkedHashMap, [], 0, 0, 0, ["$removeEldestEntry", $rt_wrapFunction1(ru_PoissonPointNoise$1_removeEldestEntry)],
 jl_CloneNotSupportedException, 0, jl_Exception, [], 1, 0, 0, 0,
-rbro_RealisticBiomeIslandVolcano, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbro_RealisticBiomeIslandVolcano_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbro_RealisticBiomeIslandVolcano_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12,
-var_13, var_14); }],
-rm_LavaCaveLandmark, 0, jl_Object, [], 17, 0, 0, 0,
-nmbm_Material, 0, jl_Object, [], 1, 0, () => nmbm_Material_$callClinit(), 0,
 jl_NumberFormatException, 0, jl_IllegalArgumentException, [], 1, 0, 0, 0,
 jl_IndexOutOfBoundsException, 0, jl_RuntimeException, [], 1, 0, 0, 0,
 aw_MapBlendPlan, 0, jl_Object, [], 17, 0, () => aw_MapBlendPlan_$callClinit(), 0,
 ju_HashSet, 0, ju_AbstractSet, [jl_Cloneable, ji_Serializable], 1, 0, 0, 0,
+rbro_RealisticBiomeIslandVolcano, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbro_RealisticBiomeIslandVolcano_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbro_RealisticBiomeIslandVolcano_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12,
+var_13, var_14); }],
 aw_MapBiomeSafety, 0, jl_Object, [], 17, 0, 0, 0,
 aw_GpuBlendBatch$Job, 0, jl_Object, [], 16, 0, 0, 0,
 aw_BlendCache$1, 0, ju_LinkedHashMap, [], 0, 0, 0, ["$removeEldestEntry", $rt_wrapFunction1(aw_BlendCache$1_removeEldestEntry)],
@@ -17637,16 +18032,14 @@ rs_SurfaceBase, 0, jl_Object, [], 1, 0, 0, 0,
 rs_SurfaceGrassland, 0, rs_SurfaceBase, [], 1, 0, 0, ["$paintTerrain", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rs_SurfaceGrassland_paintTerrain(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14); }],
 rt_TerrainHighland, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainHighland_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }],
 rt_TerrainMarsh, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainMarsh_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }],
-rbro_RealisticBiomeOcean, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbro_RealisticBiomeOcean_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rNoise0", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8) { return rbro_RealisticBiomeOcean_rNoise0(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10,
-var_11, var_12, var_13, var_14) { rbro_RealisticBiomeOcean_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14); }],
 cmfc_Loader, 0, jl_Object, [], 1, 0, 0, 0,
 rs_SupportBOP, 0, jl_Object, [], 1, 0, 0, 0,
 rs_SupportTC, 0, jl_Object, [], 1, 0, 0, 0,
 jnc_Charset, 0, jl_Object, [jl_Comparable], 1025, 0, 0, 0,
 ju_Comparator$NaturalOrder, 0, jl_Object, [ju_Comparator], 1, 0, () => ju_Comparator$NaturalOrder_$callClinit(), 0,
-rs_SurfaceMountainSnow, 0, rs_SurfaceBase, [], 1, 0, 0, ["$paintTerrain", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rs_SurfaceMountainSnow_paintTerrain(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14); }]]);
-$rt_metadata([rt_TerrainHilly, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainHilly_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }],
-rs_SurfaceMountainStoneMix1, 0, rs_SurfaceBase, [], 1, 0, 0, 0,
+rs_SurfaceMountainSnow, 0, rs_SurfaceBase, [], 1, 0, 0, ["$paintTerrain", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rs_SurfaceMountainSnow_paintTerrain(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14); }],
+rt_TerrainHilly, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainHilly_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }]]);
+$rt_metadata([rs_SurfaceMountainStoneMix1, 0, rs_SurfaceBase, [], 1, 0, 0, 0,
 rt_TerrainPolar, 0, rt_TerrainBase, [], 1, 0, 0, 0,
 rs_SurfacePolar, 0, rs_SurfaceBase, [], 1, 0, 0, 0,
 rt_TerrainMountainSpikes, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainMountainSpikes_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }],
@@ -17674,8 +18067,11 @@ rs_SurfaceMesa, 0, rs_SurfaceBase, [], 1, 0, 0, 0,
 rs_SurfaceGrassCanyon, 0, rs_SurfaceBase, [], 1, 0, 0, 0,
 rs_SurfaceIslandMountainStone, 0, rs_SurfaceBase, [], 1, 0, 0, 0,
 jl_NullPointerException, 0, jl_RuntimeException, [], 1, 0, 0, 0,
+otjc_JSString, 0, jl_Object, [otj_JSObject], 1025, 0, 0, 0,
 rbrl_RealisticBiomeMountainChain, 0, rbr_RealisticBiomeBase, [], 1, 0, () => rbrl_RealisticBiomeMountainChain_$callClinit(), ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrl_RealisticBiomeMountainChain_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrl_RealisticBiomeMountainChain_rReplace(this, var_1, var_2, var_3, var_4, var_5,
 var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14); }],
+rm_LavaCaveLandmark, 0, jl_Object, [], 17, 0, 0, 0,
+aw_DungeonReach, 0, jl_Object, [], 17, 0, () => aw_DungeonReach_$callClinit(), 0,
 ju_TemplateCollections$AbstractImmutableSet, 0, ju_AbstractSet, [], 1024, 0, 0, 0,
 ju_Collections$1, 0, ju_TemplateCollections$AbstractImmutableSet, [], 0, 0, 0, 0,
 ju_TemplateCollections$AbstractImmutableMap, 0, ju_AbstractMap, [], 1024, 0, 0, 0,
@@ -17693,10 +18089,10 @@ rw_ChunkManagerRealistic$3, 0, jl_ThreadLocal, [], 0, 0, 0, ["$initialValue", $r
 gtmh_TLongByteHashMap, 0, jl_Object, [], 1, 0, 0, 0,
 gtmh_TLongFloatHashMap, 0, jl_Object, [], 1, 0, 0, 0,
 jl_Error, 0, jl_Throwable, [], 1, 0, 0, 0,
-bac_BOPCBiomes, 0, jl_Object, [], 1, 0, () => bac_BOPCBiomes_$callClinit(), 0,
-bac_BOPCBlocks, 0, jl_Object, [], 1, 0, () => bac_BOPCBlocks_$callClinit(), 0,
-rbro_RealisticBiomeBOPOcean, 0, rbro_RealisticBiomeOcean, [], 1, 0, 0, 0]);
-$rt_metadata([rt_TerrainSwampMountain, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainSwampMountain_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }],
+bac_BOPCBiomes, 0, jl_Object, [], 1, 0, () => bac_BOPCBiomes_$callClinit(), 0]);
+$rt_metadata([bac_BOPCBlocks, 0, jl_Object, [], 1, 0, () => bac_BOPCBlocks_$callClinit(), 0,
+rbro_RealisticBiomeBOPOcean, 0, rbro_RealisticBiomeOcean, [], 1, 0, 0, 0,
+rt_TerrainSwampMountain, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainSwampMountain_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }],
 rt_TerrainSwampRiver, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainSwampRiver_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }],
 rt_TerrainGrasslandHills, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainGrasslandHills_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }],
 rse_EditBase, 0, jl_Object, [], 1, 0, 0, 0,
@@ -17704,8 +18100,9 @@ rse_EditRiverOasis, 0, rse_EditBase, [], 1, 0, 0, 0,
 rbrs_RealisticBiomeFungiCanyonIsland, 0, rbr_RealisticBiomeBase, [], 1, 0, 0, ["$rNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rbrs_RealisticBiomeFungiCanyonIsland_rNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }, "$rReplace", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11, var_12, var_13, var_14) { rbrs_RealisticBiomeFungiCanyonIsland_rReplace(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7, var_8, var_9, var_10, var_11,
 var_12, var_13, var_14); }],
 rt_TerrainSmallSupport, 0, rt_TerrainBase, [], 1, 0, 0, ["$generateNoise", function(var_1, var_2, var_3, var_4, var_5, var_6, var_7) { return rt_TerrainSmallSupport_generateNoise(this, var_1, var_2, var_3, var_4, var_5, var_6, var_7); }],
-nmb_BlockFalling, 0, nmb_Block, [], 1, 0, 0, 0,
+nmbm_Material, 0, jl_Object, [], 1, 0, () => nmbm_Material_$callClinit(), 0,
 rs_SurfaceVolcanoAsh, 0, rs_SurfaceBase, [], 1, 0, 0, 0,
+nmb_BlockFalling, 0, nmb_Block, [], 1, 0, 0, 0,
 ju_AbstractList$1, 0, jl_Object, [ju_Iterator], 0, 0, 0, ["$hasNext", $rt_wrapFunction0(ju_AbstractList$1_hasNext), "$next", $rt_wrapFunction0(ju_AbstractList$1_next)],
 ju_Map$Entry, 0, jl_Object, [], 1537, 0, 0, 0,
 ju_MapEntry, 0, jl_Object, [ju_Map$Entry, jl_Cloneable], 0, 0, 0, 0,
@@ -17743,11 +18140,11 @@ ru_TerrainMath, 0, jl_Object, [], 1, 0, 0, 0,
 ju_AbstractMap$SimpleEntry, 0, jl_Object, [ju_Map$Entry, ji_Serializable], 1, 0, 0, 0,
 ju_TreeMap$TreeNode, 0, ju_AbstractMap$SimpleEntry, [], 0, 0, 0, 0,
 ju_WeakHashMap, 0, ju_AbstractMap, [ju_Map], 1, 0, 0, 0,
-jl_NegativeArraySizeException, 0, jl_RuntimeException, [], 1, 0, 0, 0,
-jlr_ReferenceQueue, 0, jl_Object, [], 1, 0, 0, 0,
+jl_NegativeArraySizeException, 0, jl_RuntimeException, [], 1, 0, 0, 0]);
+$rt_metadata([jlr_ReferenceQueue, 0, jl_Object, [], 1, 0, 0, 0,
 jlr_Reference, 0, jl_Object, [], 1025, 0, 0, 0,
-jlr_WeakReference, 0, jlr_Reference, [], 1, 0, 0, 0]);
-$rt_metadata([ju_WeakHashMap$Entry, 0, jlr_WeakReference, [ju_Map$Entry], 16, 0, 0, 0,
+jlr_WeakReference, 0, jlr_Reference, [], 1, 0, 0, 0,
+ju_WeakHashMap$Entry, 0, jlr_WeakReference, [ju_Map$Entry], 16, 0, 0, 0,
 ju_LinkedHashMapIterator, 0, jl_Object, [], 0, 0, 0, ["$hasNext", $rt_wrapFunction0(ju_LinkedHashMapIterator_hasNext)],
 ju_LinkedHashMapIterator$KeyIterator, 0, ju_LinkedHashMapIterator, [ju_Iterator], 0, 0, 0, ["$next", $rt_wrapFunction0(ju_LinkedHashMapIterator$KeyIterator_next)],
 aw_CaveMath, 0, jl_Object, [], 1, 0, () => aw_CaveMath_$callClinit(), 0,
@@ -17790,7 +18187,23 @@ $rt_export_main.javaException = $rt_javaException;
 let $rt_jso_marker = Symbol('jsoClass');
 (() => {
     let c;
+    c = ru_ContinentalNoise.prototype;
+    c.dungeonWarpZ = $rt_callWithReceiver(ru_ContinentalNoise_dungeonWarpZ$exported$1);
+    c.dungeonGeometry = $rt_callWithReceiver(ru_ContinentalNoise_dungeonGeometry$exported$0);
+    c.dungeonSeeds = $rt_callWithReceiver(ru_ContinentalNoise_dungeonSeeds$exported$2);
+    c.dungeonWarpX = $rt_callWithReceiver(ru_ContinentalNoise_dungeonWarpX$exported$3);
+    c = aw_Rwg2Exports$DungeonPoint.prototype;
+    c.complete = $rt_callWithReceiver(aw_Rwg2Exports$DungeonPoint_complete$exported$1);
+    c.sample = $rt_callWithReceiver(aw_Rwg2Exports$DungeonPoint_sample$exported$0);
 })();
-export { $rt_export_main as main, aw_Rwg2Exports_configure$exported$0 as configure, aw_Rwg2Exports_finalChunk$exported$1 as finalChunk, aw_Rwg2Exports_finalSamples$exported$2 as finalSamples, aw_Rwg2Exports_prepareGpuBlend$exported$3 as prepareGpuBlend, aw_Rwg2Exports_acceptGpuBlend$exported$4 as acceptGpuBlend, aw_Rwg2Exports_referenceGpuBlend$exported$5 as referenceGpuBlend, aw_Rwg2Exports_cancelGpuBlend$exported$6 as cancelGpuBlend, aw_Rwg2Exports_structureBlocks$exported$7 as structureBlocks, aw_Rwg2Exports_altarSurface$exported$8 as altarSurface,
-aw_Rwg2Exports_mask$exported$9 as mask, aw_Rwg2Exports_rawHeight$exported$10 as rawHeight, aw_Rwg2Exports_oreTerrainHeight$exported$11 as oreTerrainHeight, aw_Rwg2Exports_surfaces$exported$12 as surfaces, aw_Rwg2Exports_landmarkChunk$exported$13 as landmarkChunk, aw_Rwg2Exports_landmarkChunkParts$exported$14 as landmarkChunkParts, aw_Rwg2Exports_riverCandidateMask$exported$15 as riverCandidateMask, aw_Rwg2Exports_riverJunctionMaximum$exported$16 as riverJunctionMaximum, aw_Rwg2Exports_villageViable$exported$17 as villageViable,
-aw_Rwg2Exports_previewSamples$exported$18 as previewSamples };
+function $rt_export_class_ContinentalNoise_45()  {
+    throw new Error("Can't instantiate this class directly");
+};
+$rt_export_class_ContinentalNoise_45.prototype = ru_ContinentalNoise.prototype;
+function $rt_export_class_DungeonPoint_108()  {
+    throw new Error("Can't instantiate this class directly");
+};
+$rt_export_class_DungeonPoint_108.prototype = aw_Rwg2Exports$DungeonPoint.prototype;
+export { $rt_export_main as main, $rt_export_class_ContinentalNoise_45 as ContinentalNoise, $rt_export_class_DungeonPoint_108 as DungeonPoint, aw_Rwg2Exports_configure$exported$0 as configure, aw_Rwg2Exports_finalChunk$exported$1 as finalChunk, aw_Rwg2Exports_finalSamples$exported$2 as finalSamples, aw_Rwg2Exports_prepareGpuBlend$exported$3 as prepareGpuBlend, aw_Rwg2Exports_acceptGpuBlend$exported$4 as acceptGpuBlend, aw_Rwg2Exports_referenceGpuBlend$exported$5 as referenceGpuBlend, aw_Rwg2Exports_cancelGpuBlend$exported$6 as cancelGpuBlend,
+aw_Rwg2Exports_structureBlocks$exported$7 as structureBlocks, aw_Rwg2Exports_altarSurface$exported$8 as altarSurface, aw_Rwg2Exports_mask$exported$9 as mask, aw_Rwg2Exports_dungeonPointChunk$exported$10 as dungeonPointChunk, aw_Rwg2Exports_dungeonRawOcean$exported$11 as dungeonRawOcean, aw_Rwg2Exports_dungeonContinent$exported$12 as dungeonContinent, aw_Rwg2Exports_dungeonLakeIsLava$exported$13 as dungeonLakeIsLava, aw_Rwg2Exports_rawHeight$exported$14 as rawHeight, aw_Rwg2Exports_oreTerrainHeight$exported$15 as oreTerrainHeight,
+aw_Rwg2Exports_surfaces$exported$16 as surfaces, aw_Rwg2Exports_landmarkChunk$exported$17 as landmarkChunk, aw_Rwg2Exports_landmarkChunkParts$exported$18 as landmarkChunkParts, aw_Rwg2Exports_riverCandidateMask$exported$19 as riverCandidateMask, aw_Rwg2Exports_riverJunctionMaximum$exported$20 as riverJunctionMaximum, aw_Rwg2Exports_villageViable$exported$21 as villageViable, aw_Rwg2Exports_previewSamples$exported$22 as previewSamples };

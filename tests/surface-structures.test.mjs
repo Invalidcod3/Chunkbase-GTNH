@@ -71,6 +71,13 @@ test('Rogue consumes builtin roll before custom override and combines dimension 
  p.blacklist=[0];assert.equal(rogueTower(profile.biomes[1],random,p),null);
 });
 test('ore generation suppresses unstable TC predictions and rejected Rogue biomes produce no dungeon',async()=>{
- const p=structuredClone(profile);p.thaumcraft.genAmber=true;p.biomes[1].tags=['RIVER'];
- assert.deepEqual(await surfaceStructures(q,()=>1,p),[]);
+ const p=structuredClone(profile);p.biomes[1].tags=['RIVER'];
+ const provider=()=>createRwgProvider({}, {groups:{snow:[],cold:[],hot:[],wet:[],small:[]}}, {}, {surfaceProfile:p});
+ assert.equal(provider().thaumcraftOresEnabled,false);
+ for(const key of ['genCinnibar','genAmber','genInfusedStone']){
+   p.thaumcraft[key]=true;
+   assert.equal(provider().thaumcraftOresEnabled,true);
+   assert.deepEqual(await surfaceStructures(q,()=>1,p),[]);
+   p.thaumcraft[key]=false;
+ }
 });

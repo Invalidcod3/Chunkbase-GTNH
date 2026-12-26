@@ -94,7 +94,11 @@ function thaumcraftCandidates(seed,biome,t) {
     if(random.nextInt(60)===3){const x=cx*16+random.nextInt(16),z=cz*16+random.nextInt(16);if(biome(x,z).silverwood)return false;}
     if(random.nextInt(25)===7){const x=cx*16+random.nextInt(16),z=cz*16+random.nextInt(16);if(biome(x,z).greatwood>random.nextFloat())return false;}
     const x=cx*16+random.nextInt(16),z=cz*16+random.nextInt(16);
-    if(biome(x,z).hotSand&&random.nextInt(30)===0)for(let i=0;i<18;i++){random.nextInt(8);random.nextInt(8);random.nextInt(4);random.nextInt(4);random.nextInt(8);random.nextInt(8);}
+    if(biome(x,z).hotSand&&random.nextInt(30)===0)for(let i=0;i<18;i++){
+      random.nextInt(8);random.nextInt(8);
+      random.nextInt(4);random.nextInt(4);
+      random.nextInt(8);random.nextInt(8);
+    }
     return true;
   }
   function temple(cx,cz) {
@@ -119,9 +123,13 @@ function thaumcraftCandidates(seed,biome,t) {
   };
 }
 
+export function thaumcraftOresEnabled(settings) {
+  return settings.genCinnibar || settings.genAmber || settings.genInfusedStone;
+}
+
 export function verifyThaumcraftSite(q,sample,p,block) {
   const t=p.thaumcraft,{minX:x,minZ:z}=q.bounds,{kind,subtype}=q.verifyStructure;
-  if(t.genCinnibar || t.genAmber || t.genInfusedStone)return null;
+  if(thaumcraftOresEnabled(t))return null;
   const candidate=thaumcraftCandidates(BigInt(q.seed),surfaceBiome(sample,p),t);
   const point=candidate(Math.floor(x/16),Math.floor(z/16));
   if(!point || point.kind!==kind || point.subtype!==subtype || point.x!==x || point.z!==z)return null;
@@ -162,7 +170,7 @@ export async function surfaceStructures(q,sample,p,{signal,yieldTask=()=>new Pro
     }
   }
   // The reference deliberately omits chunks whose tree/node generation would alter RNG unpredictably.
-  if((wanted('THAUMCRAFT_AURA_NODE')||wanted('THAUMCRAFT_ELDRITCH_ALTAR'))&&!t.genCinnibar&&!t.genAmber&&!t.genInfusedStone) {
+  if((wanted('THAUMCRAFT_AURA_NODE')||wanted('THAUMCRAFT_ELDRITCH_ALTAR'))&&!thaumcraftOresEnabled(t)) {
     const minX=Math.floor(b.minX/16),minZ=Math.floor(b.minZ/16),maxX=Math.floor((b.maxX-1)/16),maxZ=Math.floor((b.maxZ-1)/16);
     if((maxX-minX+1)*(maxZ-minZ+1)>262144)throw new Error('神秘时代查询区块过多');
     const candidate=thaumcraftCandidates(seed,biome,t);

@@ -6,7 +6,8 @@ export function observePageLifecycle({suspend,resume,page=globalThis.document,ta
     if(next===hidden)return;
     hidden=next;(hidden?suspend:resume)();
   };
-  const hide=()=>{left=true;sync();},show=()=>{left=false;frozen=false;sync();};
+  const hide=()=>{left=true;sync();};
+  const show=()=>{left=false;frozen=false;sync();};
   const freeze=()=>{frozen=true;sync();},thaw=()=>{frozen=false;sync();};
   page.addEventListener('visibilitychange',sync);
   page.addEventListener('freeze',freeze);page.addEventListener('resume',thaw);

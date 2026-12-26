@@ -14,7 +14,15 @@ export function parseSavedSpawn(bytes){
       case 7:case 11:case 12:{const n=i32();if(n<0)throw Error('无效 NBT 数组');take(n*(type===7?1:type===11?4:8));return null;}
       case 8:return string();
       case 9:{const child=u8(),n=i32();if(n<0||n>200000||child===0&&n)throw Error('无效 NBT 列表');for(let i=0;i<n;i++)tag(child,depth+1);return null;}
-      case 10:{const result=new Map();for(let child;(child=u8())!==0;){const name=string();if(result.has(name))throw Error('重复 NBT 字段');result.set(name,{type:child,value:tag(child,depth+1)});}return result;}
+      case 10:{
+        const result=new Map();
+        for(let child;(child=u8())!==0;){
+          const name=string();
+          if(result.has(name))throw Error('重复 NBT 字段');
+          result.set(name,{type:child,value:tag(child,depth+1)});
+        }
+        return result;
+      }
       default:throw Error('不支持的 NBT 类型');
     }
   }
@@ -32,7 +40,15 @@ export async function readSavedSpawn(file){
   if(bytes[0]===31&&bytes[1]===139){
     if(typeof DecompressionStream==='undefined')throw Error('当前浏览器不支持读取压缩存档');
     const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(),chunks=[];let size=0;
-    try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>LIMIT)throw Error('解压后的存档超过 8 MiB');chunks.push(value);}}
+    try{
+      while(true){
+        const {done,value}=await reader.read();
+        if(done)break;
+        size+=value.length;
+        if(size>LIMIT)throw Error('解压后的存档超过 8 MiB');
+        chunks.push(value);
+      }
+    }
     catch(error){await reader.cancel().catch(()=>{});throw error;}finally{reader.releaseLock();}
     bytes=new Uint8Array(size);let p=0;for(const chunk of chunks){bytes.set(chunk,p);p+=chunk.length;}
   }

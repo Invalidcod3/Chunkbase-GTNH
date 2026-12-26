@@ -3,6 +3,7 @@
   "packs": [
     {
       "id": "rwg2-smooth-2.0.6",
+      "workerBiomeFields": "key-en",
       "apiVersion": 1,
       "browserExecutable": true,
       "entry": "./rwg2/provider.js",
@@ -1130,6 +1131,7 @@
     },
     {
       "id": "rwg2-smooth-2.0.9",
+      "workerBiomeFields": "key-en",
       "apiVersion": 1,
       "browserExecutable": true,
       "entry": "./rwg2-209/provider.js",

@@ -3,6 +3,7 @@
 import {parentPort,workerData} from 'node:worker_threads';
 import {readFile} from 'node:fs/promises';
 const queued=[];
+if (workerData?.deviceMemory) Object.defineProperty(navigator,'deviceMemory',{value:workerData.deviceMemory});
 globalThis.self={name:workerData?.name,postMessage:(data,transfer)=>parentPort.postMessage(data,transfer)};
 globalThis.fetch=async url=>{
   if(workerData?.traceFetch)parentPort.postMessage({fetch:new URL(url).pathname});

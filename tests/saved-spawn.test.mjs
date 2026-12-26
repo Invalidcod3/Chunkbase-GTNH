@@ -4,8 +4,7 @@ import {gzipSync} from 'node:zlib';
 import {parseSavedSpawn,readSavedSpawn,matchingSavedSpawn,includeSavedSpawn} from '../dist/saved-spawn.js';
 import {acceptsSpawnSurface,SPAWN_PROVIDERS,rwgSpawn} from '../dist/engine/navigation.js';
 import {JavaRandom} from '../dist/engine/random.js';
-import vm from 'node:vm';
-import {readFile} from 'node:fs/promises';
+import {bindSpawnControls} from '../dist/world-controls.js';
 import {csv,journeyMap} from '../dist/export.js';
 const text=s=>{const value=Buffer.from(s),n=Buffer.alloc(2);n.writeUInt16BE(value.length);return Buffer.concat([n,value]);};
 function fixture(seed=-8138049151491905853n,x=-58,y=64,z=-180){
@@ -23,20 +22,48 @@ test('raw and gzip level.dat preserve signed 64-bit seed and recorded XYZ',async
     const waypoint=JSON.parse(new TextDecoder().decode(zip.subarray(start,start+header.getUint32(18,true))));assert.equal(waypoint.y,64);
   }
 });
-test('import, same-seed replacement and clear synchronize the selected spawn and ignore late file reads',async()=>{
-  const app=await readFile(new URL('../dist/app.js',import.meta.url),'utf8'),elements=new Map(),moves=[];
+function spawnFixture(predict) {
+  const elements=new Map(),moves=[],messages=[];
   const $=id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id);};
-  const s={$,seed:0n,dimension:'overworld',language:'zh',savedSpawn:null,spawnImportRevision:0,worldRevision:0,readSavedSpawn,matchingSavedSpawn,
-    dimensions:[{key:'overworld',spawn:true}],renderCapabilities(){},toast(){},view:{goto:(x,z)=>moves.push([x,z])}};
-  s.loadWorld=()=>{s.seed=BigInt($('seed').value);s.worldRevision++;s.view.selected=null;s.detail=null;};
-  s.showDetail=point=>s.detail=point;s.request=async()=>matchingSavedSpawn(s.savedSpawn,s)||{status:'UNAVAILABLE'};
-  vm.runInNewContext(app.slice(app.indexOf("$('spawn').onclick="),app.indexOf('$("retry-map").onclick =')),s);
+  const s={seed:'0',dimension:'overworld',worldRevision:0,view:{goto:(x,z)=>moves.push([x,z])}};
+  const controls=bindSpawnControls({$,view:s.view,getWorld:()=>s,canPredict:()=>true,
+    loadWorld(){
+      s.seed=$('seed').value;s.worldRevision++;s.view.selected=null;s.detail=null;
+      controls.sync();
+    },
+    showDetail:point=>s.detail=point,toast:message=>messages.push(message),
+    request:predict || (async()=>matchingSavedSpawn(controls.record,s)||{status:'UNAVAILABLE'}),
+  });
+  return {s,$,moves,messages,controls};
+}
+test('import, same-seed replacement and clear synchronize the selected spawn and ignore late file reads',async()=>{
+  const {s,$,moves,controls}=spawnFixture();
   $('saved-spawn-file').files=[new Blob([fixture()])];await $('saved-spawn-file').onchange();assert.equal(s.detail.x,-58);
   $('saved-spawn-file').files=[new Blob([fixture(-8138049151491905853n,123,75,-99)])];await $('saved-spawn-file').onchange();assert.equal(s.detail.x,123);assert.equal(s.view.selected.y,75);
-  let resolve;s.readSavedSpawn=()=>new Promise(r=>resolve=r);const pending=$('saved-spawn-file').onchange();
-  $('clear-saved-spawn').onclick();resolve(parseSavedSpawn(fixture()));await pending;
-  assert.equal(s.savedSpawn,null);assert.equal(s.detail,null);assert.equal(s.view.selected,null);
+  assert.equal($('clear-saved-spawn').hidden,false);
+  const read=Promise.withResolvers();
+  $('saved-spawn-file').files=[{arrayBuffer:()=>read.promise}];
+  const pending=$('saved-spawn-file').onchange();
+  $('clear-saved-spawn').onclick();read.resolve(fixture());await pending;
+  assert.equal(controls.record,null);assert.equal(s.detail,null);assert.equal(s.view.selected,null);
+  assert.equal($('clear-saved-spawn').hidden,true);
   const before=moves.length;await $('spawn').onclick();assert.equal(moves.length,before,'unavailable coordinates never reach map.goto');
+});
+test('an obsolete spawn read or prediction cannot interrupt a newer world',async()=>{
+  const old=Promise.withResolvers(), next=Promise.withResolvers(),file=Promise.withResolvers();
+  const {s,$,moves,messages,controls}=spawnFixture((_,q)=>q.seed==='0'?old.promise:next.promise);
+  $('saved-spawn-file').files=[{arrayBuffer:()=>file.promise}];
+  const reading=$('saved-spawn-file').onchange(),first=$('spawn').onclick();
+  s.worldRevision++;s.seed='42';controls.sync();
+  const second=$('spawn').onclick();
+  file.reject(Error('stale file'));old.reject(Error('stale prediction'));
+  await Promise.all([reading,first]);
+  assert.equal($('spawn').disabled,true);
+  assert.deepEqual(messages,[]);
+  next.resolve({x:-81,z:62});
+  await second;
+  assert.deepEqual(moves,[[-81,62]]);
+  assert.equal($('spawn').disabled,false);
 });
 test('malformed NBT and decompression bombs are rejected with bounded decoded size',async()=>{
   const raw=fixture();assert.throws(()=>parseSavedSpawn(raw.subarray(0,-2)));assert.throws(()=>parseSavedSpawn(Buffer.concat([raw,Buffer.from([1])])));

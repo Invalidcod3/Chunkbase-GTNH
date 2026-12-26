@@ -101,6 +101,7 @@ def steps(config):
         for name in ['runtime_tools', 'worldgen_workflow']:
             add('package', 'python-'+name, ['{python}', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_'+name+'.py'])
     js('package', 'build-release', 'build-release', '--runtime-dir', 'private-packs/rwg-local-preview' if config['mode']=='refresh' else 'runtime',
+       *(['--previous-deploy', '{previousDeploy}'] if config.get('previousDeploy') else []),
        outputs=['artifacts/chunkbase-gtnh-cloudflare.zip', 'artifacts/chunkbase-gtnh-source.zip', 'artifacts/RELEASE-SHA256SUMS.txt', 'artifacts/release-report.json'],
        help='检查完整函数包、环境标识和入口模块；基础 dist 不能代替完整运行时。')
     js('package', 'verify-release', 'verify-release')

@@ -1,9 +1,10 @@
-import { readdir, readFile, mkdir, writeFile } from "node:fs/promises";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { zipStore } from "../dist/export.js";
+import { releaseFiles, sourceDirectories, sourceFiles as rootFiles } from "./release-runtime.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const check = spawnSync(
   process.execPath,
@@ -13,11 +14,8 @@ const check = spawnSync(
 if (check.status !== 0) process.exit(check.status || 1);
 async function collect(directory, prefix = "") {
   const files = [];
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const file = path.join(directory, entry.name),
-      name = prefix + entry.name;
-    if (entry.isDirectory()) files.push(...(await collect(file, name + "/")));
-    else files.push([name, new Uint8Array(await readFile(file))]);
+  for (const name of await releaseFiles(directory)) {
+    files.push([prefix + name, new Uint8Array(await readFile(path.join(directory, name)))]);
   }
   return files.sort(([a], [b]) => a.localeCompare(b));
 }
@@ -35,18 +33,9 @@ console.log(
   `Packaged ${files.length} files (${Math.round(buffer.length / 1024)} KiB): artifacts/amidst-gtnh-web-static.zip`,
 );
 const sourceFiles = [];
-for (const name of ["dist", "docs", "tests", "tools"])
-  for (const entry of await collect(path.join(root, name), name + "/"))
-    if (!entry[0].includes("__pycache__/") && !entry[0].endsWith(".pyc"))
-      sourceFiles.push(entry);
-for (const name of [
-  "README.md",
-  "LICENSE",
-  ".gitignore",
-  ".gitattributes",
-  "package.json",
-  "reference-lock.json",
-])
+for (const name of sourceDirectories)
+  sourceFiles.push(...await collect(path.join(root, name), name + "/"));
+for (const name of rootFiles)
   sourceFiles.push([
     name,
     new Uint8Array(await readFile(path.join(root, name))),

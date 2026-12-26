@@ -107,8 +107,8 @@ export const dimensions = [
   },
 ];
 // Local function packs can add dimensions without changing map/cache code.
-export function registerDimension(entry) {
-  let d=dimensions.find(d=>d.key===entry.key);
+export function registerDimension(entry, catalog = dimensions) {
+  let d=catalog.find(d=>d.key===entry.key);
   if(d){
     for(const key of ['zh','en'])if(typeof entry[key]==='string'&&entry[key])d[key]=entry[key];
     return d;
@@ -117,7 +117,7 @@ export function registerDimension(entry) {
     ||typeof entry.zh!=='string'||!entry.zh||typeof entry.en!=='string'||!entry.en)throw new Error('新增维度缺少有效名称或 ID');
   d={key:entry.key,id:entry.id,zh:entry.zh,en:entry.en,map:false,structures:false,
     note:'此维度已接入资源预测；底图及专属结构以已安装功能为准。'};
-  dimensions.push(d);return d;
+  catalog.push(d);return d;
 }
 const legacyBiomes = {
   3000: { zh: "末地虚空", en: "End void", color: "#17131f" },

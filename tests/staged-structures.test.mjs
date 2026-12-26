@@ -30,3 +30,26 @@ test('a failed optional centre preview still allows the regular near-view scan',
   assert.deepEqual(calls,['seed','full']);
   assert.deepEqual(result,{items:[marker],truncated:false});
 });
+
+test('an unpublished full batch still retires its previews without mutating earlier frames',async()=>{
+  const bounds={minX:-513,minZ:-1,maxX:268,maxZ:1};
+  const seed=[-513,-512,-257,-256,-1,0,255,256,267].map(x=>({x,z:0,kind:'MINESHAFT'}));
+  const inside=(p,b)=>p.x>=b.minX && p.x<b.maxX && p.z>=b.minZ && p.z<b.maxZ;
+  const covered=[],frames=[],final=[];
+  await collectStagedStructureView(async(_,q)=>{
+    if(q.structureGroup==='seed')return seed.filter(m=>inside(m,q.bounds));
+    covered.push(q.bounds);
+    return [{x:q.bounds.minX,z:q.bounds.minZ,kind:'VILLAGE'}];
+  },{bounds},{concurrency:4,centreFirst:true,
+    shouldPublish:p=>p.scanned===1 || p.scanned===p.total || p.scanned===7,
+    onBatch(items,p){
+      if(p.phase==='seed'){if(p.scanned===p.total)final.push(...items);return;}
+      const processed=covered.slice(0,p.scanned);
+      const expected=processed.map(b=>({x:b.minX,z:b.minZ,kind:'VILLAGE'}))
+        .concat(final.filter(m=>!processed.some(b=>inside(m,b))));
+      assert.deepEqual(p.bounds,processed.at(-1));
+      frames.push({items,expected});
+    }});
+  assert.equal(frames.length,3);
+  for(const f of frames)assert.deepEqual(f.items,f.expected);
+});

@@ -1,11 +1,52 @@
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {existsSync} from 'node:fs';
 import {createProspectingProvider} from '../dist/engine/prospecting.js';
 import {validateResources} from '../dist/engine/resources.js';
 const root=new URL('../private-packs/runtime-session/',import.meta.url);
-const profile=JSON.parse(await readFile(new URL('resource-profile.json',root),'utf8'));
-const reference=JSON.parse(await readFile(new URL('resource-reference.json',root),'utf8'));
+const baseBytes=await readFile(new URL('resource-profile.json',root));
+const profile=JSON.parse(baseBytes);
+const captureDir=new URL('ore-generation/',root);
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+const generationHashes={};
+let previewBytes;
+if (existsSync(captureDir)) {
+  const bytes=await readFile(new URL('resource-profile.json',captureDir));
+  const receipt=await readFile(new URL('resource-capture-receipt.json',captureDir));
+  assert.equal(hash(bytes),JSON.parse(receipt).profileSha256,'Generation capture does not match its receipt');
+  const captured=JSON.parse(bytes);
+  assert.equal(captured.schemaVersion,profile.schemaVersion);
+  assert.equal(captured.orePattern,profile.orePattern);
+  assert.equal(captured.runtimeOrePattern,profile.runtimeOrePattern);
+  assert.equal(captured.dimensions.length,profile.dimensions.length);
+  for (const [index,dimension] of profile.dimensions.entries()) {
+    const source=captured.dimensions[index];
+    const entries=dimension.ores??[], layers=source.ores??[];
+    assert.deepEqual([source.id,source.name,source.oreChance,layers.length],
+      [dimension.id,dimension.name,dimension.oreChance,entries.length],'Generation capture dimension mismatch');
+    for (const [slot,entry] of entries.entries()) {
+      const {weight,display,generation}=layers[slot];
+      const where=`Generation capture mismatch in dimension ${dimension.id}, candidate ${slot}`;
+      assert.deepEqual([weight,display],[entry.weight,entry.display],where);
+      assert.ok(typeof generation?.id==='string' && generation.id.length>0,where);
+      for (const key of ['minY','maxY','size','density','primary']) assert.ok(Number.isInteger(generation[key]),where);
+      assert.ok(generation.minY>=0 && generation.maxY<=255 && generation.maxY-generation.minY>=6
+        && generation.size>0 && generation.size<=32767 && generation.density>0 && generation.density<=32767
+        && generation.primary>=-2147483648 && generation.primary<=2147483647,where);
+      if (display!==null) assert.equal(profile.ores[display].id,generation.id,where);
+      if (entry.generation!==undefined) assert.deepEqual(entry.generation,generation,where);
+      entry.generation=generation;
+    }
+  }
+  previewBytes=Buffer.from(JSON.stringify(profile));
+  for (const [file,data] of [['ore-generation/resource-profile.json',bytes],
+      ['ore-generation/resource-capture-receipt.json',receipt],['resource-preview-profile.json',previewBytes]]) {
+    generationHashes['private-packs/runtime-session/'+file]=hash(data);
+  }
+}
+const referenceBytes=await readFile(new URL('resource-reference.json',root));
+const reference=JSON.parse(referenceBytes);
 assert.equal(reference.complete,true,'Incomplete live capture');
 const provider=createProspectingProvider(profile,Object.fromEntries(profile.dimensions.map(d=>[d.name,d.id])));
 const ap=JSON.parse(await readFile(new URL('asteroid-resource-profile.json',root),'utf8'));
@@ -32,8 +73,13 @@ for(const {query:q,response} of reference.cases) {
 }
 report.dimensions=[...dimensions].sort((a,b)=>a-b);
 assert.ok(report.cases>=100&&report.ores>0&&report.fluidFields>0,'Insufficient coverage');
-report.hashes={};
-for(const name of ['private-packs/runtime-session/resource-profile.json','private-packs/runtime-session/resource-reference.json','private-packs/runtime-session/resource-capture-receipt.json','dist/engine/prospecting.js','dist/engine/random.js','dist/engine/resources.js'])
-  report.hashes[name]=createHash('sha256').update(await readFile(new URL('../'+name,import.meta.url))).digest('hex');
+report.hashes={'private-packs/runtime-session/resource-profile.json':hash(baseBytes),
+  'private-packs/runtime-session/resource-reference.json':hash(referenceBytes)};
+for(const name of ['private-packs/runtime-session/resource-capture-receipt.json','dist/engine/prospecting.js','dist/engine/legacy-ores.js','dist/engine/overworld.js','dist/engine/random.js','dist/engine/resources.js'])
+  report.hashes[name]=hash(await readFile(new URL('../'+name,import.meta.url)));
+if (previewBytes) {
+  await writeFile(new URL('resource-preview-profile.json',root),previewBytes);
+  Object.assign(report.hashes,generationHashes);
+}
 await writeFile(new URL('resource-validation.json',root),JSON.stringify(report,null,2));
 console.log(JSON.stringify({...report,hashes:undefined}));

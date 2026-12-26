@@ -1,10 +1,13 @@
 // GalacticGreg selector from reference EndAsteroidPredictor (GPL-3.0).
 // Exclusions model a fresh End for the requested seed, without a loaded game world.
-import {long,parseSeed} from './random.js';
-import {XstrRandom} from './prospecting.js';
-import {islandInRegion} from './end.js';
+import {long,parseSeed,XstrRandom} from './random.js';
+import {chaosExcludes,freshIslandExcludes,islandInRegion} from './end.js';
 import {predictStructures,validateBounds} from './native.js';
-import {validateAsteroidResources,selectAsteroidResource,createFreshEndClassifier} from './asteroid-resources.js';
+import {validateAsteroidResources,selectGeneratedEndAsteroid,createFreshEndClassifier,supportsEndReplay,verifyEndAsteroid} from './asteroid-resources.js';
+import {matchLegacyAsteroids,selectLegacyAsteroid,verifyLegacyAsteroid} from './legacy-ores.js';
+import {oreGenerator} from './overworld.js';
+
+export {chaosExcludes,freshIslandExcludes};
 
 export const asteroidKinds=Object.freeze({
   'ore.mix.naquadah':'END_NAQUADAH_ASTEROID',
@@ -43,30 +46,27 @@ export function selectAsteroid(seed,cx,cz,p) {
   const x=cx*16+random.nextInt(16);random.nextInt(p.maxY-p.minY);
   return {kind,x,z:cz*16+random.nextInt(16)};
 }
-export function chaosExcludes(cx,cz,{chaosEnabled,chaosRadius,chaosSeparation:s}) {
-  if(!chaosEnabled||chaosRadius<=0)return false;
-  // DE rounds absolute coordinates; negative half-spacing ties round away from zero.
-  const nearest=v=>Math.sign(v)*(Math.abs(v)-Math.abs(v)%s+(Math.abs(v)%s>=Math.trunc(s/2)?s:0));
-  const x=nearest(cx*16),z=nearest(cz*16);
-  return Boolean(x||z)&&(cx*16+8-x)**2+(cz*16+8-z)**2<=chaosRadius**2;
-}
-export function freshIslandExcludes(seed,cx,cz,lookup=islandInRegion) {
-  // GT's scanner stores the island start at index +7 then checks a +/-7 window.
-  // Thus the exclusion is an inclusive 15x15 chunk square starting at the island start.
-  for(let rx=Math.floor((cx-14)/28);rx<=Math.floor(cx/28);rx++)
-    for(let rz=Math.floor((cz-14)/28);rz<=Math.floor(cz/28);rz++) {
-      const i=lookup(seed,rx,rz);
-      if(i&&cx>=i.cx&&cx<=i.cx+14&&cz>=i.cz&&cz<=i.cz+14)return true;
-    }
-  return false;
-}
 export function createAsteroidProvider(input,{resourceProfile,yieldTask=()=>new Promise(r=>setTimeout(r,0)),now=()=>performance.now()}={}) {
-  const legacyProfile=validateAsteroidProfile(structuredClone(input));
+  const baseProfile=validateAsteroidProfile(structuredClone(input));
   const resources=resourceProfile?validateAsteroidResources(structuredClone(resourceProfile)):null;
   const end=resources?.dimensions.find(d=>d.routing==='end');
   if(resources&&(!end||end.id!==1))throw new Error('末地小行星资源维度不匹配');
-  const profile=end?{...legacyProfile,...end.config,...resources.end}:legacyProfile;
-  return {apiVersion:1,async predictStructures(q,{signal}={}) {
+  const profile=end?{...baseProfile,...end.config,...resources.end}:baseProfile;
+  const legacyEnd=matchLegacyAsteroids(end,baseProfile);
+  async function verifyStructurePoint(q,{signal}={}) {
+    const kind=q.verifyStructure?.kind;
+    const id=Object.keys(asteroidKinds).find(id=>asteroidKinds[id]===kind);
+    if (q.dimension!=='end' || !legacyEnd || !id) return undefined;
+    const legacy=oreGenerator(q.config)==='gt-2.8.4';
+    if (!legacy && !supportsEndReplay(end,legacyEnd)) return undefined;
+    validateBounds(q.bounds,1);
+    const point=(await scan(q,{signal})).find(m=>m.kind===kind);
+    if (!point) return legacy ? {basis:'seed',options:[null]} : undefined;
+    const seed=BigInt(parseSeed(q.seed));
+    return legacy ? verifyLegacyAsteroid(seed,point,{signal,yieldTask,now})
+      : verifyEndAsteroid(seed,point,id,{signal,yieldTask,now});
+  }
+  async function scan(q,{signal}={}) {
     if(q.dimension!=='end')return null;
     const seed=BigInt(parseSeed(q.seed)),b=q.bounds;validateBounds(b);
     if(signal?.aborted)throw new Error('CANCELLED');
@@ -79,18 +79,33 @@ export function createAsteroidProvider(input,{resourceProfile,yieldTask=()=>new 
     const minX=Math.floor(b.minX/16),maxX=Math.floor((b.maxX-1)/16),minZ=Math.floor(b.minZ/16),maxZ=Math.floor((b.maxZ-1)/16);
     if((maxX-minX+1)*(maxZ-minZ+1)>262144)throw new Error('小行星扫描范围过大，请放大地图');
     const cache=new Map(),lookup=(s,rx,rz)=>{const key=`${rx}:${rz}`;if(!cache.has(key))cache.set(key,islandInRegion(s,rx,rz));return cache.get(key);};
-    const isVoid=end?createFreshEndClassifier(seed,resources.end,q.config):null;
+    const legacy=legacyEnd && oreGenerator(q.config)==='gt-2.8.4';
+    const isVoid=end&&!legacy?createFreshEndClassifier(seed,resources.end,q.config):null;
+    function candidate(cx,cz) {
+      if (legacy) {
+        const rock=selectLegacyAsteroid(seed,cx,cz), kind=asteroidKinds[rock?.id];
+        return kind && {kind,x:rock.x,y:rock.y,z:rock.z,size:rock.size,legacyAsteroid:true,
+          certainty:'POSSIBLE',source:'GregTech 2.8.4'};
+      }
+      let c;
+      if (end) {
+        const deposit=selectGeneratedEndAsteroid(seed,cx,cz,end);
+        const kind=deposit?.kind==='ASTEROID_VEIN' && asteroidKinds[deposit.id.slice('asteroid.vein:'.length)];
+        if (kind && !excluded.has(kind) && isVoid(cx,cz)) c={kind,x:deposit.x,y:deposit.y,z:deposit.z,size:deposit.size};
+      } else {
+        c=selectAsteroid(seed,cx,cz,profile);
+        if (c && (chaosExcludes(cx,cz,config)||freshIslandExcludes(seed,cx,cz,lookup))) return null;
+      }
+      return c && {...c,subtype:'GalacticGreg End asteroid',certainty:'EXACT_FRESH_END',source:'GregTech / GalacticGreg'};
+    }
     let deadline=now()+16;
     for(let cz=minZ;cz<=maxZ;cz++)for(let cx=minX;cx<=maxX;cx++) {
-      const deposit=end?selectAsteroidResource(seed,end.id,cx,cz,end):null;
-      const kind=deposit?.kind==='ASTEROID_VEIN'?asteroidKinds[deposit.id.slice('asteroid.vein:'.length)]:null;
-      const c=end?(kind?{kind,x:deposit.x,y:deposit.y,z:deposit.z,size:deposit.size}:null):selectAsteroid(seed,cx,cz,profile);
-      if(c&&!excluded.has(c.kind)&&c.x>=b.minX&&c.x<b.maxX&&c.z>=b.minZ&&c.z<b.maxZ
-          &&(isVoid?isVoid(cx,cz):!chaosExcludes(cx,cz,config)&&!freshIslandExcludes(seed,cx,cz,lookup)))
-        result.push({...c,subtype:'GalacticGreg End asteroid',certainty:'EXACT_FRESH_END',source:'GregTech / GalacticGreg'});
+      const c=candidate(cx,cz);
+      if(c&&!excluded.has(c.kind)&&c.x>=b.minX&&c.x<b.maxX&&c.z>=b.minZ&&c.z<b.maxZ) result.push(c);
       if(now()>=deadline){await yieldTask();if(signal?.aborted)throw new Error('CANCELLED');deadline=now()+16;}
     }
     if(signal?.aborted)throw new Error('CANCELLED');
     return result;
-  }};
+  }
+  return {apiVersion:1,predictStructures:scan,verifyStructurePoint};
 }

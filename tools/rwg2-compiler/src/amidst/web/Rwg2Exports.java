@@ -1,7 +1,10 @@
 package amidst.web;
 import java.util.*;
 import net.minecraft.world.biome.BiomeGenBase;
+import org.teavm.jso.JSBody;
+import org.teavm.jso.JSByRef;
 import org.teavm.jso.JSExport;
+import org.teavm.jso.JSObject;
 import rwg2.biomes.base.BaseBiomes;
 import rwg2.biomes.realistic.RealisticBiomeBase;
 import rwg2.support.Support;
@@ -12,6 +15,8 @@ import net.minecraft.world.gen.MapGenCaves;
 import rwg2.config.ConfigRWG;
 import rwg2.map.LavaCaveLandmark;
 import rwg2.biomes.realistic.ocean.RealisticBiomeIslandVolcano;
+import rwg2.biomes.realistic.ocean.RealisticBiomeOcean;
+import rwg2.util.ContinentalNoise;
 
 public class Rwg2Exports {
     private static ChunkManagerRealistic manager;
@@ -27,6 +32,9 @@ public class Rwg2Exports {
     private static final Map<String,int[]> biomeCache=new LinkedHashMap<String,int[]>(1024,.75f,true){
         protected boolean removeEldestEntry(Map.Entry<String,int[]> entry){return size()>1024;}
     };
+    // Both samplers write native 16x16 coordinates. A successful sparse pass
+    // overwrites every requested cell before it is copied into the cache.
+    private static final int[] sparseScratch=new int[256];
     private static final Map<Long,float[]> heightCache=new LinkedHashMap<Long,float[]>(128,.75f,true){
         protected boolean removeEldestEntry(Map.Entry<Long,float[]> entry){return size()>128;}
     };
@@ -55,10 +63,17 @@ public class Rwg2Exports {
         String key=cx+":"+cz+":"+stride+":"+offsetX+":"+offsetZ;
         cached=biomeCache.get(key);
         if(cached!=null)return cached;
-        int[] result=new int[256];
+        int[] result=stride==1?new int[256]:sparseScratch;
         if(!oceanIds(cx,cz,result,stride,offsetX,offsetZ)
                 &&!generator.mapBiomeIds(manager,cx*16,cz*16,result,stride,offsetX,offsetZ)){
             replay(cx,cz,false);result=ids();key=dense;
+        }else if(stride!=1){
+            int side=16/stride;
+            result=new int[side*side];
+            int index=0;
+            for(int z=offsetZ;z<16;z+=stride)for(int x=offsetX;x<16;x+=stride){
+                result[index++]=sparseScratch[z*16+x];
+            }
         }
         biomeCache.put(key,result);return result;
     }
@@ -95,7 +110,9 @@ public class Rwg2Exports {
         for(int row=bz;row<Math.min(height,bz+8);row++)for(int col=bx;col<Math.min(width,bx+8);col++){
             int wx=x+col*step,wz=z+row*step;
             int[] chunk=mapChunk(Math.floorDiv(wx,16),Math.floorDiv(wz,16),stride,offsetX,offsetZ);
-            result[row*width+col]=chunk[(wz&15)*16+(wx&15)];
+            int localX=wx&15,localZ=wz&15;
+            int index=chunk.length==256?localZ*16+localX:(localZ/stride)*(16/stride)+localX/stride;
+            result[row*width+col]=chunk[index];
         }
         return result;
     }
@@ -130,6 +147,9 @@ public class Rwg2Exports {
     public static BiomeGenBase rawBiome(int x,int z){return manager.getBiomeGenAt(x,z);}
     private static void underground(int cx,int cz){
         replay(cx,cz,true);
+        carveUnderground(cx,cz);
+    }
+    private static void carveUnderground(int cx,int cz){
         if(ConfigRWG.generateCaves)caves.generate(null,generator.worldObj,cx,cz,generator.chunkBlocks);
         if(Support.volcanoIsland instanceof RealisticBiomeIslandVolcano)
             ((RealisticBiomeIslandVolcano)Support.volcanoIsland).generateMagmaChamber(generator.chunkBlocks,generator.chunkMetadata,cx,cz,manager);
@@ -185,10 +205,102 @@ public class Rwg2Exports {
         return 0;
     }
     @JSExport public static byte[] mask(int cx,int cz){
-        underground(cx,cz);byte[] result=new byte[65536];
-        for(int i=0;i<result.length;i++){Block b=generator.chunkBlocks[i];result[i]=(byte)(b==null||b==Blocks.air?1:b.getMaterial().isSolid()?0:2);}
+        underground(cx,cz);
+        return currentDungeonMask();
+    }
+    private static byte dungeonMaterial(Block block) {
+        return (byte)(block==null || block==Blocks.air ? 1 : block.getMaterial().isSolid() ? 0 : 2);
+    }
+    private static byte[] currentDungeonMask() {
+        Block[] blocks = generator.chunkBlocks;
+        byte[] result = new byte[blocks.length];
+        Block previous = null;
+        byte value = 1;
+        for (int i = 0; i < blocks.length; i++) {
+            if (blocks[i] != previous) {
+                previous = blocks[i];
+                value = dungeonMaterial(previous);
+            }
+            result[i] = value;
+        }
         return result;
     }
+
+    @JSExport public static DungeonPoint dungeonPointChunk(int cx,int cz) {
+        return new DungeonPoint(cx,cz);
+    }
+    @JSExport public static boolean dungeonRawOcean(int x,int z) {
+        return BlendCache.sample(manager,x,z) instanceof RealisticBiomeOcean;
+    }
+    @JSExport public static ContinentalNoise dungeonContinent() {
+        return manager.dungeonContinent();
+    }
+    @JSExport public static boolean dungeonLakeIsLava(int x,int z) {
+        return manager.dungeonContinent()!=null && manager.getLavaCaveCoordinates(x,z)!=Long.MIN_VALUE;
+    }
+
+    public static final class DungeonPoint {
+        private final int cx, cz;
+        private final DungeonReach reach;
+        private final byte[] landmarks = new byte[256];
+        private Block[] blocks;
+        private byte[] metadata;
+
+        private DungeonPoint(int cx,int cz) {
+            this.cx = cx;
+            this.cz = cz;
+            reach = new DungeonReach(cx,cz);
+            Arrays.fill(landmarks,(byte)-1);
+            if (ConfigRWG.generateCaves) {
+                reach.activate();
+                try {
+                    caves.generate(null,generator.worldObj,cx,cz,generator.chunkBlocks);
+                } finally {
+                    DungeonReach.clear();
+                }
+            }
+        }
+
+        @JSBody(params="value",script="return value < 0 ? undefined : value;")
+        private static native JSObject materialOrUnknown(int value);
+
+        @JSExport public JSObject sample(int x,int y,int z) {
+            return materialOrUnknown(sampleMaterial(x,y,z));
+        }
+        private int sampleMaterial(int x,int y,int z) {
+            int column = (x&15)*16 + (z&15);
+            if (reach.contains(column,y)) return -1;
+            if (landmarks[column]<0) {
+                landmarks[column] = (byte)(manager.getVolcanoCoordinates(x,z)!=Long.MIN_VALUE
+                    || manager.getLavaCaveCoordinates(x,z)!=Long.MIN_VALUE ? 1 : 0);
+            }
+            if (landmarks[column]!=0) return -1;
+            if (blocks==null) {
+                replay(cx,cz,true);
+                blocks = generator.chunkBlocks.clone();
+                metadata = generator.chunkMetadata.clone();
+            }
+            return dungeonMaterial(blocks[column*256+y]);
+        }
+
+        @JSByRef @JSExport public byte[] complete() {
+            if (blocks==null) return mask(cx,cz);
+            Block[] scratchBlocks = generator.chunkBlocks;
+            byte[] scratchMetadata = generator.chunkMetadata;
+            generator.chunkBlocks = blocks;
+            generator.chunkMetadata = metadata;
+            try {
+                carveUnderground(cx,cz);
+                return currentDungeonMask();
+            } finally {
+                generator.chunkBlocks = scratchBlocks;
+                generator.chunkMetadata = scratchMetadata;
+                blocks = null;
+                metadata = null;
+            }
+        }
+    }
+
     @JSExport public static float rawHeight(int x,int z){
         int cx=Math.floorDiv(x,16),cz=Math.floorDiv(z,16);long key=((long)cx<<32)^(cz&0xffffffffL);
         if(!heightCache.containsKey(key))replay(cx,cz,true);

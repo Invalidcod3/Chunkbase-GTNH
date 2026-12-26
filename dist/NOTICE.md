@@ -28,7 +28,7 @@ Chunkbase NH 页面主题来自维护者提供的 Illustrator / PDF 设计。NH 
 
 新增村庄、下界要塞、LootGames、Tinkers' Construct、AE2 及尖塔标记同样沿用参考项目中的对应图标；Automagy 尖塔与旧图一致使用 Thaumcraft 祭坛图标。资源绘制规则移植自参考项目的 `ProspectingOverlay`。资源算法依据原 Worker / GregTech 的预测规则；维护者私有包中的配置来自 GregTech / GalacticGreg，名称、配色和纹理由 Visual Prospecting 提供。默认分发包不包含该运行时资源目录或纹理。
 
-末地小行星使用参考项目中的 GregTech 硅岩粉、白钨矿粉和铂粉标记。私有小行星包读取 GalacticGreg 初始化的矿物权重，并按输入种子的全新末地计算岛屿避让；默认包不包含这套实际配置。原 Worker 的 HEE 避让读取已加载世界，可能与输入种子的全新末地不同。
+末地小行星使用参考项目中的 GregTech 硅岩粉、白钨矿粉和铂粉标记。完整包的 2.9.0+ 矿脉算法读取 GalacticGreg 初始化的矿物权重，并按输入种子的全新末地计算岛屿避让。2.8.4 的矿脉及末地小行星预测依据 [GT5U 5.09.51.482](https://github.com/GTNewHorizons/GT5-Unofficial/tree/5.09.51.482) 的 OreMixes、GTWorldgenerator 和 WorldgenGTOreLayer。RWG-Alpha 主世界可依据地形估算矿脉重抽，实际区块加载顺序和岩层仍可能影响结果。原 Worker 的 HEE 避让读取已加载世界，可能与输入种子的全新末地不同。
 
 暮色森林的 17 类可预测特征沿用原魔法地图图标，刷怪笼候选沿用 Minecraft 标记。暮色底图、原版洞穴及 Hodgepodge 随机数优化在私有维护包中编译为浏览器函数。暮色配色运行参考 Amidst 的默认配色规则生成；命名空间是本工具声明的旧群系别名。刷怪笼仅为候选，额外生成事件和存档变化可能影响实际结果。
 

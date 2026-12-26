@@ -1,6 +1,6 @@
 {
   "name": "chunkbase-gtnh",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "license": "GPL-3.0-only",
@@ -11,7 +11,9 @@
   "scripts": {
     "dev": "node tools/serve.mjs",
     "check": "node tools/check.mjs",
+    "lint": "npm exec --yes --ignore-scripts --package=eslint@10.17.0 -- eslint dist tests tools eslint.config.mjs",
     "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tools/test-map-browser.mjs",
     "build": "node tools/build.mjs",
     "build:release": "node tools/build-release.mjs",
     "verify:release": "node tools/verify-release.mjs"

@@ -1,9 +1,9 @@
 import {dimensionBiomes} from './biome-selection.js';
 import {createBiomeSearch, selectSearchResults} from './biome-search.js';
 import {createBiomeSearchUI} from './biome-search-ui.js';
-import {biomeRegistry} from './engine/catalog.js';
-import {resourceIcon} from './resource-icons.js';
+import {loadResourceIcons,resourceIcon} from './resource-icons.js';
 import {resourceName} from './resource-names.js';
+import {MAP_CENTER_LIMIT} from './map-viewport.js';
 const iconRoot = './assets/ui/';
 const layerIcons = {STRUCTURE: 'map-pin.svg', ORES: 'box.svg', FLUID: 'droplet.svg'};
 // GT5 DimensionHelper.INTERNAL_TO_ABBR, also used by Amidst's worker.
@@ -13,7 +13,7 @@ export function coordinateDestination(axis, text, centre) {
   const raw = String(text).trim();
   if (!['x','z'].includes(axis) || !/^-?\d+$/.test(raw)) return null;
   const value = Number(raw);
-  if (!Number.isSafeInteger(value) || Math.abs(value) > 29999000) return null;
+  if (!Number.isSafeInteger(value) || Math.abs(value) > MAP_CENTER_LIMIT) return null;
   return {...centre, [axis]: value};
 }
 
@@ -126,7 +126,7 @@ function createIconSelect(host, select, imageFor) {
   sync(); return api;
 }
 
-export function createThemeUI({view, getState, onResourceChange, onBiomeChange, toast}) {
+export function createThemeUI({view, getState, onResourceChange, onResourceIcons, onBiomeChange, toast}) {
   const $ = id => document.getElementById(id);
   const dimensionMenu = createIconSelect($('dimension-menu'),$('dimension'),value=>({src:dimensionIcons[value] ? `${iconRoot}dimension-${dimensionIcons[value]}.png` : `${iconRoot}stone.png`}));
   const layerMenu = createIconSelect($('layer-menu'),$('marker-mode'),value=>({src:iconRoot+(layerIcons[value] || 'map-pin.svg'),symbolic:true}));
@@ -202,9 +202,12 @@ export function createThemeUI({view, getState, onResourceChange, onBiomeChange, 
     finishEdit();view.goto(target.x,target.z);$(`coordinate-${axis}`).focus();
   },true);
   function setExcluded(values) {
-    view.resourceFilter.excludedIds=[...values]; view.resourceFilter.id='';$('resource-type').value='';
-    exclusions.set(scope,[...values]);
-    refreshResourceChecks();onResourceChange();
+    const ids=[...values];
+    if(onResourceChange(ids)){
+      $('resource-type').value='';
+      exclusions.set(scope,ids);
+    }
+    refreshResourceChecks();
   }
   function options() {
     const state=getState();return state.dimensions.find(d=>d.key===state.dimension)?.resourceOptions?.[view.markerMode] || [];
@@ -213,47 +216,80 @@ export function createThemeUI({view, getState, onResourceChange, onBiomeChange, 
     const hidden=new Set(view.resourceFilter.excludedIds || []);
     for(const row of $('resource-filters').children)row.querySelector('input').checked=!hidden.has(row.dataset.id);
   }
+  let iconsRequested = false;
+  function requestResourceIcons() {
+    if (iconsRequested) return;
+    iconsRequested = true;
+    loadResourceIcons().then(() => {
+      if (view.markerMode === 'STRUCTURE') return;
+      // Keep the current layer, checkboxes, focus and scroll position intact.
+      const {dimension} = getState();
+      for (const row of $('resource-filters').children) {
+        const src = resourceIcon(dimension,view.markerMode,row.dataset.id,'cube');
+        if (src) row.querySelector('.filter-symbol').replaceChildren(icon(src));
+      }
+      view.dirty = true;
+      onResourceIcons?.();
+    }, () => {
+      // Color swatches and built-in symbols remain usable. Retry on reentry.
+      iconsRequested = false;
+    });
+  }
   $('resources-all').onclick=()=>setExcluded([]);
   $('resources-none').onclick=()=>setExcluded(options().map(o=>o.id));
-  let biomeSignature='';
+  let biomeScope,biomeLanguage;
   function refreshBiomeChecks() {
     $('biome-highlight').checked=view.biomeSelection.enabled;
     for(const row of $('biome-filters').children)row.querySelector('input').checked=view.biomeSelection.isSelected(row.dataset.key);
   }
-  function filterBiomes(keys) {
+  function filterBiomes(keys,loading) {
     let visible=0;
     for(const row of $('biome-filters').children){row.hidden=!keys.has(row.dataset.key);if(!row.hidden)visible++;}
-    $('biome-empty').hidden=visible>0;
+    $('biome-empty').hidden=loading || visible>0;
     $('biome-empty').textContent=lang==='zh'?(biomeRows.length?'没有匹配的生物群系':'当前维度暂无生物群系底图'):(biomeRows.length?'No matching biomes':'No biome map for this dimension');
   }
   let biomeRows=[];
   let biomeIndex;
   function changeBiomes() {refreshBiomeChecks();view.recolorTiles();onBiomeChange();}
   const biomeSearch = createBiomeSearchUI({input:$('biome-search'),popup:$('biome-suggestions'),status:$('biome-search-status'),onFilter:filterBiomes,
-    onChoose:entry=>{
+    onChoose:(entry,highlight=true)=>{
       if(entry.kind!=='vegetation')return;
       view.biomeSelection.selectAll(false);
       selectSearchResults(view.biomeSelection,entry.keys,true);
-      view.biomeSelection.enabled=true;changeBiomes();
+      if(highlight)view.biomeSelection.enabled=true;
+      changeBiomes();
     }});
-  $('biome-highlight').onchange=e=>{view.biomeSelection.enabled=e.target.checked;changeBiomes();};
+  $('biome-highlight').onchange=e=>{
+    biomeSearch.keepHighlightSetting();
+    view.biomeSelection.enabled=e.target.checked;
+    changeBiomes();
+  };
   function selectBiomes(value) {
-    if(biomeSearch.filtered)selectSearchResults(view.biomeSelection,biomeSearch.keys,value);
-    else view.biomeSelection.selectAll(value);
+    if(biomeSearch.filtered)return biomeSearch.applyFilter(keys=>{
+      if(selectSearchResults(view.biomeSelection,keys,value))changeBiomes();
+    });
+    biomeSearch.cancelFilter();
+    view.biomeSelection.selectAll(value);
     changeBiomes();
   }
   $('biomes-all').onclick=()=>selectBiomes(true);
   $('biomes-none').onclick=()=>selectBiomes(false);
   function syncBiomes(state) {
     const d=state.dimensions.find(d=>d.key===state.dimension);
-    biomeRows=dimensionBiomes(d,biomeRegistry.indices);
-    const signature=JSON.stringify([state.dimension,state.overworldGenerator,lang,biomeRows.map(b=>[b.key,b[lang],b.color])]);
-    if(signature!==biomeSignature){
-      biomeSignature=signature;
+    const rows=dimensionBiomes(d,view.displayBiomes.indices);
+    const nextScope=state.dimension+':'+state.overworldGenerator;
+    const changed=biomeScope!==nextScope || rows.length!==biomeRows.length || rows.some((b,i)=>b!==biomeRows[i]);
+    if(changed){
+      biomeRows=rows;
+      biomeScope=nextScope;
       biomeIndex=createBiomeSearch(biomeRows,state.dimension,state.overworldGenerator);
+    }
+    if(changed || biomeLanguage!==lang){
+      biomeLanguage=lang;
       $('biome-filters').replaceChildren(...biomeRows.map(b=>{
         const row=document.createElement('label');row.className='filter-row';row.dataset.key=b.key;row.title=b.key;
-        const input=document.createElement('input');input.type='checkbox';input.onchange=()=>{view.biomeSelection.toggle(b.key);changeBiomes();};
+        const input=document.createElement('input');input.type='checkbox';
+        input.onchange=()=>{biomeSearch.cancelFilter();view.biomeSelection.toggle(b.key);changeBiomes();};
         const swatch=document.createElement('span');swatch.className='biome-swatch';swatch.style.backgroundColor=b.color;swatch.setAttribute('aria-hidden','true');
         const name=document.createElement('span');name.className='filter-name';name.textContent=b[lang] || b.en;
         row.append(input,swatch,name);return row;
@@ -261,7 +297,7 @@ export function createThemeUI({view, getState, onResourceChange, onBiomeChange, 
     }
     $('biome-highlight-label').textContent=lang==='zh'?'启用生物群系筛选':'Enable biome highlighting';
     $('biome-highlight').title=lang==='zh'?'选中群系保留原色，其余群系变暗':'Selected biomes retain their color; others are dimmed';
-    refreshBiomeChecks();biomeSearch.sync(biomeIndex,lang,state.dimension+':'+state.overworldGenerator);
+    refreshBiomeChecks();biomeSearch.sync(biomeIndex,lang,biomeScope);
   }
   function sync() {
     const state=getState();lang=state.language;
@@ -277,6 +313,7 @@ export function createThemeUI({view, getState, onResourceChange, onBiomeChange, 
       if(scope)exclusions.set(scope,[...(view.resourceFilter.excludedIds || [])]);
       view.resourceFilter.excludedIds=exclusions.get(nextScope) || (!scope ? view.resourceFilter.excludedIds || [] : []);
       scope=nextScope;
+      if (resource) requestResourceIcons();
     }
     const entries=options();
     // Migrate a saved single-resource filter into the new checkbox selection.
@@ -306,5 +343,11 @@ export function createThemeUI({view, getState, onResourceChange, onBiomeChange, 
     $('filter-panel').setAttribute('aria-label',lang==='zh'?'筛选面板':'Filters');
     updateCoordinates();
   }
-  return {sync,updateCoordinates,syncFreeze};
+  // The restored filter already belongs to the incoming dimension and layer.
+  // Do not file its exclusions under the temporary native view on next sync.
+  function resetResourceScope() {
+    scope='';
+    exclusions.clear();
+  }
+  return {sync,updateCoordinates,syncFreeze,resetResourceScope};
 }

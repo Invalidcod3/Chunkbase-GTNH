@@ -4357,5 +4357,6 @@
     "spawnBiomes": [],
     "generateCaves": true,
     "caveClass": "net.minecraft.world.gen.MapGenCaves"
-  }
+  },
+  "defaultOreMap": true
 }

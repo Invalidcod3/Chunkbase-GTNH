@@ -6,14 +6,20 @@ export function deviceHints() {
   return {hardwareConcurrency:nav?.hardwareConcurrency,deviceMemory:nav?.deviceMemory,
     coarsePointer:globalThis.matchMedia?.('(pointer: coarse)').matches===true};
 }
+// The worker entry URL keeps its role for the lifetime of its provider caches.
+export function useSmallWorkerCache(compactMemory = deviceBudget(deviceHints()).compactMemory) {
+  return compactMemory || (typeof WorkerLocation !== 'undefined' && globalThis.location instanceof WorkerLocation
+    && new URLSearchParams(globalThis.location.search).get('role') === 'auxiliary');
+}
 export function deviceBudget({hardwareConcurrency,deviceMemory,coarsePointer=false}={}) {
   const cores=Number.isInteger(hardwareConcurrency)&&hardwareConcurrency>0?hardwareConcurrency:null;
   const memory=Number.isFinite(deviceMemory)&&deviceMemory>0?deviceMemory:null;
   const low=(memory!==null&&memory<=2)||(cores!==null&&cores<=2);
   const conservative=low||coarsePointer||memory===null||memory<=4;
   return {
+    compactMemory:low||(memory!==null&&memory<=4),
     workers:Math.min(64,cores===null?4:Math.max(1,cores-1),
-      memory===null?4:memory<=2?2:memory<=4?4:64,coarsePointer?2:64),
+      memory===null?4:memory<=2?1:memory<=4?2:64,coarsePointer?2:64),
     maxDpr:low?1:2,
     maxCanvasPixels:(low?2:conservative?4:8)*1024*1024,
     maxCanvasDimension:4096,

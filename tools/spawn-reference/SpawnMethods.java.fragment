@@ -53,6 +53,62 @@
         replay(cx,cz,false);
         return blockIds();
     }
+    @JSExport public static DungeonPoint dungeonPointChunk(int cx,int cz,org.teavm.jso.typedarrays.Uint8Array palette){
+        ready();
+        return new DungeonPoint(cx,cz,palette);
+    }
+
+    public static final class DungeonPoint {
+        private final int cx, cz;
+        private final org.teavm.jso.typedarrays.Uint8Array palette;
+        private final DungeonReach reach;
+        private net.minecraft.block.Block[] base;
+
+        private DungeonPoint(int cx,int cz,org.teavm.jso.typedarrays.Uint8Array palette) {
+            this.cx = cx;
+            this.cz = cz;
+            this.palette = palette;
+            reach = new DungeonReach(cx,cz);
+            if (CAVES_ENABLED) {
+                reach.activate();
+                try {
+                    caves.func_151539_a(null,world,cx,cz,blocks);
+                } finally {
+                    DungeonReach.clear();
+                }
+            }
+        }
+
+        private short material(net.minecraft.block.Block block) {
+            return block == null ? 1 : palette.get(block.id);
+        }
+
+        @org.teavm.jso.JSBody(params="value",script="return value < 0 ? undefined : value;")
+        private static native org.teavm.jso.JSObject materialOrUnknown(int value);
+
+        @JSExport public org.teavm.jso.JSObject sample(int x,int y,int z) {
+            int column = (x & 15) * 16 + (z & 15);
+            if (reach.contains(column,y)) return materialOrUnknown(-1);
+            if (base == null) {
+                // Alpha's replay already includes landmarks and surface replacements.
+                // Own a copy because other readers reuse the same replay buffer.
+                replay(cx,cz,false);
+                base = blocks.clone();
+            }
+            return materialOrUnknown(material(base[column * 256 + y]));
+        }
+
+        @JSExport public org.teavm.jso.typedarrays.Uint8Array complete() {
+            if (base == null) replay(cx,cz,true);
+            else if (CAVES_ENABLED) caves.func_151539_a(null,world,cx,cz,base);
+            net.minecraft.block.Block[] result = base == null ? blocks : base;
+            org.teavm.jso.typedarrays.Uint8Array mask = new org.teavm.jso.typedarrays.Uint8Array(result.length);
+            for (int i=0; i<result.length; i++) mask.set(i,material(result[i]));
+            base = null;
+            return mask;
+        }
+    }
+
     @JSExport public static int[] surfaces(int cx,int cz){
         net.minecraft.world.biome.BiomeGenBase[] biomes=replay(cx,cz,true);
         int[] result=new int[1024];

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {deviceBudget,canvasSize} from '../dist/device-budget.js';
 import {parallelismBudget,readParallelismSelection,writeParallelismSelection} from '../dist/gpu-settings.js';
 import {observePageLifecycle} from '../dist/page-lifecycle.js';
-import {MapView} from '../dist/map.js';
+import {mapHarness} from './helpers/map-view.mjs';
 import {ComputePool} from '../dist/engine/compute-pool.js';
 import {WorkerClient} from '../dist/engine/worker-client.js';
 import {trimMapTiles} from '../dist/map-memory.js';
@@ -41,7 +41,7 @@ test('missing/invalid memory hints and touch devices cannot inherit a many-core 
   assert.equal(parallelismBudget({hardwareConcurrency:16,deviceMemory:8,coarsePointer:true}),2);
   assert.equal(parallelismBudget({hardwareConcurrency:16,deviceMemory:8}),15);
   assert.equal(parallelismBudget({hardwareConcurrency:1,deviceMemory:8}),1);
-  assert.equal(parallelismBudget({hardwareConcurrency:16,deviceMemory:2}),2);
+  assert.equal(parallelismBudget({hardwareConcurrency:16,deviceMemory:2}),1);
 });
 
 test('canvas storage remains bounded for phones, tablets, 4K and large desktops without changing world geometry',()=>{
@@ -81,41 +81,64 @@ test('visibility, freeze, pagehide and BFCache pageshow suspend/resume exactly o
   assert.equal(events.length,4);
 });
 
-function mapHarness(t) {
-  const saved=new Map(),rafs=new Map(),transforms=[];let next=0,onResize;
-  const install=(k,v)=>{saved.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v});};
-  install('ResizeObserver',class {constructor(callback){onResize=callback;}observe(){}});
-  install('requestAnimationFrame',fn=>{rafs.set(++next,fn);return next;});
-  install('cancelAnimationFrame',id=>rafs.delete(id));
-  install('devicePixelRatio',3);
-  install('navigator',{hardwareConcurrency:8,deviceMemory:4});
-  install('matchMedia',()=>({matches:true}));
-  const canvas=new EventTarget();Object.assign(canvas,{width:0,height:0,focus(){},setPointerCapture(){},
-    getContext:()=>({setTransform:(...args)=>transforms.push(args)}),
-    getBoundingClientRect:()=>({left:0,top:0,width:390,height:600})});
-  const selected=[],viewport=[];
-  const map=new MapView(canvas,{request:async()=>null,onMove(){},onSelect:p=>selected.push(p),onViewport:b=>viewport.push(b)});
+test('loading a world before first layout waits for positive canvas bounds',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  t.mock.method(performance,'now',()=>0);
+  const {map,viewport}=mapHarness(t,{resize:false});
+  map.setWorld('5','overworld');
+  t.mock.timers.tick(200);
+  assert.deepEqual(viewport,[]);
   map.resize();
-  const send=(type,id,x,y)=>canvas.dispatchEvent(Object.assign(new Event(type),{pointerId:id,clientX:x,clientY:y}));
-  t.after(()=>{clearTimeout(map.viewTimer);for(const [k,d] of saved)d?Object.defineProperty(globalThis,k,d):delete globalThis[k];});
-  return {map,canvas,send,selected,rafs,transforms,viewport,notifyResize:()=>onResize()};
-}
+  t.mock.timers.tick(200);
+  assert.deepEqual(viewport,[map.bounds()]);
+  assert.ok(viewport[0].minX<viewport[0].maxX && viewport[0].minZ<viewport[0].maxZ);
+});
 
-test('returning to a zoom boundary restores its original sample grid from either direction', t => {
-  const {map} = mapHarness(t);
+test('panning during an animated zoom keeps the displacement from both keyboard and drag input', t => {
+  const {map,canvas,send} = mapHarness(t);
   map.ensureTiles = () => {};
   map.draw = () => {};
-  const bounds = map.bounds(), initialStep = map.step();
-  let time = 0;
-  for (const delta of [-1, 1, 1, -1]) {
-    map.zoom(delta);
-    for (let i = 0; i < 40; i++) map.frame(time += 17);
-    assert.equal(map.scale, map.targetScale);
-    if (map.level === 0) {
-      assert.equal(map.step(), initialStep);
-      assert.deepEqual(map.bounds(), bounds);
-    }
-  }
+  map.inertia = false;
+  map.zoom(-8,80,110);
+  map.frame(17);
+  canvas.dispatchEvent(Object.assign(new Event('keydown'), {key:'ArrowRight'}));
+  send('pointerdown',1,80,110);
+  send('pointermove',1,64,142);
+  send('pointerup',1,64,142);
+  const panned = map.world(80,110);
+  for (let time=34; time<=680; time+=17) map.frame(time);
+  assert.equal(map.scale,map.targetScale);
+  const settled = map.world(80,110);
+  assert.ok(Math.abs(settled.x-panned.x)<1e-9 && Math.abs(settled.z-panned.z)<1e-9,
+    `zoom moved the panned anchor from ${JSON.stringify(panned)} to ${JSON.stringify(settled)}`);
+});
+
+test('a burst of zoom input scans the final bounds once, after both motion and input settle', t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  let now=0;
+  t.mock.method(performance,'now',()=>now);
+  const {map,viewport}=mapHarness(t);
+  map.ensureTiles=()=>{};
+  map.draw=()=>{};
+  const tick=ms=>{now+=ms;t.mock.timers.tick(ms);};
+  map.zoom(-1,80,150);
+  tick(45);
+  map.frame(now);
+  map.zoom(-1,120,220);
+  for(let i=0;i<8;i++){tick(17);map.frame(now);}
+  assert.equal(map.scale,map.targetScale);
+  assert.equal(viewport.length,0,'the second input extended the debounce');
+  tick(4);
+  assert.deepEqual(viewport,[map.bounds()]);
+
+  // If rendering stalls, passing the input deadline must not publish an intermediate view.
+  map.zoom(1);
+  tick(300);
+  assert.equal(viewport.length,1);
+  for(let i=0;i<20;i++){map.frame(now);tick(17);}
+  assert.equal(map.scale,map.targetScale);
+  assert.equal(viewport.length,2);
+  assert.deepEqual(viewport[1],map.bounds());
 });
 
 test('sidebar resizing never clears the presented canvas between drawing frames',t=>{
@@ -161,18 +184,23 @@ test('cancel and lost capture during pinch retain a valid one-finger state witho
 });
 
 test('suspension preserves queued viewport work while releasing drawing storage, without invalidating the resumed viewport',t=>{
-  const {map,canvas,rafs}=mapHarness(t),controller=new AbortController();
+  const job=Promise.withResolvers(), signals=[];
+  const {map,canvas,rafs}=mapHarness(t,{request:(_action,_query,{signal})=>{signals.push(signal);return job.promise;}});
+  map.tileConcurrency=1;
+  map.ensureTiles();
+  assert.equal(signals.length,1);
   const data=new Uint16Array([42]),tile={data,image:{width:128,height:128}};
-  map.tiles.set('cached',tile);map.pending.add('pending');map.tileControllers.set('pending',controller);
+  map.tiles.set('cached',tile);
   const bounds=map.bounds();let changes=0;map.onViewportChange=()=>changes++;
   map.viewportPending=false;map.setSuspended(true);map.setSuspended(true);
-  assert.equal(controller.signal.aborted,false);assert.equal(map.pending.size,1);assert.equal(rafs.size,0);
+  assert.equal(signals[0].aborted,false);assert.equal(map.tileScheduler.pendingCount,1);assert.equal(rafs.size,0);
   assert.equal(canvas.width,1);assert.equal(tile.image,null);assert.equal(tile.data,data);
   let requests=0;map.request=async()=>{requests++;};map.ensureTiles();assert.equal(requests,0);
   map.setSuspended(false);map.setSuspended(false);
   assert.equal(rafs.size,1);assert.deepEqual(map.bounds(),bounds);assert.equal(tile.data[0],42);
   assert.equal(canvas.width,780);assert.equal(canvas.height,1200);assert.equal(map.lastFrame,0);
-  assert.equal(changes,0);assert.equal(map.tileControllers.get('pending'),controller);
+  assert.equal(changes,0);assert.equal(signals[0].aborted,false);
+  job.resolve(null);
 });
 
 test('canvas restore resets the transform while preserving world position and sample cache',t=>{

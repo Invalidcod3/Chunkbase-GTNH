@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BiomeSelection,biomeRgb,dimensionBiomes} from '../dist/biome-selection.js';
 import {gpuPalette} from '../dist/gpu-biome-renderer.js';
-import {MapView} from '../dist/map.js';
+import {mapHarness} from './helpers/map-view.mjs';
 import {biomeRegistry} from '../dist/engine/catalog.js';
 import {readPreferences,writePreferences} from '../dist/preferences.js';
 
@@ -20,27 +20,58 @@ test('Amidst selection defaults, toggles and all/none apply to newly encountered
   restored.selectAll(false);assert.equal(restored.isSelected('new:biome'),false);
 });
 
-test('CPU cached tiles and GPU palettes dim identically and restore custom colors without resampling',()=>{
-  const biome=biomeRegistry.indices[0],old=biome.color;
-  const selection=new BiomeSelection();selection.enabled=true;
-  let pixels,writes=0;
-  const canvas={getContext:()=>({createImageData:()=>({data:new Uint8ClampedArray(4)}),putImageData:p=>{pixels=[...p.data];writes++;}})};
-  const tile={data:Uint16Array.of(biome.index),query:{x:0,z:0,step:1,width:1,height:1},tx:0,tz:0,step:1,image:canvas};
-  const map=Object.assign(Object.create(MapView.prototype),{biomeSelection:selection,paletteRevision:0,request:assert.fail});
-  try{
-    biome.color='#80c020';
-    map.prepareTileImage(tile);assert.deepEqual(pixels,[16,18,12,255]);
-    const gpu=gpuPalette([biome],selection);
-    assert.deepEqual([...gpu.slice(biome.index*4,biome.index*4+4)],pixels);
-    assert.deepEqual([...gpu.slice(65535*4)],[9,9,9,255]);
-    map.prepareTileImage(tile);assert.equal(writes,1);
-    selection.toggle(biome.key);map.recolorTiles();map.prepareTileImage(tile);
-    assert.deepEqual(pixels,[128,192,32,255]);
-    biome.color='#ffffff';map.recolorTiles();map.prepareTileImage(tile);assert.deepEqual(pixels,[255,255,255,255]);
-    selection.toggle(biome.key);map.recolorTiles();map.prepareTileImage(tile);assert.deepEqual(pixels,[34,34,34,255]);
-    selection.enabled=false;map.recolorTiles();map.prepareTileImage(tile);assert.deepEqual(pixels,[255,255,255,255]);
-    assert.deepEqual([...tile.data],[biome.index]);
-  }finally{biome.color=old;}
+test('CPU cached tiles and GPU palettes dim identically and restore custom colors without resampling',t=>{
+  const request=t.mock.fn(async()=>null);
+  const {map}=mapHarness(t,{width:128,height:128,request});
+  map.restorePosition({x:64,z:64,level:-16});
+  const biome=biomeRegistry.get('amidst:end_void');
+  const originalColor=biome.color;
+
+  let pixel,writes=0;
+  const context={
+    createImageData:(width,height)=>({data:new Uint8ClampedArray(width*height*4)}),
+    putImageData(image){pixel=[...image.data.subarray(0,4)];writes++;},
+  };
+  const image={width:128,height:128,getContext:()=>context};
+  const data=new Uint16Array(128*128).fill(biome.index);
+  map.tiles.set('1:0:0',{tx:0,tz:0,step:1,query:{x:0,z:0,step:1,width:128,height:128},data,image});
+  const paint=()=>{
+    map.ensureTiles();
+    map.drawBiomes({drawImage:source=>assert.equal(source,image)});
+  };
+  const assertColor=expected=>{
+    paint();
+    assert.deepEqual(pixel,expected);
+    const gpu=gpuPalette(map.displayBiomes.indices,map.biomeSelection);
+    assert.deepEqual([...gpu.subarray(biome.index*4,biome.index*4+4)],expected);
+    return gpu;
+  };
+
+  map.setBiomeColors({[biome.key]:'#80c020'});
+  assert.equal(biomeRegistry.at(biome.index).color,originalColor);
+  assert.equal(map.displayBiomes.at(biome.index),map.displayBiomes.get(biome.key));
+  map.biomeSelection.enabled=true;
+  const dimmed=assertColor([16,18,12,255]);
+  assert.deepEqual([...dimmed.subarray(65535*4)],[9,9,9,255]);
+  paint();
+  assert.equal(writes,1);
+  map.biomeSelection.toggle(biome.key);
+  map.recolorTiles();
+  assertColor([128,192,32,255]);
+  map.setBiomeColors({[biome.key]:'#ffffff'});
+  assertColor([255,255,255,255]);
+  map.biomeSelection.toggle(biome.key);
+  map.recolorTiles();
+  assertColor([34,34,34,255]);
+  map.biomeSelection.enabled=false;
+  map.recolorTiles();
+  assertColor([255,255,255,255]);
+  map.setBiomeColors({});
+  assertColor([23,19,31,255]);
+  assert.equal(biomeRegistry.get(biome.key).color,originalColor);
+  assert.equal(map.tiles.get('1:0:0').data,data);
+  assert.ok(data.every(id=>id===biome.index));
+  assert.equal(request.mock.callCount(),0);
 });
 
 test('dimension lists use scoped palettes and captured uniform biomes instead of obsolete preview aliases',()=>{

@@ -47,7 +47,7 @@ try {
     const states=[],gpu=new GpuCompute({onStatus:state=>states.push(state)});gpu.setLevel(4);
     const adapter=await navigator.gpu?.requestAdapter({powerPreference:'high-performance'}),info=adapter?.info;
     if(!await gpu.ready())return {available:false,states};
-    const rows=[];let pixels=0,weights=0;
+    const rows=[],smallBatches=[];let pixels=0,weights=0;
     const cases=[['-863592958400900545',0,0,32],['-863592958400900545',-2048,-2048,16],['-863592958400900545',4096,-4096,8],['-47',-12288,0,32],['0',0,0,32],['9007199254740993',4096,-4096,16],['-9223372036854775808',-30000000,29999488,32],['9223372036854775807',29999488,-30000000,8]];
     for(const [seed,x,z,step] of cases)for(const offset of [0,3]){
       const args=[x+offset,z+offset,16,16,step];engine.configure(seed);
@@ -73,9 +73,29 @@ try {
     for(let j=0;j<256;j++){synthetic.push(j,0,4,0,1,2,3);for(let i=0;i<289;i++)synthetic.push(((i*13+j*7)^(i>>2))&3);}
     const syntheticPlan=rwg2BlendPlan(Int32Array.from(synthetic)),syntheticValues=await gpu.dispatch(syntheticPlan);
     if(syntheticValues.some((v,i)=>v!==syntheticPlan.reference()[i]))throw Error('GPU rounding stress mismatch');
+    // Alternate the two warmed paths on the same immutable input. Include GPU
+    // upload/readback and the native typed-array copy used by the sampler.
+    for(const width of [8,16]){
+      engine.configure('-863592958400900545');
+      const plan=rwg2BlendPlan(engine.prepareGpuBlend(0,0,width,16,32));
+      if(!plan||plan.count<gpu.minSamples)throw Error('Missing eligible small-batch fixture');
+      const expected=Uint32Array.from(engine.referenceGpuBlend());
+      const cpu=()=>Uint32Array.from(engine.referenceGpuBlend());
+      const dispatch=()=>gpu.run(plan);
+      plan.reference=()=>expected;
+      await dispatch();cpu();
+      const times={cpu:[],gpu:[]};
+      for(let i=0;i<7;i++)for(const name of i%2?['gpu','cpu']:['cpu','gpu']){
+        const start=performance.now(),values=name==='cpu'?cpu():await dispatch();
+        times[name].push(performance.now()-start);
+        if(values?.length!==expected.length||values.some((v,j)=>v!==expected[j]))throw Error('Small-batch weight mismatch');
+      }
+      smallBatches.push({pixels:width*16,weights:plan.count,...times});
+      engine.cancelGpuBlend();
+    }
     const adaptive=createRwg2GpuSampler(engine,gpu);engine.configure('-863592958400900545');
     await adaptive({x:0,z:0,width:16,height:16,step:32});
-    const result={available:true,adapter:info?{vendor:info.vendor,architecture:info.architecture,device:info.device,description:info.description}:null,pixels,weights,roundingCases:syntheticValues.length,rows,adaptive:adaptive.stats,states};gpu.setLevel(0);return result;
+    const result={available:true,adapter:info?{vendor:info.vendor,architecture:info.architecture,device:info.device,description:info.description}:null,pixels,weights,roundingCases:syntheticValues.length,rows,smallBatches,adaptive:adaptive.stats,states};gpu.setLevel(0);return result;
   })()`},sessionId);
   if(response.exceptionDetails)throw new Error(JSON.stringify(response.exceptionDetails));
   const report=response.result.value;
@@ -83,7 +103,7 @@ try {
   report.hashes={};
   for(const file of ['dist/packs/rwg2/selection.js','dist/engine/rwg2-gpu-blend.js','dist/engine/gpu-compute.js'])
     report.hashes[file]=createHash('sha256').update(await readFile(path.join(root,file))).digest('hex');
-  await writeFile(path.join(root,'docs/rwg2-gpu-verification-2026-11-01.json'),JSON.stringify(report,null,2)+'\n');
+  await writeFile(process.argv[2]??path.join(root,'docs/rwg2-gpu-verification-2026-11-01.json'),JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify(report,null,2));
   if(!report.available)process.exitCode=2;
 } finally {

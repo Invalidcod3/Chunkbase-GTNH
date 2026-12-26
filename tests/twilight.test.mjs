@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createTwilightProvider} from '../dist/engine/twilight-provider.js';
-import {MapView} from '../dist/map.js';
+import {mapHarness} from './helpers/map-view.mjs';
 const q={seed:'9007199254740993',dimension:'twilight',x:-260,z:-516,width:32,height:33,step:4};
 function fixture(options={}) {
   let seed,calls=0;
@@ -23,11 +23,17 @@ test('Twilight malformed tiles fail without poisoning later requests and cancell
   await assert.rejects(f.provider.sampleBiomes({...q,x:1}),/对齐/);
   await assert.rejects(f.provider.sampleBiomes({...q,config:{dimensionIds:{twilight:99}}}),/ID/);
 });
-test('individual Twilight landmark filters retain original wire kind and subtype',async()=>{
+test('individual Twilight landmark filters retain original wire kind and subtype',async t=>{
   const {provider:p}=fixture(),query={seed:'0',dimension:'twilight',bounds:{minX:-100,minZ:0,maxX:100,maxZ:100}};
   const all=await p.predictStructures(query),filtered=await p.predictStructures({...query,excludedKinds:['TWILIGHT_LICH_TOWER']});
   assert.equal(filtered.length,1);assert.equal(filtered[0].kind,'TWILIGHT_FEATURE');assert.equal(filtered[0].subtype,'HEDGE_MAZE');
-  assert.deepEqual(MapView.prototype.visibleMarkers.call({markers:all,filtered:new Set(['TWILIGHT_LICH_TOWER'])}),filtered);
+  const {map}=mapHarness(t);
+  map.setWorld(query.seed,query.dimension);
+  map.markers=all;
+  map.filtered.add('TWILIGHT_LICH_TOWER');
+  assert.deepEqual(map.visibleMarkers(),filtered);
+  map.filtered.add('TWILIGHT_FEATURE');
+  assert.deepEqual(map.visibleMarkers(),[]);
   assert.deepEqual(await p.predictStructures({...query,excludedKinds:['TWILIGHT_FEATURE']}),[]);
 });
 

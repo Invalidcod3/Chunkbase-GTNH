@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {collectResourceView} from '../dist/engine/resource-query.js';
 import {createProspectingProvider} from '../dist/engine/prospecting.js';
 import {resourcePoints} from '../dist/engine/resources.js';
-import {MapView} from '../dist/map.js';
+import {MapViewport} from '../dist/map-viewport.js';
 
 const profile={schemaVersion:1,orePattern:'EQUAL_SPACING',ores:{a:{id:'ore.test',name:'Test',materials:'A',minY:4,maxY:40,color:'#123456'}},dimensions:[{id:0,oreChance:100,ores:[{weight:1,display:'a'}],fluidWeight:1,fluids:[{weight:1,minRoot:10,drawBound:20,display:{id:'oil',name:'Oil',color:'#000000'}}]}]};
 const provider=createProspectingProvider(profile,{overworld:0},{yieldTask:async()=>{}});
@@ -12,8 +12,8 @@ const order=a=>[...a].sort((a,b)=>a.z-b.z||a.x-b.x);
 const call=async(action,q)=>{assert.equal(action,'predictResources');return provider.predictResources(q);};
 
 test('large and zoomed-out resource views use bounded requests and stop at a visible density limit',async()=>{
-  for(const [width,height,scale] of [[1920,900,.25],[1280,600,.125],[3840,2000,.03125]]) {
-    const bounds=MapView.prototype.bounds.call({world:MapView.prototype.world,x:1900,z:0,width,height,scale});
+  for(const [width,height,level] of [[1920,900,0],[1280,600,8],[3840,2000,24]]) {
+    const bounds=new MapViewport({x:1900,z:0,width,height,level}).bounds();
     let calls=0;
     const result=await collectResourceView(async(action,q)=>{
       calls++;assert.ok((q.bounds.maxX-q.bounds.minX)*(q.bounds.maxZ-q.bounds.minZ)<=1048576);

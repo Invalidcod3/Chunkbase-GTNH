@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {localizeResourceText,resourceName} from '../dist/resource-names.js';
-import {resourceMatches} from '../dist/engine/resources.js';
+import {createResourceMatcher,resourceMatches} from '../dist/engine/resources.js';
 import {collectResourceView} from '../dist/engine/resource-query.js';
 import {drawResources} from '../dist/resource-view.js';
 import {parseLanguage} from '../tools/import-resource-translations.mjs';
@@ -29,6 +29,28 @@ test('Chinese and English searches match before resource scan limits without cha
     {bounds:{minX:0,minZ:0,maxX:2048,maxZ:512}}, {limit:1,select:values=>values.filter(d=>resourceMatches(d,{text:'富集硅岩'}))});
   assert.equal(calls,2);assert.equal(result.items.length,1);assert.equal(result.items[0].id,ore.id);
   assert.equal(resourceName(ore),'富集硅岩, 硅岩');assert.equal(ore.name,'Enriched Naquadah, Naquadah');
+});
+
+test('one search distinguishes display variants, mutable lists, height and production for a shared ID',()=>{
+  const filter={text:' IRON ',minY:20,maxY:40,minimum:10,excludedIds:['hidden']};
+  const matches=createResourceMatcher(filter);
+  const ore={id:'mix',name:'Iron',materials:'Tin',minY:10,maxY:20};
+  assert.ok(matches(ore));
+  assert.ok(!matches({...ore,id:'hidden'}));
+  assert.ok(!matches({...ore,maxY:19}));
+  assert.ok(!matches({...ore,minY:41,maxY:60}));
+  assert.ok(!matches({...ore,amounts:[1,9]}));
+  assert.ok(matches({...ore,amounts:[1,10]}));
+  assert.ok(!matches({...ore,name:'Tin'}));
+  assert.ok(matches({...ore,name:'Tin',materials:'铁'}));
+  const variant={...ore,name:'Tin',materials:['Tin']};
+  assert.ok(!matches(variant));
+  variant.materials[0]='Iron';
+  assert.ok(matches(variant));
+  filter.text='Copper';filter.excludedIds.length=0;
+  assert.ok(matches(ore));
+  assert.ok(!matches({...ore,id:'hidden'}));
+  assert.ok(!createResourceMatcher(filter)(ore));
 });
 
 test('map labels switch languages immediately while original records remain unchanged',()=>{

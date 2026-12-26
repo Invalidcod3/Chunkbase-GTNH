@@ -19,8 +19,9 @@ def module(name, file):
 def capture(instance, pid):
     if not str(pid).isdigit() or int(pid)<1:raise ValueError('Explicit JVM PID required')
     worker=module('resource_worker_query','worker-query.py')
-    hello=worker.query(instance,'hello')
-    if not hello.get('ok') or hello.get('protocol')!=21:raise ValueError('Compatible Worker required')
+    # The general hello also enumerates biomes, which protocol 21 rejects above ID 255.
+    catalog=worker.query(instance,'prospecting_catalog')
+    if not catalog.get('ok') or catalog.get('protocol')!=21:raise ValueError('Compatible Worker resource catalog required')
     module('resource_profile_build','build-profile-agent.py').build()
     output=ROOT/'private-packs/runtime-session'
     output.mkdir(parents=True,exist_ok=True)

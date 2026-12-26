@@ -1,8 +1,6 @@
 // GalacticGreg asteroid prefix, matching desktop AsteroidOrePredictor (GPL-3.0).
-import {long} from './random.js';
-import {XstrRandom} from './prospecting.js';
-import {chaosExcludes, freshIslandExcludes} from './asteroids.js';
-import {islandInRegion} from './end.js';
+import {long,XstrRandom} from './random.js';
+import {chaosExcludes,freshIslandExcludes,islandInRegion} from './end.js';
 import {validateResources} from './resources.js';
 
 export const asteroidDimensions = new Set(['end','asteroids','mehen','kuiper_belt']);
@@ -34,11 +32,26 @@ export function validateAsteroidResources(p) {
   return p;
 }
 
+function asteroidState(seed,dimension,cx,cz) {
+  return long(BigInt(seed)+BigInt(cx)*341873128712n+BigInt(cz)*132897987541n+BigInt(dimension)+588283n);
+}
+
+// The desktop JVM reference includes the upper endpoint. GalacticGreg's
+// WorldGeneratorSpace.generatesAsteroid in GTNH 2.9.x uses a strict limit.
 export function selectAsteroidResource(seed,dimension,cx,cz,d) {
+  return select(seed,dimension,cx,cz,d,false);
+}
+
+export function selectGeneratedEndAsteroid(seed,cx,cz,d) {
+  return select(seed,d.id,cx,cz,d,true);
+}
+
+function select(seed,dimension,cx,cz,d,strictLimit) {
   const c=d.config;
   if(!c.enabled||!d.materials.length)return null;
-  const state=long(BigInt(seed)+BigInt(cx)*341873128712n+BigInt(cz)*132897987541n+BigInt(dimension)+588283n);
-  if(new XstrRandom(state).nextInt(100)>c.probability)return null;
+  const state=asteroidState(seed,dimension,cx,cz);
+  const rollChance=new XstrRandom(state).nextInt(100);
+  if(strictLimit ? rollChance>=c.probability : rollChance>c.probability)return null;
   const stone=d.materials[d.materials.length===1?0:new XstrRandom(state).nextInt(d.materials.length)];
   const random=new XstrRandom(state),small=random.nextInt(5)===0,entries=stone[small?'small':'veins'];
   const total=entries.reduce((n,e)=>n+e.weight,0);
@@ -50,6 +63,20 @@ export function selectAsteroidResource(seed,dimension,cx,cz,d) {
   const size=2*(c.minRadius+random.nextInt(c.maxRadius-c.minRadius+1));
   return {...display,kind:small?'ASTEROID_SMALL':'ASTEROID_VEIN',source:'PREDICTED',x,y,z,size,
     minY:Math.max(0,y-size-1),maxY:Math.min(254,y+size)};
+}
+
+// The calibrated End has End stone and marble, both with the same 13
+// weighted mixes. Do not apply default densities to custom ore registries.
+export function supportsEndReplay(end,matchedMixes) {
+  return !!matchedMixes && end?.routing==='end' && end.id===1 && end.config.minRadius===5
+    && end.config.maxRadius===15 && end.materials.length===2 && end.materials.every(m=>!m.small.length);
+}
+
+export async function verifyEndAsteroid(seed,marker,id,context) {
+  const {replayEndAsteroid}=await import('./asteroid-blocks.js');
+  const state=asteroidState(seed,1,marker.x>>4,marker.z>>4);
+  const asteroid=await replayEndAsteroid(seed,marker,id,new XstrRandom(state),context);
+  return {basis:'endAsteroid',options:[marker],asteroid};
 }
 
 // Explicit seed-only model: it does not claim to reproduce a regenerated or loaded End.

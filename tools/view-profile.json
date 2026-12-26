@@ -1,0 +1,19 @@
+[
+  "environment.json",
+  "packs/asteroids/profile.json",
+  "packs/asteroids/resources.json",
+  "packs/caves/selection.js",
+  "packs/extra/provider.js",
+  "packs/extra/runtime-profile.json",
+  "packs/extra/selection.js",
+  "packs/extra/uniform-profile.json",
+  "packs/resources/asteroids.json",
+  "packs/resources/profile.json",
+  "packs/rwg/provider.js",
+  "packs/rwg/selection.js",
+  "packs/rwg/spawn-profile.json",
+  "packs/rwg/surface-profile.json",
+  "packs/spawn/selection.js",
+  "packs/twilight/provider.js",
+  "packs/twilight/selection.js"
+]

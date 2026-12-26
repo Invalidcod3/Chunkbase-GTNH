@@ -1,4 +1,5 @@
-import { JavaRandom, regionRandom, parseSeed, long } from "./random.js";
+import { JavaRandom, regionRandom, parseSeed, long, mineshaftStarts } from "./random.js";
+import { usesMineshaftFastRandom } from "./overworld.js";
 import { endBiomes, endStructures } from "./end.js";
 import { dimensions, biomeRegistry, legacyDisplayKeys } from "./catalog.js";
 import { predictModStructures, netherFortresses } from "./mod-structures.js";
@@ -92,18 +93,9 @@ export function predictStructures(q, {modCandidates} = {}) {
       }
     }
     if (config.mineshaftsEnabled !== false && !q.excludedKinds?.includes('MINESHAFT')) {
-      const base = new JavaRandom(seed),
-        a = base.nextLong(),
-        c = base.nextLong();
+      const mines = mineshaftStarts(seed, usesMineshaftFastRandom(config));
       chunks(b, 8, (cx, cz) => {
-        const r = new JavaRandom(
-          long(BigInt(cx) * a) ^ long(BigInt(cz) * c) ^ BigInt(seed),
-        );
-        r.nextInt();
-        if (
-          r.nextDouble() < 0.004 &&
-          r.nextInt(80) < Math.max(Math.abs(cx), Math.abs(cz))
-        )
+        if (mines.at(cx, cz))
           add("MINESHAFT", cx * 16 + 8, cz * 16 + 8, "RWG", "POSSIBLE");
       });
     }

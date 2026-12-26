@@ -56,6 +56,33 @@ test('sparse interpolation dependency plans preserve every offset and mixed-biom
   }
 });
 
+test('both Smooth engines retain sparse grids across other offsets, chunks and full replays',async()=>{
+  for(const pack of ['rwg2','rwg2-209']){
+    const terrain=await import('../dist/packs/'+pack+'/selection.js');
+    const reference=await read('./fixtures/'+pack+'-reference.json');
+    const chunks=reference.filter(f=>f.seed==='0' && new Set(f.ids).size>1).slice(0,6);
+    terrain.configure('0');
+    function check(f,step,ox,oz){
+      const width=16/step;
+      const actual=terrain.finalSamples(f.chunk[0]*16+ox,f.chunk[1]*16+oz,width,width,step);
+      const expected=Array.from({length:width*width},(_,i)=>f.ids[(Math.floor(i/width)*step+oz)*16+(i%width)*step+ox]);
+      assert.deepEqual([...actual],expected);
+      actual.fill(-1); // The caller owns the returned grid, including a single sample.
+    }
+    for(const step of [16,8,4,2]){
+      for(const f of chunks){
+        check(f,step,step-1,0);
+        check(f,step,0,step-1);
+      }
+    }
+    for(const f of chunks.reverse()){
+      check(f,8,7,0);
+      assert.deepEqual([...terrain.finalChunk(...f.chunk)],f.ids);
+      check(f,8,7,0);
+    }
+  }
+});
+
 test('RWG2 initial previews use native manager selection without contaminating exact raster caches',async()=>{
   const registry=new BiomeRegistry();for(const b of descriptor.biomes)registry.register(b);
   const provider=createRwgProvider(engine,{noise:'perlin',groups:{snow:[],cold:[],hot:[],wet:[],small:[]}},profile.keys,{registry,yieldTask:async()=>{}});

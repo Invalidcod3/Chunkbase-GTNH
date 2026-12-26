@@ -29,7 +29,7 @@ for(const {query:q,response} of reference.cases) {
   report.liveQueries++;report.liveMarkers+=actual.length;
 }
 assert.ok(report.liveMarkers>0);
-for(const file of ['dist/engine/asteroids.js','dist/engine/end.js','dist/engine/native.js','dist/engine/random.js','dist/engine/prospecting.js',
+for(const file of ['dist/engine/asteroids.js','dist/engine/asteroid-blocks.js','dist/engine/legacy-ores.js','dist/engine/overworld.js','dist/engine/end.js','dist/engine/native.js','dist/engine/random.js','dist/engine/prospecting.js',
     'private-packs/runtime-session/asteroid-profile.json','private-packs/runtime-session/asteroid-oracle.json','private-packs/runtime-session/asteroid-reference.json'])
   report.hashes[file]=createHash('sha256').update(await readFile(new URL(file,root))).digest('hex');
 await writeFile(new URL('private-packs/runtime-session/asteroid-validation.json',root),JSON.stringify(report,null,2));

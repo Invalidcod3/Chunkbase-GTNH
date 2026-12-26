@@ -12,12 +12,14 @@ def collect(root, probe=False):
             mods.append({'file':file.name,'bytes':file.stat().st_size,'sha256':hashlib.sha256(file.read_bytes()).hexdigest()})
     settings={}
     config=game/'config'
-    for relative in ['RWG.cfg','DraconicEvolution.cfg','TwilightForest.cfg','Galacticraft/core.conf','Galacticraft/planets.conf','GalaxySpace/core.conf','GalaxySpace/dimensions.conf']:
+    for relative in ['RWG.cfg','hodgepodge.cfg','DraconicEvolution.cfg','TwilightForest.cfg','Galacticraft/core.conf','Galacticraft/planets.conf','GalaxySpace/core.conf','GalaxySpace/dimensions.conf']:
         path=config/relative
         if path.is_file():
             selected=[]
             for line in path.read_text('utf-8',errors='replace').splitlines():
-                if re.search(r'^\s*[BI]:.*(dimension|chaos|village|mineshaft|biome)',line,re.I):selected.append(line.strip())
+                if relative=='hodgepodge.cfg':
+                    if re.fullmatch(r'B:fastRandom=(true|false)',line.strip()):selected.append(line.strip())
+                elif re.search(r'^\s*[BI]:.*(dimension|chaos|village|mineshaft|biome)',line,re.I):selected.append(line.strip())
             settings[relative]=selected
     report={'schemaVersion':1,'mods':mods,'selectedSettings':settings,'worker':{'available':False}}
     if probe:

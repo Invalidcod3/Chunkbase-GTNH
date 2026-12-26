@@ -19,8 +19,9 @@ export function renderMapProgress({total = 0, remaining, previews, failed = 0}, 
   } else {
     quality.textContent = language === 'zh' ? '底图加载中…' : 'Loading biome map…';
   }
-  $('retry-map').hidden = failed === 0 && !view.markerError;
-  const markerError = $('marker-error');
-  markerError.hidden = !view.markerError;
-  markerError.textContent = view.markerError || '';
+  const markerError = view.markerMode === 'STRUCTURE' && !view.showStructures ? '' : view.markerError;
+  $('retry-map').hidden = !registryFailed && failed === 0 && !markerError;
+  const message = $('marker-error');
+  message.hidden = !markerError;
+  message.textContent = markerError || '';
 }

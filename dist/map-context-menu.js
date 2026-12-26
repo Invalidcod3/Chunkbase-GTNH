@@ -47,7 +47,7 @@ export function createMapContextMenu(menu, view, {copy, reload, verify, getLangu
     const controller = new AbortController();
     current = {point, target:marker ?? point, controller, clientX, clientY};
     const zh = getLanguage() === 'zh';
-    verification.hidden = !marker;
+    verification.hidden = !marker || marker.kind==='VANILLA_SPAWNER_DUNGEON';
     freeze.querySelector('span').textContent = zh ? (view.frozen ? '恢复渲染' : '冻结渲染') : (view.frozen ? 'Resume rendering' : 'Freeze rendering');
     freeze.querySelector('use').setAttribute('href','./assets/ui/map-actions.svg#'+(view.frozen ? 'resume' : 'pause'));
     setHeading(name, src, color);
@@ -62,7 +62,7 @@ export function createMapContextMenu(menu, view, {copy, reload, verify, getLangu
     const {target,point} = current;
     close(true);
     switch (button.dataset.action) {
-      case 'verify': verify(target); break;
+      case 'verify': if (!verification.hidden) verify(target); break;
       case 'copy': copy(mapCoordinateText(target)); break;
       case 'tp': copy(mapCoordinateText(target, true)); break;
       case 'in':
@@ -90,7 +90,13 @@ export function createMapContextMenu(menu, view, {copy, reload, verify, getLangu
   document.addEventListener('focusin', dismissOutside);
   window.addEventListener('resize', () => close());
   window.addEventListener('blur', () => close());
-  return {open,close,updateBiome(name,color) {
+  return {open,close,refreshMarkerIcon(icon) {
+    if (!current?.target.kind) return;
+    const src = icon(current.target);
+    if (!src) return;
+    setHeading(title.textContent,src);
+    position(current.clientX,current.clientY);
+  },updateBiome(name,color) {
     if (!current) return;
     setHeading(name, null, color);
     position(current.clientX,current.clientY);

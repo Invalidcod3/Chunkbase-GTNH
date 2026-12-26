@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {GpuBiomeRenderer,gpuPalette,readGpuPreference,writeGpuPreference} from '../dist/gpu-biome-renderer.js';
-import {MapView} from '../dist/map.js';
+import {mapHarness} from './helpers/map-view.mjs';
 
 // API/lifecycle double. Shader pixels are additionally checked on the user's
 // actual WebGL implementation by the runtime self-test; this is not a GPU test.
@@ -109,10 +109,14 @@ test('GPU context loss falls back immediately, restoration rechecks pixels, erro
   assert.equal(h.renderer.render([t],{...view,canvas:{width:10000,height:600}}),null);assert.equal(h.renderer.state,'failed');
 });
 
-test('MapView lazily prepares CPU pixels on GPU failure without new biome requests',()=>{
+test('MapView lazily prepares CPU pixels on GPU failure without new biome requests',testContext=>{
   let writes=0;const image={getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){writes++;}})};
   const t={...tile(0),tx:0,tz:0,step:4,image,query:{x:0,z:0,width:128,height:128,step:4}};
-  const map=Object.assign(Object.create(MapView.prototype),{...view,tiles:new Map([['tile',t]]),paletteRevision:0,gpuPaletteRevision:0,gpuRenderer:{active:true,render(){this.active=false;return null;}},request(){throw Error('Unexpected generator request');}});
+  const {map}=mapHarness(testContext,{width:128,height:128,request:assert.fail});
+  map.restorePosition({x:256,z:256,level:0});
+  map.tiles.set('tile',t);
+  map.gpuPaletteRevision=map.paletteRevision;
+  map.gpuRenderer={active:true,render(){this.active=false;return null;}};
   const drawn=[];map.drawBiomes({drawImage:(...args)=>drawn.push(args)});
   assert.equal(writes,1);assert.equal(drawn[0][0],image);assert.equal(map.tiles.get('tile'),t);
   map.drawBiomes({drawImage(){}});assert.equal(writes,1);
@@ -128,10 +132,37 @@ test('GPU drops textures for offscreen tiles even when their CPU samples remain 
 });
 
 test('GPU presentation remains inside the export canvas with overlays drawn afterward',t=>{
-  const previous=globalThis.document;globalThis.document={querySelector:()=>({style:{}})};t.after(()=>globalThis.document=previous);
   const calls=[],ctx=new Proxy({}, {get:(_,k)=>(...args)=>calls.push([k,...args]),set:()=>true}),surface={gpu:true};
   const tileData={...tile(0),image:{},tx:0,tz:0,step:4};
-  const map=Object.assign(Object.create(MapView.prototype),{...view,ctx,tiles:new Map([['tile',tileData]]),paletteRevision:0,gpuPaletteRevision:0,gpuRenderer:{active:true,render:()=>surface},showBiomes:true,showStructures:true,grid:false,markerMode:'STRUCTURE',markers:[{x:0,z:0,kind:'TEST'}],filtered:new Set(),images:new Map()});
+  const {map}=mapHarness(t);
+  map.goto(0,0);
+  map.ctx=ctx;
+  map.tiles.set('tile',tileData);
+  map.gpuPaletteRevision=map.paletteRevision;
+  map.gpuRenderer={active:true,render:()=>surface};
+  map.markers=[{x:0,z:0,kind:'TEST'}];
   map.draw();const gpu=calls.findIndex(c=>c[0]==='drawImage'&&c[1]===surface),marker=calls.findIndex(c=>c[0]==='strokeRect');
   assert.ok(gpu>=0&&marker>gpu);assert.equal(map.ctx,ctx,'PNG still exports the same composition canvas');
+});
+
+test('hiding the biome layer releases its GPU textures and keeps the active context and cached samples',t=>{
+  const {map}=mapHarness(t,{width:128,height:128,request:assert.fail});
+  map.restorePosition({x:256,z:256,level:0});
+  const {renderer,calls}=harness();
+  map.gpuRenderer=renderer;
+  map.setGpuMode('on');
+  const sample={...tile(),tx:0,tz:0,step:4,query:{x:0,z:0,width:128,height:128,step:4}};
+  map.tiles.set('4:0:0',sample);
+  const draw=()=>map.drawBiomes({drawImage(){}});
+  draw();
+  assert.equal(renderer.textureBytes,32768);
+  map.showBiomes=false;
+  map.ensureTiles();
+  assert.equal(renderer.textureBytes,0);
+  assert.equal(renderer.active,true);
+  map.showBiomes=true;
+  map.ensureTiles();draw();
+  assert.equal(renderer.textureBytes,32768);
+  assert.equal(map.tiles.get('4:0:0'),sample);
+  assert.equal(calls.filter(c=>c[0]==='context').length,1);
 });
